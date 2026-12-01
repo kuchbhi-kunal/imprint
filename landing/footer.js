@@ -7,7 +7,7 @@
  *
  * Options:
  *   theme="light"   dark mark for light pages (default suits dark pages)
- *   href="..."      where the footer links to (default: the imprint download page)
+ *   href="..."      where the footer links to (default: https://imprint.3ambuilds.com/)
  *   href=""         no link
  *
  * Styles live in a shadow root, so the host page's CSS can't break it (and it can't break the page).
@@ -15,7 +15,7 @@
 (function () {
   if (customElements.get('imprint-footer')) return;
 
-  var DEFAULT_HREF = 'https://imprint-nfc.netlify.app/';
+  var DEFAULT_HREF = 'https://imprint.3ambuilds.com/';
 
   var MARK =
     '<svg viewBox="330 280 362 462" fill="none" stroke="currentColor" stroke-width="32" ' +
