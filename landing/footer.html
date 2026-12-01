@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>imprint</title>
+  <!--
+    Embeddable imprint footer.
+      <iframe src="https://imprint.3ambuilds.com/footer.html" title="imprint"
+              style="width:100%;height:80px;border:0;color-scheme:normal"></iframe>
+    Light pages: footer.html?theme=light
+    (color-scheme:normal on the iframe keeps its background transparent on pages that set a dark color scheme.)
+  -->
+  <style>
+    html, body { height: 100%; margin: 0; background: transparent; overflow: hidden; }
+    body { display: flex; align-items: center; }
+    imprint-footer { padding: 0 16px; } /* centred in whatever height the iframe gets */
+  </style>
+</head>
+<body>
+  <imprint-footer target="_top"></imprint-footer>
+  <script src="footer.js"></script>
+  <script>
+    (function () {
+      var theme = new URLSearchParams(location.search).get('theme');
+      if (theme === 'light') document.querySelector('imprint-footer').setAttribute('theme', 'light');
+    })();
+  </script>
+</body>
+</html>

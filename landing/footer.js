@@ -1,18 +1,33 @@
 /**
  * <imprint-footer> — the "imprint" mark shown at the bottom of every page opened from an imprint card.
  *
- * Usage (any page):
- *   <script src="https://imprint-nfc.netlify.app/footer.js" defer></script>
- *   <imprint-footer></imprint-footer>
+ * Three ways to use it:
  *
- * Options:
+ * 1. Script tag (plain HTML pages)
+ *      <script src="https://imprint.3ambuilds.com/footer.js" defer></script>
+ *      <imprint-footer></imprint-footer>
+ *
+ * 2. Import (React, Vue, Svelte, any bundler or <script type="module">)
+ *      import 'https://imprint.3ambuilds.com/footer.js';   // or a local copy: import './footer.js';
+ *      ...
+ *      <imprint-footer></imprint-footer>
+ *
+ * 3. iframe (site builders that only allow embeds)
+ *      <iframe src="https://imprint.3ambuilds.com/footer.html" title="imprint"
+ *              style="width:100%;height:80px;border:0;color-scheme:normal"></iframe>
+ *    For light pages: footer.html?theme=light
+ *
+ * Options (attributes):
  *   theme="light"   dark mark for light pages (default suits dark pages)
  *   href="..."      where the footer links to (default: https://imprint.3ambuilds.com/)
  *   href=""         no link
+ *   target="..."    link target, e.g. "_blank" (new tab) or "_top" (used by footer.html)
  *
  * Styles live in a shadow root, so the host page's CSS can't break it (and it can't break the page).
  */
 (function () {
+  // Safe to import during server-side rendering: only registers in a browser.
+  if (typeof window === 'undefined' || !window.customElements) return;
   if (customElements.get('imprint-footer')) return;
 
   var DEFAULT_HREF = 'https://imprint.3ambuilds.com/';
@@ -37,16 +52,21 @@
     'a.tag:hover{opacity:1}' +
     'svg{width:15px;height:auto;display:block}';
 
+  var attr = function (s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;'); };
+
   class ImprintFooter extends HTMLElement {
-    static get observedAttributes() { return ['href']; }
+    static get observedAttributes() { return ['href', 'target']; }
     connectedCallback() { this.render(); }
     attributeChangedCallback() { if (this.shadowRoot) this.render(); }
     render() {
       var root = this.shadowRoot || this.attachShadow({ mode: 'open' });
       var href = this.hasAttribute('href') ? this.getAttribute('href') : DEFAULT_HREF;
+      var target = this.getAttribute('target');
       var inner = MARK + '<span>imprint</span>';
       var tag = href
-        ? '<a class="tag" href="' + href.replace(/"/g, '&quot;') + '" aria-label="Made with imprint">' + inner + '</a>'
+        ? '<a class="tag" href="' + attr(href) + '"' +
+          (target ? ' target="' + attr(target) + '"' + (target === '_blank' ? ' rel="noopener"' : '') : '') +
+          ' aria-label="Made with imprint">' + inner + '</a>'
         : '<div class="tag" aria-label="Made with imprint">' + inner + '</div>';
       root.innerHTML = '<style>' + CSS + '</style>' + tag;
       this.setAttribute('role', 'contentinfo');
