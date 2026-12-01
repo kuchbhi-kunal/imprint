@@ -28,13 +28,13 @@
 
   var CSS =
     ':host{display:block;width:100%;padding:32px 16px calc(24px + env(safe-area-inset-bottom));box-sizing:border-box;' +
-    '--fg:rgba(255,255,255,.55);--fg-hover:#fff}' +
-    ':host([theme="light"]){--fg:rgba(0,0,0,.5);--fg-hover:#000}' +
+    '--fg:#fff}' +
+    ':host([theme="light"]){--fg:#000}' +
     '.tag{display:flex;align-items:center;justify-content:center;gap:7px;width:max-content;margin:0 auto;' +
-    'color:var(--fg);text-decoration:none;transition:color .2s ease;' +
+    'color:var(--fg);opacity:.55;text-decoration:none;transition:opacity .2s ease;' +
     'font:600 15px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,sans-serif;' +
     'letter-spacing:-.2px;-webkit-font-smoothing:antialiased}' +
-    'a.tag:hover{color:var(--fg-hover)}' +
+    'a.tag:hover{opacity:1}' +
     'svg{width:13px;height:auto;display:block}';
 
   class ImprintFooter extends HTMLElement {
