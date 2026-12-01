@@ -22,8 +22,9 @@
   <script src="footer.js"></script>
   <script>
     (function () {
+      // An iframe can't see the page around it, so no auto-detection here: dark unless ?theme=light.
       var theme = new URLSearchParams(location.search).get('theme');
-      if (theme === 'light') document.querySelector('imprint-footer').setAttribute('theme', 'light');
+      document.querySelector('imprint-footer').setAttribute('theme', theme === 'light' ? 'light' : 'dark');
     })();
   </script>
 </body>

@@ -18,7 +18,9 @@
  *    For light pages: footer.html?theme=light
  *
  * Options (attributes):
- *   theme="light"   dark mark for light pages (default suits dark pages)
+ *   theme           picked automatically from the background behind the footer (light or dark).
+ *                   Force it with theme="light" (dark mark, for light pages) or theme="dark" (white mark).
+ *                   The iframe can't see the page around it: use footer.html?theme=light on light pages.
  *   href="..."      where the footer links to (default: https://imprint.3ambuilds.com/)
  *   href=""         no link
  *   target="..."    link target, e.g. "_blank" (new tab) or "_top" (used by footer.html)
@@ -44,7 +46,7 @@
   var CSS =
     ':host{display:block;width:100%;padding:32px 16px calc(24px + env(safe-area-inset-bottom));box-sizing:border-box;' +
     '--fg:#fff}' +
-    ':host([theme="light"]){--fg:#000}' +
+    ':host(.on-light){--fg:#000}' +
     '.tag{display:flex;align-items:center;justify-content:center;gap:8px;width:max-content;margin:0 auto;' +
     'color:var(--fg);opacity:.55;text-decoration:none;transition:opacity .2s ease;' +
     'font:600 17px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,sans-serif;' +
@@ -52,12 +54,91 @@
     'a.tag:hover{opacity:1}' +
     'svg{width:15px;height:auto;display:block}';
 
+  /* ---------- background detection ---------- */
+
+  var probe;
+  /** Any CSS colour → [r, g, b, a] (0-255, a 0-1), or null. A 1px canvas normalises every colour syntax. */
+  function rgba(color) {
+    if (!color) return null;
+    if (!probe) probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    if (!probe) return null;
+    probe.clearRect(0, 0, 1, 1);
+    probe.fillStyle = 'rgba(0,0,0,0)';
+    probe.fillStyle = color;
+    probe.fillRect(0, 0, 1, 1);
+    var d = probe.getImageData(0, 0, 1, 1).data;
+    return [d[0], d[1], d[2], d[3] / 255];
+  }
+
+  /** WCAG relative luminance (0 = black, 1 = white). */
+  function luminance(c) {
+    var ch = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2]);
+  }
+  // Below this, white text has more contrast than black.
+  var isDark = function (c) { return luminance(c) < 0.179; };
+
+  /** Is the background behind `el` light? */
+  function onLight(el) {
+    for (var n = el; n; n = n.parentElement || (n.getRootNode && n.getRootNode().host) || null) {
+      var cs = getComputedStyle(n);
+      if (cs.backgroundImage && cs.backgroundImage !== 'none') {
+        // Image or gradient: can't read the pixels, so go by the text colour here (light text = dark background).
+        var text = rgba(cs.color);
+        return text ? isDark(text) : true;
+      }
+      var bg = rgba(cs.backgroundColor);
+      if (bg && bg[3] >= 0.5) return !isDark(bg);
+    }
+    // Nothing painted: the browser's own canvas, which is dark only under a dark color-scheme.
+    var scheme = getComputedStyle(document.documentElement).colorScheme || '';
+    var dark = /dark/.test(scheme) && (!/light/.test(scheme) || matchMedia('(prefers-color-scheme: dark)').matches);
+    return !dark;
+  }
+
+  /* Re-check every footer when the page's look may have changed. */
+  var all = new Set();
+  var queued = false;
+  function recheckAll() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(function () { queued = false; all.forEach(function (f) { f.updateTone(); }); });
+  }
+  function watchPage() {
+    if (watchPage.done) return;
+    watchPage.done = true;
+    var mo = new MutationObserver(recheckAll);
+    var opts = { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'theme'] };
+    mo.observe(document.documentElement, opts);
+    if (document.body) mo.observe(document.body, opts);
+    else document.addEventListener('DOMContentLoaded', function () { mo.observe(document.body, opts); recheckAll(); });
+    window.addEventListener('load', recheckAll);
+    var mq = matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', recheckAll);
+  }
+
   var attr = function (s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;'); };
 
   class ImprintFooter extends HTMLElement {
-    static get observedAttributes() { return ['href', 'target']; }
-    connectedCallback() { this.render(); }
-    attributeChangedCallback() { if (this.shadowRoot) this.render(); }
+    static get observedAttributes() { return ['href', 'target', 'theme']; }
+    connectedCallback() {
+      this.render();
+      all.add(this);
+      watchPage();
+      this.updateTone();
+      recheckAll(); // again after layout/styles settle
+    }
+    disconnectedCallback() { all.delete(this); }
+    attributeChangedCallback(name) {
+      if (!this.shadowRoot) return;
+      if (name === 'theme') this.updateTone();
+      else this.render();
+    }
+    updateTone() {
+      var theme = this.getAttribute('theme');
+      var light = theme === 'light' ? true : theme === 'dark' ? false : onLight(this.parentElement || this);
+      this.classList.toggle('on-light', light);
+    }
     render() {
       var root = this.shadowRoot || this.attachShadow({ mode: 'open' });
       var href = this.hasAttribute('href') ? this.getAttribute('href') : DEFAULT_HREF;
