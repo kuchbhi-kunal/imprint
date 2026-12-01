@@ -62,10 +62,76 @@
 
     .hero { padding-top: 64px; text-align: center; overflow-x: clip; }
     .hero .lead { margin-left: auto; margin-right: auto; }
-    .hero-cards { position: relative; height: 260px; margin-top: 48px; text-align: left; }
-    .hero-cards .card { position: absolute; left: 50%; top: 50%; width: 300px; }
-    .hero-cards .card:nth-child(1) { transform: translate(-90%, -50%) rotate(-10deg); }
-    .hero-cards .card:nth-child(2) { transform: translate(-10%, -48%) rotate(7deg); }
+
+    /* ---------- hero scene: card slides in, taps the phone, a page opens ---------- */
+    /* Drawn at a fixed 760×520 and scaled to fit (--s is set from the width). */
+    .scene-wrap { position: relative; margin: 56px auto 0; width: 100%; max-width: 760px; height: calc(520px * var(--s, 1)); }
+    .scene { position: absolute; left: 50%; top: 0; width: 760px; height: 520px; transform: translateX(-50%) scale(var(--s, 1)); transform-origin: top center; text-align: left; }
+    .scene > .sp { position: absolute; left: 50%; top: 50%; }
+    #s-card { width: 260px; z-index: 1; opacity: 0; will-change: transform, opacity, filter; }
+    #s-phone { width: 236px; height: 484px; z-index: 3; opacity: 0; will-change: transform, opacity; }
+    #s-rings { z-index: 2; width: 0; height: 0; pointer-events: none; }
+    .ring {
+      position: absolute; left: -70px; top: -70px; width: 140px; height: 140px; border-radius: 50%; opacity: 0;
+      border: 1.5px solid rgba(255, 255, 255, 0.75);
+      box-shadow: 0 0 28px rgba(255, 255, 255, 0.28), inset 0 0 22px rgba(255, 255, 255, 0.14);
+    }
+    .aura {
+      position: absolute; left: -160px; top: -160px; width: 320px; height: 320px; border-radius: 50%; opacity: 0;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 65%);
+    }
+
+    .ph { position: absolute; inset: 0; border-radius: 48px; padding: 11px; background: linear-gradient(145deg, #2a2a2c, #0c0c0d);
+      box-shadow: inset 0 0 0 1.5px #3a3a3c, 0 50px 100px rgba(0, 0, 0, 0.7); }
+    .ph-screen { position: relative; height: 100%; border-radius: 38px; overflow: hidden; background: #000; }
+    .island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 76px; height: 22px; border-radius: 12px; background: #000; z-index: 6; }
+    .idle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: 62px;
+      background: radial-gradient(120% 70% at 50% 0%, #26262a 0%, #0b0b0c 60%); }
+    .idle .clock { font-size: 64px; font-weight: 600; letter-spacing: -0.04em; line-height: 1; margin-top: 6px; }
+    .idle .date { font-size: 13px; color: var(--secondary); }
+    .idle .hold { margin-top: auto; margin-bottom: 26px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 11px; color: var(--tertiary); }
+    .idle .hold svg { width: 14px; }
+    .banner {
+      position: absolute; top: 44px; left: 8px; right: 8px; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+      border-radius: 18px; background: rgba(44, 44, 46, 0.92); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      opacity: 0; transform: translateY(-140%);
+    }
+    .banner .bi { width: 30px; height: 30px; border-radius: 8px; background: #fff; color: #000; display: flex; align-items: center; justify-content: center; font-size: 18px; flex: none; }
+    .banner b { display: block; font-size: 12px; font-weight: 600; }
+    .banner span { display: block; font-size: 11px; color: var(--secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .view { position: absolute; inset: 0; z-index: 4; background: #0a0a0a; transform: translateY(100%); display: flex; flex-direction: column; }
+    .view > * { flex-shrink: 0; }
+    .view .vbar { margin: 40px auto 0; font-size: 10px; color: var(--secondary); background: var(--surface); border-radius: 8px; padding: 4px 10px; }
+    .v-page { align-items: center; padding: 0 16px 14px; }
+    .v-page .avatar { margin-top: 20px; }
+    .v-page h4, .v-contact h4 { font-size: 16px; font-weight: 600; margin-top: 10px; }
+    .v-page .bio, .v-contact .bio { font-size: 11px; color: var(--secondary); margin-top: 3px; }
+    .v-page .links { margin-top: 18px; }
+    .v-page .links div { height: 38px; font-size: 12px; }
+    .v-page .foot { margin-top: auto; display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--tertiary); font-weight: 600; }
+    .v-page .foot svg { width: 7px; }
+    .v-contact { align-items: center; padding: 0 14px 16px; }
+    .v-contact .avatar { width: 76px; height: 76px; border-radius: 38px; font-size: 26px; margin-top: 56px; }
+    .acts { display: flex; gap: 8px; margin-top: 16px; width: 100%; }
+    .acts div { flex: 1; height: 50px; border-radius: 12px; background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 9px; color: var(--secondary); }
+    .acts ion-icon { font-size: 17px; color: #fff; }
+    .crows { width: 100%; margin-top: 10px; border-radius: 12px; background: var(--surface); }
+    .crows div { padding: 8px 12px; font-size: 12px; }
+    .crows div + div { border-top: 0.5px solid var(--separator); }
+    .crows small { display: block; font-size: 9px; color: var(--secondary); }
+    .vbtn { margin-top: auto; width: 100%; height: 38px; border-radius: 19px; background: #fff; color: #000; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 600; }
+    .v-web { padding: 0 0 16px; }
+    .v-web .vbar { margin-bottom: 10px; }
+    .web-hero { height: 150px; margin: 0 10px; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; justify-content: flex-end;
+      background: radial-gradient(90% 90% at 80% 10%, #8a5a2b 0%, #3b2413 55%, #1a120c 100%); }
+    .web-hero b { font-size: 20px; letter-spacing: -0.02em; }
+    .web-hero span { font-size: 10px; opacity: 0.7; }
+    .menu { margin: 12px 10px 0; border-radius: 12px; background: var(--surface); }
+    .menu div { display: flex; justify-content: space-between; padding: 9px 12px; font-size: 12px; }
+    .menu div + div { border-top: 0.5px solid var(--separator); }
+    .menu span { color: var(--secondary); }
+    .v-web .vbtn { width: auto; margin: auto 10px 0; }
 
     /* three paths */
     .paths { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 40px; }
@@ -246,12 +312,6 @@
       .nav-links { display: none; }
       section.wrap { padding-top: 56px; padding-bottom: 56px; }
     }
-    @media (max-width: 420px) {
-      .hero-cards { height: 190px; }
-      .hero-cards .card { width: 190px; }
-      .hero-cards .card:nth-child(1) { transform: translate(-82%, -50%) rotate(-10deg); }
-      .hero-cards .card:nth-child(2) { transform: translate(-18%, -48%) rotate(7deg); }
-    }
   </style>
 </head>
 <body>
@@ -280,13 +340,64 @@
     <p class="eyebrow">imprint cards</p>
     <h1>One tap.<br />Anything opens.</h1>
     <p class="lead">NFC cards designed by you, written by the imprint app.</p>
-    <div class="hero-cards" aria-hidden="true">
-      <div class="card white t-ridge">
-        <svg class="bigmark"><use href="#mark" /></svg>
-        <div class="face"><div class="name">Ava Mehta</div><div class="line2">Studio Lead</div></div>
-      </div>
-      <div class="card white t-mono">
-        <div class="face"><div class="top"><svg class="mark"><use href="#mark" /></svg></div><div><div class="name">Rohan Shah</div><div class="line2">Photographer</div></div></div>
+    <div class="scene-wrap" id="scene-wrap" aria-hidden="true">
+      <div class="scene">
+        <div class="sp" id="s-card"><div class="card white" id="s-card-face"></div></div>
+        <div class="sp" id="s-phone">
+          <div class="ph" id="s-phone-body">
+            <div class="ph-screen">
+              <div class="island"></div>
+              <div class="idle">
+                <div class="date">Tuesday 2 December</div>
+                <div class="clock">9:41</div>
+                <div class="hold"><svg class="mark"><use href="#mark" /></svg>Hold near an imprint card</div>
+              </div>
+              <div class="banner" id="s-banner"><div class="bi"><ion-icon id="s-bicon" name="compass-outline"></ion-icon></div><div><b id="s-btitle">Open in Safari</b><span id="s-url"></span></div></div>
+
+              <div class="view v-page" data-view="page">
+                <div class="vbar">imprint.3ambuilds.com/ava</div>
+                <div class="avatar">A</div>
+                <h4>Ava Mehta</h4>
+                <div class="bio">Studio Lead · Mumbai</div>
+                <div class="links">
+                  <div><ion-icon name="globe-outline"></ion-icon>Portfolio</div>
+                  <div><ion-icon name="logo-instagram"></ion-icon>Instagram</div>
+                  <div><ion-icon name="logo-linkedin"></ion-icon>LinkedIn</div>
+                  <div><ion-icon name="person-add-outline"></ion-icon>Save contact</div>
+                </div>
+                <div class="foot"><svg><use href="#mark" /></svg>imprint</div>
+              </div>
+
+              <div class="view v-contact" data-view="contact">
+                <div class="avatar">RS</div>
+                <h4>Rohan Shah</h4>
+                <div class="bio">Photographer</div>
+                <div class="acts">
+                  <div><ion-icon name="call"></ion-icon>call</div>
+                  <div><ion-icon name="chatbubble"></ion-icon>message</div>
+                  <div><ion-icon name="mail"></ion-icon>mail</div>
+                </div>
+                <div class="crows">
+                  <div><small>mobile</small>+91 98765 43210</div>
+                  <div><small>website</small>rohanshah.studio</div>
+                </div>
+                <div class="vbtn"><ion-icon name="person-add"></ion-icon>Save contact</div>
+              </div>
+
+              <div class="view v-web" data-view="web">
+                <div class="vbar">nori.cafe/menu</div>
+                <div class="web-hero"><span>Open till 11 pm</span><b>Café Nori</b></div>
+                <div class="menu">
+                  <div>Flat white<span>₹220</span></div>
+                  <div>Matcha latte<span>₹260</span></div>
+                  <div>Miso toast<span>₹310</span></div>
+                </div>
+                <div class="vbtn">Order at table</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="sp" id="s-rings"><div class="aura"></div><div class="ring"></div><div class="ring"></div><div class="ring"></div></div>
       </div>
     </div>
   </header>
@@ -569,6 +680,161 @@
 
       if (location.hash === '#custom') state.mode = 'custom';
       render();
+    })();
+  </script>
+  <script>
+    /* Hero scene: card slides in, taps the phone (field rings), a page opens. Loops through examples. */
+    (function () {
+      var wrap = document.getElementById('scene-wrap');
+      if (!wrap || !wrap.animate) return;
+      var $ = function (id) { return document.getElementById(id); };
+      var card = $('s-card'), face = $('s-card-face'), phone = $('s-phone'), body = $('s-phone-body');
+      var banner = $('s-banner'), url = $('s-url');
+      var rings = Array.prototype.slice.call(document.querySelectorAll('#s-rings .ring'));
+      var aura = document.querySelector('#s-rings .aura');
+
+      // Fit the fixed-size scene to the page width.
+      function fit() { wrap.style.setProperty('--s', Math.min(1, wrap.clientWidth / 640)); }
+      fit(); window.addEventListener('resize', fit);
+
+      var SCENES = [
+        { view: 'page', icon: 'compass-outline', title: 'Open in Safari', url: 'imprint.3ambuilds.com/ava', t: 'ridge', name: 'Ava Mehta', line: 'Studio Lead' },
+        { view: 'contact', icon: 'person-circle-outline', title: 'Contact', url: 'Rohan Shah · tap to view', t: 'mono', name: 'Rohan Shah', line: 'Photographer' },
+        { view: 'web', icon: 'compass-outline', title: 'Open in Safari', url: 'nori.cafe/menu', t: 'paper', name: 'Café Nori', line: 'Tap for the menu' },
+      ];
+      var mark = function (c) { return '<svg class="' + c + '"><use href="#mark" /></svg>'; };
+      function cardHTML(sc) {
+        var lines = '<div class="name">' + sc.name + '</div><div class="line2">' + sc.line + '</div>';
+        if (sc.t === 'ridge') return mark('bigmark') + '<div class="face">' + lines + '</div>';
+        if (sc.t === 'paper') return '<div class="face">' + lines + '</div>' + mark('mark');
+        return '<div class="face"><div class="top">' + mark('mark') + '</div><div>' + lines + '</div></div>';
+      }
+
+      // Positions (px from the scene centre).
+      var PHONE = { x: 150, y: 0, r: 0, s: 1, o: 1, b: 0 };
+      var CARD_IN = { x: -210, y: 330, r: -24, s: 1, o: 0, b: 12 };
+      var CARD_REST = { x: -180, y: 70, r: -8, s: 1, o: 1, b: 0 };
+      var CARD_TAP = { x: 56, y: -150, r: -14, s: 0.94, o: 1, b: 0 };
+      var CARD_OUT = { x: -230, y: 340, r: 14, s: 1, o: 0, b: 10 };
+      var RINGS_AT = { x: 150, y: -170 };
+
+      var CINE = 'cubic-bezier(0.16, 1, 0.3, 1)', INOUT = 'cubic-bezier(0.65, 0, 0.35, 1)', IN = 'cubic-bezier(0.55, 0, 1, 0.45)';
+      var T = function (p) { return 'translate(-50%, -50%) translate(' + p.x + 'px, ' + p.y + 'px) rotate(' + p.r + 'deg) scale(' + p.s + ')'; };
+      var K = function (p) { return { transform: T(p), opacity: p.o, filter: 'blur(' + p.b + 'px)' }; };
+      var at = new Map();
+      function set(el, p) { el.getAnimations().forEach(function (a) { a.cancel(); }); Object.assign(el.style, K(p)); at.set(el, p); }
+      function to(el, p, ms, ease) {
+        var from = at.get(el);
+        at.set(el, p);
+        var a = el.animate([K(from), K(p)], { duration: ms, easing: ease, fill: 'forwards' });
+        return a.finished.then(function () { Object.assign(el.style, K(p)); a.cancel(); });
+      }
+
+      // Pause while off screen or the tab is hidden.
+      var visible = true, waiters = [];
+      new IntersectionObserver(function (e) { visible = e[0].isIntersecting; release(); }).observe(wrap);
+      document.addEventListener('visibilitychange', release);
+      function release() { if (visible && !document.hidden) { waiters.splice(0).forEach(function (r) { r(); }); } }
+      function gate() { return visible && !document.hidden ? Promise.resolve() : new Promise(function (r) { waiters.push(r); }); }
+      var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }).then(gate); };
+
+      function views() { return document.querySelectorAll('#s-phone .view'); }
+      function showView(name, ms) {
+        var v = document.querySelector('#s-phone .view[data-view="' + name + '"]');
+        v.style.zIndex = 4;
+        v.animate([{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }], { duration: ms, easing: CINE, fill: 'forwards' });
+        Array.prototype.forEach.call(v.children, function (c, i) {
+          c.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }],
+            { duration: 500, delay: 220 + i * 70, easing: CINE, fill: 'both' });
+        });
+        return v;
+      }
+      function hideViews(ms) {
+        views().forEach(function (v) {
+          if (!v.getAnimations().length) return;
+          v.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease', fill: 'forwards' }).finished.then(function () {
+            v.getAnimations().forEach(function (a) { a.cancel(); });
+            Array.prototype.forEach.call(v.children, function (c) { c.getAnimations().forEach(function (a) { a.cancel(); }); });
+          });
+        });
+      }
+      var ringBox = document.getElementById('s-rings');
+      // Field rings + glow while the card is on the phone. Returns stop(): fades them out as the card leaves.
+      function pulse() {
+        ringBox.getAnimations().forEach(function (a) { a.cancel(); });
+        var anims = [aura.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, easing: 'ease-out', fill: 'forwards' })];
+        rings.forEach(function (r, i) {
+          anims.push(r.animate([
+            { transform: 'scale(0.35)', opacity: 0 },
+            { opacity: 0.95, offset: 0.12 },
+            { transform: 'scale(2.7)', opacity: 0 },
+          ], { duration: 1500, delay: i * 320, iterations: Infinity, easing: 'cubic-bezier(0.2, 0.6, 0.3, 1)' }));
+        });
+        // A small haptic buzz.
+        body.animate([{ transform: 'none' }, { transform: 'translateX(-2px)' }, { transform: 'translateX(2px)' }, { transform: 'translateX(-1px)' }, { transform: 'none' }],
+          { duration: 220, delay: 120 });
+        return function stop() {
+          return ringBox.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, easing: 'ease-out', fill: 'forwards' }).finished.then(function () {
+            anims.forEach(function (a) { a.cancel(); });
+            ringBox.getAnimations().forEach(function (a) { a.cancel(); });
+          });
+        };
+      }
+      function bannerIn(sc) {
+        url.textContent = sc.url;
+        $('s-btitle').textContent = sc.title;
+        $('s-bicon').setAttribute('name', sc.icon);
+        return banner.animate([{ transform: 'translateY(-140%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: CINE, fill: 'forwards' }).finished;
+      }
+      function bannerOut() {
+        return banner.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-140%)', opacity: 0 }], { duration: 300, easing: IN, fill: 'forwards' }).finished;
+      }
+
+      document.getElementById('s-rings').style.transform = 'translate(' + RINGS_AT.x + 'px, ' + RINGS_AT.y + 'px)';
+
+      // Reduced motion: one still frame, page open.
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        face.className = 'card white t-ridge'; face.innerHTML = cardHTML(SCENES[0]);
+        set(card, CARD_REST); set(phone, PHONE);
+        var v0 = document.querySelector('#s-phone .view[data-view="page"]'); v0.style.transform = 'none';
+        return;
+      }
+
+      async function play(sc, first) {
+        face.className = 'card white t-' + sc.t;
+        face.innerHTML = cardHTML(sc);
+        set(card, CARD_IN);
+        var enter = to(card, CARD_REST, 1500, CINE);
+        if (first) {
+          set(phone, { x: 170, y: 560, r: 6, s: 1, o: 0, b: 0 });
+          await wait(350);
+          await to(phone, PHONE, 1300, CINE);
+        }
+        await enter;
+        await wait(450);
+        await to(card, CARD_TAP, 1000, INOUT);           // tap
+        var stopPulse = pulse();
+        await wait(650);
+        await bannerIn(sc);
+        await wait(500);
+        bannerOut();
+        stopPulse();                                     // field ends as the card leaves the phone
+        showView(sc.view, 750);
+        to(card, CARD_REST, 1100, CINE);                 // card eases back while the page opens
+        await wait(3000);
+        to(card, CARD_OUT, 850, IN);                     // next
+        hideViews(450);
+        await wait(900);
+      }
+
+      (async function loop() {
+        await gate();
+        var i = 0, first = true;
+        for (;;) {
+          await play(SCENES[i % SCENES.length], first);
+          first = false; i++;
+        }
+      })();
     })();
   </script>
 </body>
