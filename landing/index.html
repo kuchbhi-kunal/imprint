@@ -39,7 +39,7 @@
       align-items: center;
       padding: max(56px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom));
     }
-    main { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; flex: 1; }
+    main { width: 100%; max-width: 420px; margin-bottom: 24px; display: flex; flex-direction: column; align-items: center; flex: 1; }
 
     .icon {
       width: 112px; height: 112px; border-radius: 26px;
@@ -106,9 +106,6 @@
     .qr-box img, .qr-box canvas { display: block; width: 136px; height: 136px; }
     .qr p { margin-top: 12px; font-size: 13px; color: var(--secondary); }
 
-    footer { margin-top: 48px; font-size: 13px; color: var(--tertiary); text-align: center; }
-    footer a { color: var(--secondary); text-decoration: none; }
-    footer a:hover { color: var(--text); }
 
     @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
@@ -163,9 +160,10 @@
       <p>Scan with your Android phone</p>
     </div>
 
-    <footer>by <a href="https://3ambuilds.com">3AM Builds</a></footer>
   </main>
+  <imprint-footer href=""></imprint-footer>
 
+  <script src="footer.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script>
     (function () {
