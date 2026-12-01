@@ -109,6 +109,11 @@
     window.addEventListener('load', recheckAll);
     var mq = matchMedia('(prefers-color-scheme: dark)');
     if (mq.addEventListener) mq.addEventListener('change', recheckAll);
+    // Colours can also change without any attribute changing (a stylesheet loads late, a rule is edited,
+    // a theme file is swapped), so also re-check once a second while the tab is visible. It's a few
+    // getComputedStyle reads, so it costs next to nothing.
+    setInterval(function () { if (!document.hidden && all.size) recheckAll(); }, 1000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) recheckAll(); });
   }
 
   var attr = function (s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;'); };
