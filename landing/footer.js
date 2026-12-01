@@ -1,7 +1,7 @@
 /**
  * <imprint-footer> — the "imprint" mark shown at the bottom of every page opened from an imprint card.
  *
- * Three ways to use it:
+ * Two ways to use it:
  *
  * 1. Script tag (plain HTML pages)
  *      <script src="https://imprint.3ambuilds.com/footer.js" defer></script>
@@ -12,18 +12,12 @@
  *      ...
  *      <imprint-footer></imprint-footer>
  *
- * 3. iframe (site builders that only allow embeds)
- *      <iframe src="https://imprint.3ambuilds.com/footer.html" title="imprint"
- *              style="width:100%;height:80px;border:0;color-scheme:normal"></iframe>
- *    For light pages: footer.html?theme=light
- *
  * Options (attributes):
  *   theme           picked automatically from the background behind the footer (light or dark).
  *                   Force it with theme="light" (dark mark, for light pages) or theme="dark" (white mark).
- *                   The iframe can't see the page around it: use footer.html?theme=light on light pages.
  *   href="..."      where the footer links to (default: https://imprint.3ambuilds.com/)
  *   href=""         no link
- *   target="..."    link target, e.g. "_blank" (new tab) or "_top" (used by footer.html)
+ *   new-tab         open the link in a new tab:  <imprint-footer new-tab></imprint-footer>
  *
  * Styles live in a shadow root, so the host page's CSS can't break it (and it can't break the page).
  */
@@ -120,7 +114,7 @@
   var attr = function (s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;'); };
 
   class ImprintFooter extends HTMLElement {
-    static get observedAttributes() { return ['href', 'target', 'theme']; }
+    static get observedAttributes() { return ['href', 'new-tab', 'theme']; }
     connectedCallback() {
       this.render();
       all.add(this);
@@ -142,11 +136,11 @@
     render() {
       var root = this.shadowRoot || this.attachShadow({ mode: 'open' });
       var href = this.hasAttribute('href') ? this.getAttribute('href') : DEFAULT_HREF;
-      var target = this.getAttribute('target');
+      var newTab = this.hasAttribute('new-tab');
       var inner = MARK + '<span>imprint</span>';
       var tag = href
         ? '<a class="tag" href="' + attr(href) + '"' +
-          (target ? ' target="' + attr(target) + '"' + (target === '_blank' ? ' rel="noopener"' : '') : '') +
+          (newTab ? ' target="_blank" rel="noopener"' : '') +
           ' aria-label="Made with imprint">' + inner + '</a>'
         : '<div class="tag" aria-label="Made with imprint">' + inner + '</div>';
       root.innerHTML = '<style>' + CSS + '</style>' + tag;
