@@ -90,7 +90,6 @@
       box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5), inset 0 0 0 0.5px rgba(255, 255, 255, 0.14);
       container-type: inline-size;
     }
-    .card.black { background: linear-gradient(145deg, #1a1a1a, #050505); color: #fff; }
     .card.white { background: linear-gradient(145deg, #ffffff, #e9e9ec); color: #000; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5); }
     .card .face { position: absolute; inset: 0; padding: 7cqw; display: flex; flex-direction: column; }
     .card .mark { width: 5cqw; opacity: 0.9; }
@@ -107,7 +106,7 @@
     /* templates */
     .t-mono .face { justify-content: space-between; }
     .t-mono .top { display: flex; justify-content: flex-end; }
-    .t-ridge .bigmark { position: absolute; right: -6cqw; top: 50%; transform: translateY(-50%); width: 46cqw; opacity: 0.12; }
+    .t-ridge .bigmark { position: absolute; right: -6cqw; top: 50%; transform: translateY(-50%); width: 46cqw; opacity: 0.1; }
     .t-ridge .face { justify-content: flex-end; }
     .templates .t-paper .face, .templates .t-line .face { text-align: center; }
     .t-paper .face { align-items: center; justify-content: center; text-align: center; }
@@ -282,7 +281,7 @@
     <h1>One tap.<br />Anything opens.</h1>
     <p class="lead">NFC cards designed by you, written by the imprint app.</p>
     <div class="hero-cards" aria-hidden="true">
-      <div class="card black t-ridge">
+      <div class="card white t-ridge">
         <svg class="bigmark"><use href="#mark" /></svg>
         <div class="face"><div class="name">Ava Mehta</div><div class="line2">Studio Lead</div></div>
       </div>
@@ -322,8 +321,8 @@
       <div class="stage" id="stage">
         <div class="stage-card">
           <div class="flipper">
-            <div class="card black t-mono" id="front"></div>
-            <div class="card black back" id="back">
+            <div class="card white t-mono" id="front"></div>
+            <div class="card white back" id="back">
               <div class="face">
                 <svg class="mark"><use href="#mark" /></svg>
                 <div class="tap">Tap with your phone</div>
@@ -335,7 +334,7 @@
         <div class="stage-actions">
           <button class="ghost" id="flip" type="button"><ion-icon name="sync-outline"></ion-icon>Flip</button>
         </div>
-        <p class="hint">Standard card size · 85.6 × 54 mm</p>
+        <p class="hint">White card · 85.6 × 54 mm</p>
       </div>
 
       <div class="panel">
@@ -369,14 +368,6 @@
             <label id="l-back"><ion-icon name="cloud-upload-outline"></ion-icon>Back<input type="file" accept="image/*" id="u-back" /></label>
           </div>
           <p class="note" style="text-align:left;padding:0 4px">PNG or JPG, 1016 × 648 px or larger. We’ll send a proof before printing.</p>
-        </div>
-
-        <div>
-          <div class="field-label">Card</div>
-          <div class="seg" id="finish">
-            <button type="button" data-finish="black" aria-pressed="true"><span class="swatch" style="background:#111"></span>Matte black</button>
-            <button type="button" data-finish="white" aria-pressed="false"><span class="swatch" style="background:#f2f2f2"></span>Pearl white</button>
-          </div>
         </div>
 
         <div class="group">
@@ -466,7 +457,7 @@
         { id: 'line', name: 'Line' },
       ];
 
-      var state = { mode: 'template', template: 'mono', finish: 'black', qty: 1, name: 'Your Name', line2: 'Designer', line3: '', art: { front: null, back: null } };
+      var state = { mode: 'template', template: 'mono', finish: 'white', qty: 1, name: 'Your Name', line2: 'Designer', line3: '', art: { front: null, back: null } };
       var $ = function (id) { return document.getElementById(id); };
       var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
       var markSvg = function (cls) { return '<svg class="' + cls + '"><use href="#mark" /></svg>'; };
@@ -523,12 +514,10 @@
         $('template-controls').style.display = state.mode === 'template' ? 'contents' : 'none';
         $('custom-controls').style.display = state.mode === 'custom' ? 'block' : 'none';
         document.querySelectorAll('#mode button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.mode === state.mode); });
-        document.querySelectorAll('#finish button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.finish === state.finish); });
       }
 
       /* ---------- events ---------- */
       $('mode').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { state.mode = b.dataset.mode; render(); } });
-      $('finish').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { state.finish = b.dataset.finish; render(); } });
       $('templates-list').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { state.template = b.dataset.t; render(); } });
       ['name', 'line2', 'line3'].forEach(function (k) {
         $('f-' + k).addEventListener('input', function (e) { state[k] = e.target.value; renderFront(); });
@@ -564,7 +553,7 @@
         var tpl = TEMPLATES.filter(function (t) { return t.id === state.template; })[0];
         var rows = [
           ['Design', state.mode === 'template' ? tpl.name + ' template' : 'Custom design'],
-          ['Card', state.finish === 'black' ? 'Matte black' : 'Pearl white'],
+          ['Card', 'White'],
           ['Quantity', state.qty],
           ['Price', priceText()],
         ];
