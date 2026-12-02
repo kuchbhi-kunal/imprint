@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
-import { type, useTheme } from '../theme';
+import { font, type, useTheme } from '../theme';
 import { Group } from '../ui';
 
 type Item = { icon?: keyof typeof Ionicons.glyphMap; title: string; body: string };
@@ -71,7 +71,7 @@ function Section({ heading, items, numbered }: { heading: string; items: Item[];
               <Ionicons name={it.icon} size={20} color={t.text} style={styles.icon} />
             ) : null}
             <View style={styles.text}>
-              <Text style={[type.subhead, { color: t.text, fontWeight: '600' }]}>{it.title}</Text>
+              <Text style={[type.subhead, { color: t.text, ...font(600) }]}>{it.title}</Text>
               <Text style={[type.footnote, { color: t.secondary }]}>{it.body}</Text>
             </View>
           </View>

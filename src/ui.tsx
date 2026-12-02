@@ -19,7 +19,7 @@ import {
   useAnimatedValue,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Theme, type, useTheme } from './theme';
+import { Theme, font, type, useTheme } from './theme';
 
 export const haptic = {
   select: () => Haptics.selectionAsync().catch(() => {}),
@@ -69,7 +69,7 @@ export function Segmented<T extends string>({
             }
           }}
         >
-          <Text style={[type.subhead, { fontSize: 16, fontWeight: '600', color: o.value === value ? t.text : t.secondary }]}>{o.label}</Text>
+          <Text style={[type.subhead, { fontSize: 16, ...font(600), color: o.value === value ? t.text : t.secondary }]}>{o.label}</Text>
         </Pressable>
       ))}
     </View>
@@ -217,7 +217,7 @@ export function PlainButton({ title, onPress, disabled }: { title: string; onPre
   const t = useTheme();
   return (
     <Pressable onPress={onPress} disabled={disabled} hitSlop={8} style={({ pressed }) => [s.plain, { opacity: pressed || disabled ? 0.4 : 1 }]}>
-      <Text style={[type.subhead, { color: t.secondary, fontWeight: '500' }]}>{title}</Text>
+      <Text style={[type.subhead, { color: t.secondary, ...font(500) }]}>{title}</Text>
     </Pressable>
   );
 }
@@ -414,7 +414,7 @@ export function Toast({ msg, onDone }: { msg: ToastMsg; onDone: () => void }) {
       ]}
     >
       <Ionicons name={shown.icon} size={18} color={shown.tone === 'error' ? t.danger : t.inverse} />
-      <Text style={[type.subhead, { color: shown.tone === 'error' ? t.text : t.inverse, fontWeight: '600', flexShrink: 1 }]}>
+      <Text style={[type.subhead, { color: shown.tone === 'error' ? t.text : t.inverse, ...font(600), flexShrink: 1 }]}>
         {shown.text}
       </Text>
     </Animated.View>

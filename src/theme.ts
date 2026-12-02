@@ -24,13 +24,25 @@ export function useTheme(): Theme {
   return dark;
 }
 
-/** iOS type scale. */
+/**
+ * Suisse Intl, embedded by the expo-font plugin (app.json). Each weight is its own file, named after its
+ * PostScript name, so the same fontFamily works on Android (file name) and iOS (PostScript name).
+ * Pick weights with font(), not fontWeight: there is no Bold file, so 700 uses SemiBold rather than a
+ * synthesized bold.
+ */
+const FONT = { 400: 'SuisseIntl-Regular', 500: 'SuisseIntl-Medium', 600: 'SuisseIntl-SemiBold' } as const;
+export const font = (weight: 400 | 500 | 600 | 700 = 400) => ({
+  fontFamily: FONT[weight === 700 ? 600 : weight],
+  fontWeight: 'normal' as const,
+});
+
+/** iOS type scale, set in Suisse Intl. */
 export const type = {
-  largeTitle: { fontSize: 34, fontWeight: '700' as const, letterSpacing: 0.37 },
-  title: { fontSize: 22, fontWeight: '700' as const, letterSpacing: 0.35 },
-  headline: { fontSize: 17, fontWeight: '600' as const, letterSpacing: -0.41 },
-  body: { fontSize: 17, fontWeight: '400' as const, letterSpacing: -0.41 },
-  subhead: { fontSize: 15, fontWeight: '400' as const, letterSpacing: -0.24 },
-  footnote: { fontSize: 13, fontWeight: '400' as const, letterSpacing: -0.08 },
-  caption: { fontSize: 11, fontWeight: '500' as const, letterSpacing: 0.07 },
+  largeTitle: { fontSize: 34, ...font(700), letterSpacing: 0.37 },
+  title: { fontSize: 22, ...font(700), letterSpacing: 0.35 },
+  headline: { fontSize: 17, ...font(600), letterSpacing: -0.41 },
+  body: { fontSize: 17, ...font(400), letterSpacing: -0.41 },
+  subhead: { fontSize: 15, ...font(400), letterSpacing: -0.24 },
+  footnote: { fontSize: 13, ...font(400), letterSpacing: -0.08 },
+  caption: { fontSize: 11, ...font(500), letterSpacing: 0.07 },
 };

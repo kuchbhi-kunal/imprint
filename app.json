@@ -52,7 +52,17 @@
           "backgroundColor": "#000000"
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/SuisseIntl-Regular.otf",
+            "./assets/fonts/SuisseIntl-Medium.otf",
+            "./assets/fonts/SuisseIntl-SemiBold.otf"
+          ]
+        }
+      ]
     ],
     "backgroundColor": "#000000"
   }
