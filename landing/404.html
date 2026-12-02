@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Not found · imprint</title>
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" href="/favicon.png" />
+  <link rel="preload" href="/fonts/SuisseIntl-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/SuisseIntl-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
+  <style>
+    @font-face { font-family: "Suisse Intl"; src: url("/fonts/SuisseIntl-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: "Suisse Intl"; src: url("/fonts/SuisseIntl-SemiBold.woff2") format("woff2"); font-weight: 600 700; font-display: swap; }
+
+    :root {
+      --bg: #000;
+      --surface: #1c1c1e;
+      --text: #fff;
+      --secondary: rgba(235, 235, 245, 0.6);
+      --tertiary: rgba(235, 235, 245, 0.3);
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: "Suisse Intl", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh; min-height: 100dvh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: max(48px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom));
+      text-align: center;
+    }
+    main { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 420px; flex: 1; justify-content: center; }
+
+    /* the mark, with a faint field searching for a card */
+    .field { position: relative; width: 200px; height: 200px; display: flex; align-items: center; justify-content: center; }
+    .ring {
+      position: absolute; inset: 50px; border-radius: 50%; opacity: 0;
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      box-shadow: 0 0 24px rgba(255, 255, 255, 0.12);
+      animation: search 3.6s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+    }
+    .ring:nth-child(2) { animation-delay: 1.2s; }
+    .ring:nth-child(3) { animation-delay: 2.4s; }
+    .mark { position: relative; width: 40px; height: auto; aspect-ratio: 362 / 462; color: #fff; opacity: 0.6; } /* fade as one layer: no bright overlap */
+
+    .code { margin-top: 28px; font-size: 13px; letter-spacing: 0.6px; text-transform: uppercase; color: var(--tertiary); }
+    h1 { margin-top: 10px; font-size: clamp(32px, 8vw, 44px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; }
+    p.lead { margin-top: 12px; font-size: 17px; color: var(--secondary); line-height: 1.4; }
+
+    .actions { display: flex; gap: 10px; width: 100%; margin-top: 36px; }
+    .btn {
+      flex: 1; height: 52px; border-radius: 26px; display: flex; align-items: center; justify-content: center;
+      font-size: 17px; font-weight: 600; text-decoration: none; transition: transform 0.15s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .primary { background: var(--text); color: #000; }
+    .primary:hover { opacity: 0.9; }
+    .secondary { background: var(--surface); color: var(--text); }
+    .secondary:hover { background: #2c2c2e; }
+
+    footer { margin-top: 40px; font-size: 13px; color: var(--tertiary); }
+    footer a { color: var(--secondary); text-decoration: none; }
+    footer a:hover { color: var(--text); }
+
+    .rise { animation: rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .d1 { animation-delay: 0.08s; } .d2 { animation-delay: 0.16s; } .d3 { animation-delay: 0.24s; }
+
+    @keyframes search {
+      0% { transform: scale(0.6); opacity: 0; }
+      15% { opacity: 0.8; }
+      100% { transform: scale(2); opacity: 0; }
+    }
+    @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) {
+      .ring { animation: none; opacity: 0.25; }
+      .ring:nth-child(2) { transform: scale(1.4); opacity: 0.12; }
+      .ring:nth-child(3) { display: none; }
+      .rise { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="field rise" aria-hidden="true">
+      <div class="ring"></div><div class="ring"></div><div class="ring"></div>
+      <svg class="mark" viewBox="330 280 362 462" fill="none" stroke="currentColor" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M513 298H412Q348 298 348 362V650" />
+        <path d="M612 298Q675 306 675 368V660Q675 725 610 725H486Q420 725 420 660V572" />
+        <path d="M420 452V428Q420 380 466 380H566Q602 380 602 418V600Q602 642 560 642H526Q494 642 494 612V510" />
+        <rect x="456" y="478" width="70" height="56" rx="9" fill="currentColor" stroke="none" />
+      </svg>
+    </div>
+    <p class="code rise d1">404</p>
+    <h1 class="rise d1">Nothing to read here.</h1>
+    <p class="lead rise d2">This page doesn’t exist, or it has moved.</p>
+    <div class="actions rise d3">
+      <a class="btn primary" href="/">Home</a>
+      <a class="btn secondary" href="/shop/">Shop</a>
+    </div>
+  </main>
+  <footer>by <a href="https://3ambuilds.com">3AM Builds</a></footer>
+</body>
+</html>
