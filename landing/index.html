@@ -414,7 +414,7 @@
       .stage-col { position: static; }
       .paths { grid-template-columns: 1fr; }
       .feats { grid-template-columns: 1fr 1fr; }
-      .nav-links { display: none; }
+      .nav-links a[href^="#"] { display: none; } /* section links hide on small screens; App stays */
       section.wrap { padding-top: 56px; padding-bottom: 56px; }
     }
     /* Phones: the button sits under the animation, so the scene is seen first. */
@@ -445,6 +445,7 @@
       <div class="nav-links">
         <a href="#design">Design</a>
         <a href="#pages">Pages</a>
+        <a href="/app/">App</a>
       </div>
       <div class="nav-icons">
         <a class="icon-btn" href="/account/" aria-label="Your account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c1.4-3.8 4.2-5.7 7.5-5.7s6.1 1.9 7.5 5.7"/></svg></a>
