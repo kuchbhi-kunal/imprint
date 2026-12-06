@@ -8,7 +8,7 @@
     "dev": "netlify dev --dir ../landing --functions functions"
   },
   "dependencies": {
-    "firebase-admin": "^14.5.1"
+    "firebase-admin": "^13.10.0"
   },
   "devDependencies": {
     "firebase-tools": "^15.38.1"
