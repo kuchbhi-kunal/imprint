@@ -1,0 +1,201 @@
+// Cart + checkout: list the designs, take contact and address, then
+// create the order on the server → upload the original files → pay with Razorpay → confirm.
+import * as cart from '/js/cart.js';
+import { quote, money } from '/js/pricing.js';
+import { track } from '/js/track.js';
+import { SHOP_OPEN, ready, onUser, isMember, ensureUser, api, phoneOf, cleanPhone, validPhone, db, storage } from '/js/fb.js';
+import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { ref, uploadBytesResumable } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js';
+
+const C = window.ImprintCard;
+const $ = (id) => document.getElementById(id);
+const form = $('checkout');
+let items = [];
+let urls = []; // object URLs for previews, released on each repaint
+
+/* ---------- list ---------- */
+async function paint() {
+  items = await cart.list();
+  urls.forEach(URL.revokeObjectURL); urls = [];
+  const cards = items.reduce((n, i) => n + i.qty, 0);
+  $('empty').hidden = items.length > 0;
+  $('checkout').hidden = items.length === 0;
+  $('cart-sub').textContent = items.length ? `${cards} card${cards > 1 ? 's' : ''} · ${items.length} design${items.length > 1 ? 's' : ''}` : '';
+  const box = $('items'); box.innerHTML = '';
+  for (const it of items) {
+    const imgs = {};
+    for (const [k, b] of Object.entries(it.previews || {})) { const u = URL.createObjectURL(b); urls.push(u); imgs[k] = u; }
+    const el = document.createElement('article');
+    el.className = 'item';
+    el.innerHTML = `
+      <div><div class="card-slot"></div><p class="flip-hint">Tap to flip</p></div>
+      <div class="item-info">
+        <div class="item-foot">
+          <div class="stepper">${it.qty > 1 ? '<button type="button" data-q="-1" aria-label="Fewer">−</button>' : '<button type="button" data-remove aria-label="Remove from cart" class="trash"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5L18 7"/><path d="M9 7V4.5h6V7"/></svg></button>'}<output>${it.qty}</output><button type="button" data-q="1" aria-label="More">+</button></div>
+          <span class="price">${money(quote(it.qty).subtotal)}</span>
+        </div>
+        <button type="button" class="link note" data-remove>Remove</button>
+      </div>`;
+    el.querySelector('.card-slot').appendChild(C.flipCard(it.design, imgs));
+    el.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => cart.setQty(it.id, it.qty + Number(b.dataset.q))));
+    el.querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', () => cart.remove(it.id)));
+    box.appendChild(el);
+  }
+  const q = quote(cards);
+  $('sum-cards').textContent = cards === 1 ? '1 card' : cards + ' cards';
+  $('sum-sub').textContent = money(q.subtotal);
+  $('sum-ship').textContent = q.shipping ? money(q.shipping) : 'Free';
+  $('sum-total').textContent = money(q.total);
+  $('pay').textContent = 'Pay ' + money(q.total);
+}
+cart.onChange(paint);
+
+/* ---------- who's checking out ---------- */
+const SAVED = 'imprint-checkout';
+function fill(data) {
+  if (!data) return;
+  const a = data.address || {};
+  const set = (n, v) => { if (v && !form.elements[n].value) form.elements[n].value = v; };
+  set('name', data.name); set('phone', cleanPhone(data.phone)); set('email', data.email);
+  set('line1', a.line1); set('line2', a.line2); set('city', a.city); set('pincode', a.pincode); set('state', a.state);
+}
+try { fill(JSON.parse(localStorage.getItem(SAVED) || 'null')); } catch (_) {}
+
+onUser(async (u) => {
+  const who = $('who');
+  if (isMember(u)) {
+    who.innerHTML = `<span>Signed in as <b>${C.esc(u.displayName || phoneOf(u) || u.email)}</b></span><a class="link note" href="/account/">Account</a>`;
+    if (!form.elements.name.value && u.displayName) form.elements.name.value = u.displayName;
+    if (!form.elements.phone.value && phoneOf(u)) form.elements.phone.value = cleanPhone(phoneOf(u));
+    if (!form.elements.email.value && u.email && !phoneOf(u)) form.elements.email.value = u.email;
+    if (SHOP_OPEN) getDoc(doc(db, 'users', u.uid)).then((s) => s.exists() && fill(s.data())).catch(() => {});
+  } else {
+    who.innerHTML = `<span class="muted">Checking out as a guest</span><a class="link note" href="/account/?next=/cart/">Sign in</a>`;
+  }
+});
+
+/* ---------- checkout ---------- */
+function readForm() {
+  const f = Object.fromEntries(new FormData(form).entries());
+  const bad = [];
+  const need = (n, ok) => { form.elements[n].classList.toggle('bad', !ok); if (!ok) bad.push(n); };
+  need('name', f.name.trim().length > 1);
+  need('phone', validPhone(f.phone));
+  need('email', /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim()));
+  need('line1', f.line1.trim().length > 3);
+  need('line2', f.line2.trim().length > 1);
+  need('city', f.city.trim().length > 1);
+  need('pincode', /^[1-9]\d{5}$/.test(f.pincode.trim()));
+  need('state', !!f.state);
+  if (bad.length) { form.elements[bad[0]].focus(); return null; }
+  return {
+    contact: { name: f.name.trim(), phone: cleanPhone(f.phone), email: f.email.trim() },
+    address: { line1: f.line1.trim(), line2: f.line2.trim(), city: f.city.trim(), state: f.state, pincode: f.pincode.trim() },
+  };
+}
+form.addEventListener('input', (e) => e.target.classList.remove('bad'));
+
+const msg = (t) => { $('pay-msg').textContent = t || ''; $('pay-msg').hidden = !t; };
+const busy = {
+  show(title, text, pct) { $('busy-title').textContent = title; $('busy-text').textContent = text; $('busy-bar').style.width = (pct || 0) + '%'; $('busy').classList.add('open'); },
+  hide() { $('busy').classList.remove('open'); $('mock').hidden = true; },
+};
+
+function uploadAll(plan, list) {
+  const blobs = plan.map((p) => {
+    const it = list[Number(p.itemId.slice(1)) - 1];
+    return p.kind === 'original' ? it.files[p.key].blob : it.previews[p.key];
+  });
+  const total = blobs.reduce((n, b) => n + b.size, 0) || 1;
+  const done = new Array(plan.length).fill(0);
+  return Promise.all(plan.map((p, i) => new Promise((ok, no) => {
+    const meta = { contentType: p.contentType };
+    if (p.kind === 'original') { // downloads from the dashboard get a clear name, e.g. IMP-7KQ2-9XHD_i1_front_logo.pdf
+      const nice = (p.path.split('/')[1] + '_' + p.itemId + '_' + p.key + '_' + list[Number(p.itemId.slice(1)) - 1].files[p.key].name).replace(/[^\w.-]+/g, '_').slice(0, 150);
+      meta.contentDisposition = 'attachment; filename="' + nice + '"';
+    }
+    const task = uploadBytesResumable(ref(storage, p.path), blobs[i], meta);
+    task.on('state_changed', (s) => {
+      done[i] = s.bytesTransferred;
+      const pct = done.reduce((a, b) => a + b, 0) / total;
+      busy.show('Uploading your designs', `${Math.round(pct * 100)}% · original files, full quality`, 10 + pct * 75);
+    }, no, ok);
+  })));
+}
+
+function loadRazorpay() {
+  if (window.Razorpay) return Promise.resolve();
+  return new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    s.onload = ok; s.onerror = () => no(new Error('Couldn’t load the payment window. Check your connection and try again.'));
+    document.head.appendChild(s);
+  });
+}
+
+// Resolves with Razorpay's success fields, or null if the buyer closed the window.
+function pay(order, contact) {
+  const p = order.payment;
+  if (p.mock) {
+    return new Promise((ok) => {
+      busy.show('Test payment', `${money(order.amounts.total)} for order ${order.orderId}`, 90);
+      $('mock').hidden = false;
+      $('mock-pay').onclick = () => ok({ razorpay_order_id: p.razorpayOrderId, razorpay_payment_id: 'pay_mock_' + Date.now(), razorpay_signature: 'mock' });
+      $('mock-cancel').onclick = () => ok(null);
+    });
+  }
+  return loadRazorpay().then(() => new Promise((ok) => {
+    busy.hide();
+    const rzp = new window.Razorpay({
+      key: p.keyId, order_id: p.razorpayOrderId, amount: p.amountPaise, currency: 'INR',
+      name: 'imprint', description: 'Order ' + order.orderId,
+      prefill: { name: contact.name, contact: '+91' + contact.phone, email: contact.email },
+      notes: { orderId: order.orderId }, theme: { color: '#111111' },
+      handler: ok,
+      modal: { ondismiss: () => ok(null), confirm_close: true },
+    });
+    rzp.on('payment.failed', (r) => msg((r.error && r.error.description) || 'Payment failed. Please try again.'));
+    rzp.open();
+  }));
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault(); msg('');
+  if (!items.length) return;
+  const who = readForm();
+  if (!who) { msg('Please fill in the highlighted fields.'); return; }
+  localStorage.setItem(SAVED, JSON.stringify({ name: who.contact.name, phone: who.contact.phone, email: who.contact.email, address: who.address }));
+  if (!SHOP_OPEN) { msg('Ordering opens soon. Your cart is saved on this device.'); return; }
+
+  const list = items.slice(); // the exact designs being paid for
+  const btn = $('pay'); btn.disabled = true;
+  track('checkout', { value: quote(list.reduce((n, i) => n + i.qty, 0)).total, currency: 'INR' });
+  try {
+    busy.show('Placing your order', 'Saving your order…', 5);
+    await ensureUser();
+    const order = await api('create-order', {
+      ...who,
+      items: list.map((it) => ({
+        qty: it.qty, design: it.design,
+        files: Object.fromEntries(Object.entries(it.files).map(([k, f]) => [k, {
+          name: f.name, type: f.type, size: f.size, info: f.info, previewType: it.previews[k] ? it.previews[k].type : null,
+        }])),
+      })),
+    });
+    await uploadAll(order.uploads, list);
+    busy.show('Almost there', 'Opening payment…', 88);
+    const res = await pay(order, who.contact);
+    if (!res) { busy.hide(); msg('Payment cancelled. Your cart is still here.'); return; }
+    busy.show('Confirming payment', 'One moment…', 95);
+    $('mock').hidden = true;
+    await api('verify-payment', { orderId: order.orderId, ...res });
+    await cart.clear();
+    location.href = '/order/?id=' + encodeURIComponent(order.orderId) + '&new=1';
+  } catch (err) {
+    console.error(err);
+    busy.hide();
+    msg(err.message || 'Something went wrong. Please try again.');
+  } finally { btn.disabled = false; }
+});
+
+ready.then(paint);
+paint();

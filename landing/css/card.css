@@ -1,0 +1,109 @@
+/* imprint card faces: shared by the shop, cart, orders and dashboard. */
+/* Card fonts (SIL Open Font License, see /fonts/OFL.txt). Each downloads only when something uses it. */
+@font-face { font-family: "Instrument Serif"; src: url("/fonts/InstrumentSerif-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Cormorant Garamond"; src: url("/fonts/CormorantGaramond-VF.woff2") format("woff2"); font-weight: 500 600; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/JetBrainsMono-VF.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: "Archivo Black"; src: url("/fonts/ArchivoBlack-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url("/fonts/Nunito-VF.woff2") format("woff2"); font-weight: 600 800; font-display: swap; }
+
+/* ---------- card ---------- */
+.card {
+  aspect-ratio: 85.6 / 54; border-radius: 4.2% / 6.6%; position: relative; overflow: hidden;
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5), inset 0 0 0 0.5px rgba(255, 255, 255, 0.14);
+  container-type: inline-size;
+}
+.card.white { background: linear-gradient(145deg, #ffffff, #e9e9ec); color: #000; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5); }
+.card .face { position: absolute; inset: 0; padding: 7cqw; display: flex; flex-direction: column; }
+.card .mark { width: 5cqw; opacity: 0.9; }
+.card .name { font-weight: 600; font-size: 7.2cqw; letter-spacing: -0.03em; line-height: 1.05; }
+.card .line2 { font-size: 3.8cqw; opacity: 0.6; margin-top: 1.4cqw; }
+.card .line3 { font-size: 3.2cqw; opacity: 0.45; margin-top: 1cqw; }
+.card .art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.card .art-empty {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqw;
+  font-size: 3.6cqw; opacity: 0.55;
+}
+.back-brand { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 2.4cqw; font-size: 6cqw; font-weight: 600; letter-spacing: -0.03em; }
+.back-brand svg { width: 5cqw; opacity: 1; }
+.card .art-empty ion-icon { font-size: 9cqw; }
+
+/* templates */
+.t-mono .face { justify-content: space-between; }
+.t-mono .top { display: flex; justify-content: flex-end; }
+.t-ridge .bigmark { position: absolute; right: -6cqw; top: 50%; transform: translateY(-50%); width: 46cqw; opacity: 0.1; }
+.t-ridge .face { justify-content: flex-end; }
+.templates .t-paper .face, .templates .t-line .face { text-align: center; }
+.t-paper .face { align-items: center; justify-content: center; text-align: center; }
+.t-paper .name { font-size: 6.4cqw; }
+.t-paper .mark { position: absolute; bottom: 6cqw; left: 50%; transform: translateX(-50%); width: 3.6cqw; opacity: 0.5; }
+/* Café Nori: a customer's own design, no imprint branding */
+.card.t-nori { background: radial-gradient(120% 90% at 85% 15%, #fbf6ec 0%, #f1e6d3 60%, #e8d9bf 100%); color: #3b2413; }
+.t-nori .nori-seal { position: absolute; right: 6cqw; top: 50%; transform: translateY(-50%) rotate(-12deg); width: 34cqw; color: #8a5a2b; opacity: 0.9; }
+.t-nori .nori-seal svg { display: block; width: 100%; height: auto; }
+.t-nori .face { justify-content: flex-start; }
+.t-nori .nori-word { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 13cqw; line-height: 0.9; letter-spacing: -0.02em; }
+.t-nori .nori-sub { font-size: 3cqw; text-transform: uppercase; letter-spacing: 0.45em; margin-top: 2cqw; opacity: 0.7; }
+.t-nori .nori-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; font-size: 3cqw; opacity: 0.75; width: 52cqw; }
+.t-line .face { inset: 4cqw; border: 0.35cqw solid currentColor; border-radius: 2.4cqw; opacity: 1; align-items: center; justify-content: center; text-align: center; }
+.t-line .line2 { text-transform: uppercase; letter-spacing: 0.3em; font-size: 2.8cqw; margin-top: 2.4cqw; }
+
+
+/* the visitor's logo on template fronts */
+.flogo img { display: block; object-fit: contain; mix-blend-mode: multiply; }
+.lg-ph { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border: 0.3cqw dashed currentColor; border-radius: 1.6cqw;
+  opacity: 0.35; font-size: 2.4cqw; font-weight: 500; letter-spacing: 0.02em; }
+.flogo.corner { height: 11.5cqw; min-width: 11.5cqw; display: flex; justify-content: flex-end; }
+.flogo.corner img { height: 100%; max-width: 32cqw; }
+.flogo.corner .lg-ph { width: 20cqw; }
+.flogo.big { position: absolute; right: -4cqw; top: 50%; transform: translateY(-50%); width: 46cqw; height: 74%; display: flex; align-items: center; justify-content: center; }
+.flogo.big img { max-width: 100%; max-height: 100%; opacity: 0.12; filter: grayscale(1); }
+.flogo.big .lg-ph { width: 34cqw; height: 34cqw; border-radius: 4cqw; font-size: 3.4cqw; opacity: 0.18; margin-right: 6cqw; }
+.flogo.foot { position: absolute; bottom: 6cqw; left: 50%; transform: translateX(-50%); height: 9cqw; display: flex; justify-content: center; }
+.flogo.foot img { height: 100%; max-width: 32cqw; }
+.flogo.foot .lg-ph { width: 18cqw; }
+.card.t-paper.pos-bl .flogo.foot, .card.t-paper.pos-tl .flogo.foot { left: auto; right: 7cqw; transform: none; }
+.flogo.circle { flex: none; width: 15cqw; height: 15cqw; border-radius: 50%; overflow: hidden; margin-bottom: 2.6cqw; }
+.flogo.circle img { width: 100%; height: 100%; object-fit: cover; }
+.flogo.circle { border: 0.35cqw solid currentColor; } /* same thin line as the Creator frame */
+.flogo.circle .lg-ph { border: 0; border-radius: 50%; opacity: 0.4; }
+.t-line .name { font-size: 5.8cqw; }
+/* text position (overrides each template's own layout) */
+.card.pos-bl .face { justify-content: flex-end; align-items: flex-start; text-align: left; }
+.card.pos-c .face { justify-content: center; align-items: center; text-align: center; }
+.card.pos-tl .face { justify-content: flex-start; align-items: flex-start; text-align: left; }
+.card.t-mono[class*="pos-"] .top { position: absolute; top: 7cqw; right: 7cqw; }
+.card.t-paper.pos-bl .mark, .card.t-paper.pos-tl .mark { left: auto; right: 7cqw; transform: none; }
+/* template fonts */
+.card.f-classic .name, .card.f-classic .line2, .card.f-classic .line3,
+.font-grid [data-font="classic"] b { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; }
+.card.f-classic .name { font-size: 8.4cqw; letter-spacing: -0.01em; line-height: 1; }
+.card.f-classic .line2 { font-size: 4.4cqw; }
+.card.f-elegant .name, .card.f-elegant .line2, .card.f-elegant .line3,
+.font-grid [data-font="elegant"] b { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 500; }
+.card.f-elegant .name { font-weight: 600; font-size: 8cqw; letter-spacing: 0; line-height: 1; }
+.card.f-elegant .line2 { font-size: 4.4cqw; }
+.card.f-mono .name, .card.f-mono .line2, .card.f-mono .line3,
+.font-grid [data-font="mono"] b { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-weight: 400; letter-spacing: -0.02em; }
+.card.f-mono .name { font-weight: 600; font-size: 6.2cqw; }
+.card.f-bold .name, .font-grid [data-font="bold"] b { font-family: "Archivo Black", "Suisse Intl", sans-serif; font-weight: 400; }
+.card.f-bold .name { font-size: 7cqw; letter-spacing: -0.03em; text-transform: none; }
+.card.f-friendly .name, .card.f-friendly .line2, .card.f-friendly .line3,
+.font-grid [data-font="friendly"] b { font-family: "Nunito", "Suisse Intl", sans-serif; font-weight: 600; }
+.card.f-friendly .name { font-weight: 800; letter-spacing: -0.02em; }
+
+/* template back options */
+.back-logo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.back-logo img { max-width: 42%; max-height: 42%; object-fit: contain; }
+.back-qr { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.6cqw; }
+.back-qr svg { width: 26cqw; height: 26cqw; display: block; }
+.back-qr svg path { fill: currentColor; }
+.back-qr svg rect { fill: transparent; }
+.back-qr span { font-size: 2.8cqw; opacity: 0.6; }
+/* small flip-on-click card for lists (cart, orders, dashboard) */
+.mini-card { width: 100%; perspective: 900px; cursor: pointer; }
+.mini-flipper { position: relative; transition: transform 0.6s cubic-bezier(.2, .8, .2, 1); transform-style: preserve-3d; }
+.mini-flipper .card { backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+.mini-flipper .card.back { position: absolute; inset: 0; transform: rotateY(180deg); }
+.mini-card.flipped .mini-flipper { transform: rotateY(180deg); }
+.card img { -webkit-user-drag: none; user-select: none; }
+.card svg.mark, .card svg.bigmark { aspect-ratio: 362 / 462; height: auto; overflow: visible; }

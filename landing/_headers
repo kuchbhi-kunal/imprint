@@ -2,3 +2,7 @@
 /footer.js
   Access-Control-Allow-Origin: *
   Cache-Control: public, max-age=3600
+
+/admin/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store

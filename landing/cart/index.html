@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Cart · imprint</title>
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" href="/favicon.png" />
+  <link rel="preload" href="/fonts/SuisseIntl-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/SuisseIntl-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/card.css" />
+  <style>
+    /* Desktop: contact + delivery on the left; designs, summary and Pay on the right.
+       Phones: designs and summary first, then contact + delivery, then Pay. */
+    .cart-layout { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; grid-template-areas: "form order" "form pay"; column-gap: 32px; row-gap: 16px; align-items: start; margin-top: 28px; }
+    .col-form { grid-area: form; }
+    .col-order { grid-area: order; }
+    .col-pay { grid-area: pay; }
+    .stack-lg { display: flex; flex-direction: column; gap: 16px; }
+    .cart-layout .panel h2 { margin-bottom: 12px; }
+    .cart-layout .summary h2 { margin-bottom: 4px; }
+    .summary .row { padding: 12px 0; }
+    .summary .row:last-child { padding-bottom: 0; }
+    .items { display: flex; flex-direction: column; gap: 12px; }
+    .item { display: grid; grid-template-columns: 132px 1fr; gap: 18px; align-items: center; background: var(--surface); border-radius: 16px; padding: 14px 16px; }
+    .item-info { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .item-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .item-foot .price { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .item-info .link { align-self: flex-start; color: var(--secondary); }
+    .item .flip-hint { font-size: 11px; color: var(--tertiary); text-align: center; margin-top: 8px; }
+    .stepper .trash { display: inline-flex; align-items: center; justify-content: center; color: var(--secondary); }
+    .stepper .trash:hover { color: var(--danger); }
+    .who { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+    .empty { text-align: center; padding: 80px 16px; }
+    .empty p { margin: 10px 0 24px; }
+    .empty .primary { width: auto; padding: 0 28px; }
+    .secure { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--tertiary); margin-top: 10px; }
+    .secure svg { width: 13px; height: 13px; }
+    #pay-msg { text-align: center; margin-top: 10px; }
+    .busy h3 { text-align: center; margin: 4px 0 6px; }
+    .busy p { text-align: center; margin-bottom: 18px; }
+    .busy .progress { margin: 0 8px; }
+    .mock-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+    @media (max-width: 860px) { .cart-layout { grid-template-columns: 1fr; grid-template-rows: none; grid-template-areas: "order" "form" "pay"; } }
+    @media (max-width: 520px) { .item { grid-template-columns: 112px 1fr; gap: 14px; } }
+  </style>
+</head>
+<body>
+  <nav class="top">
+    <div class="wrap">
+      <a class="brand" href="/"><svg viewBox="330 280 362 462" fill="none" stroke="currentColor" stroke-width="32" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M513 298H412Q348 298 348 362V650"/><path d="M612 298Q675 306 675 368V660Q675 725 610 725H486Q420 725 420 660V572"/><path d="M420 452V428Q420 380 466 380H566Q602 380 602 418V600Q602 642 560 642H526Q494 642 494 612V510"/><rect x="456" y="478" width="70" height="56" rx="9" fill="currentColor" stroke="none"/></svg>imprint</a>
+      <div class="nav-right">
+        <a class="nav-text" href="/#design">Design</a>
+        <a class="icon-btn" href="/account/" aria-label="Your account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c1.4-3.8 4.2-5.7 7.5-5.7s6.1 1.9 7.5 5.7"/></svg></a>
+        <a class="icon-btn" href="/cart/" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 7.5h13l-1.1 12.5H6.6L5.5 7.5z"/><path d="M9 7.5V6.5a3 3 0 0 1 6 0v1"/></svg><span class="badge" id="cart-count"></span></a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <h1>Cart</h1>
+    <p class="muted" id="cart-sub" style="margin-top:8px"></p>
+
+    <div class="empty" id="empty" hidden>
+      <h2>Your cart is empty</h2>
+      <p class="muted">Design a card and it will show up here.</p>
+      <a class="primary" href="/#design">Design a card</a>
+    </div>
+
+    <form class="cart-layout" id="checkout" novalidate hidden>
+      <div class="col-form stack-lg">
+        <div class="panel">
+          <div class="who" id="who"></div>
+        </div>
+        <div class="panel">
+          <h2>Contact</h2>
+          <div class="stack">
+            <input class="input" name="name" placeholder="Full name" autocomplete="name" maxlength="80" required />
+            <div class="phone-in"><span>+91</span><input class="input" name="phone" placeholder="Mobile number" inputmode="numeric" autocomplete="tel-national" maxlength="14" required /></div>
+            <input class="input" name="email" type="email" placeholder="Email" autocomplete="email" maxlength="120" required />
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Delivery</h2>
+          <div class="stack">
+            <input class="input" name="line1" placeholder="House, building, street" autocomplete="address-line1" maxlength="120" required />
+            <input class="input" name="line2" placeholder="Area, landmark" autocomplete="address-line2" maxlength="120" required />
+            <div class="grid2">
+              <input class="input" name="city" placeholder="City" autocomplete="address-level2" maxlength="60" required />
+              <input class="input" name="pincode" placeholder="Pincode" inputmode="numeric" autocomplete="postal-code" maxlength="6" required />
+            </div>
+            <select class="input" name="state" autocomplete="address-level1" required>
+              <option value="">State</option>
+                <option>Andaman and Nicobar Islands</option>
+                <option>Andhra Pradesh</option>
+                <option>Arunachal Pradesh</option>
+                <option>Assam</option>
+                <option>Bihar</option>
+                <option>Chandigarh</option>
+                <option>Chhattisgarh</option>
+                <option>Dadra and Nagar Haveli and Daman and Diu</option>
+                <option>Delhi</option>
+                <option>Goa</option>
+                <option>Gujarat</option>
+                <option>Haryana</option>
+                <option>Himachal Pradesh</option>
+                <option>Jammu and Kashmir</option>
+                <option>Jharkhand</option>
+                <option>Karnataka</option>
+                <option>Kerala</option>
+                <option>Ladakh</option>
+                <option>Lakshadweep</option>
+                <option>Madhya Pradesh</option>
+                <option>Maharashtra</option>
+                <option>Manipur</option>
+                <option>Meghalaya</option>
+                <option>Mizoram</option>
+                <option>Nagaland</option>
+                <option>Odisha</option>
+                <option>Puducherry</option>
+                <option>Punjab</option>
+                <option>Rajasthan</option>
+                <option>Sikkim</option>
+                <option>Tamil Nadu</option>
+                <option>Telangana</option>
+                <option>Tripura</option>
+                <option>Uttar Pradesh</option>
+                <option>Uttarakhand</option>
+                <option>West Bengal</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="col-order stack-lg">
+        <div class="items" id="items"></div>
+        <div class="panel summary">
+          <h2>Order summary</h2>
+          <div class="row"><span id="sum-cards">Cards</span><span id="sum-sub"></span></div>
+          <div class="row"><span>Shipping</span><span id="sum-ship"></span></div>
+          <div class="row total"><span>Total</span><span id="sum-total"></span></div>
+        </div>
+      </div>
+      <div class="col-pay">
+        <div class="panel">
+          <div>
+            <button class="primary" id="pay" type="submit">Pay</button>
+            <p class="err" id="pay-msg" role="alert" hidden></p>
+            <p class="secure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Secure payment by Razorpay · UPI, cards, netbanking</p>
+          </div>
+        </div>
+      </div>
+    </form>
+  </main>
+
+  <div class="sheet-bg" id="busy" role="dialog" aria-modal="true" aria-labelledby="busy-title">
+    <div class="sheet busy">
+      <h3 id="busy-title">Placing your order</h3>
+      <p class="muted" id="busy-text">Saving your order…</p>
+      <div class="progress"><i id="busy-bar"></i></div>
+      <div class="mock-actions" id="mock" hidden>
+        <p class="note" style="text-align:center">Local test mode: no real payment. This box only appears on your computer.</p>
+        <button class="primary" type="button" id="mock-pay">Pay (test)</button>
+        <button class="ghost" type="button" id="mock-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site"><a href="/">Shop</a><a href="/app/">App</a><a href="/account/">Your orders</a><a href="https://3ambuilds.com">3AM Builds</a></footer>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <script src="/js/card-render.js"></script>
+  <script type="module" src="/js/nav.js"></script>
+  <script type="module" src="/cart/cart.js"></script>
+</body>
+</html>

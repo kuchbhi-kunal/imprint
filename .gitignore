@@ -50,3 +50,9 @@ src/secret.ts
 /.claude/
 /CLAUDE.md
 /AGENTS.md
+
+# local secrets / emulator settings
+.env
+.netlify/
+backend/*.log
+backend/firebase-debug*.log

@@ -1,0 +1,13 @@
+# imprint website: static pages in landing/, server code in backend/functions (Netlify Functions).
+[build]
+  publish = "landing"
+  functions = "backend/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+[dev]
+  framework = "#static"
+  publish = "landing"
+  port = 8888
+  autoLaunch = false

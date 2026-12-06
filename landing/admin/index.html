@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard · imprint</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" href="/favicon.png" />
+  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/card.css" />
+  <link rel="stylesheet" href="/admin/admin.css" />
+</head>
+<body>
+  <nav class="top">
+    <div class="wrap wide">
+      <a class="brand" href="/admin/"><svg viewBox="330 280 362 462" fill="none" stroke="currentColor" stroke-width="32" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M513 298H412Q348 298 348 362V650"/><path d="M612 298Q675 306 675 368V660Q675 725 610 725H486Q420 725 420 660V572"/><path d="M420 452V428Q420 380 466 380H566Q602 380 602 418V600Q602 642 560 642H526Q494 642 494 612V510"/><rect x="456" y="478" width="70" height="56" rx="9" fill="currentColor" stroke="none"/></svg>imprint <span class="dim" style="font-weight:500">admin</span></a>
+      <div class="tabs" id="tabs" hidden>
+        <button type="button" data-tab="overview" aria-pressed="true">Overview</button>
+        <button type="button" data-tab="orders" aria-pressed="false">Orders<span class="count" id="todo-count"></span></button>
+        <button type="button" data-tab="customers" aria-pressed="false">Customers</button>
+      </div>
+      <div class="nav-right"><span class="note" id="who"></span><button class="ghost sm" id="signout" type="button" hidden>Sign out</button></div>
+    </div>
+  </nav>
+
+  <main class="wrap wide">
+    <p class="muted" id="loading" style="text-align:center;padding:80px 0">Loading…</p>
+
+    <section class="gate" id="signin" hidden>
+      <h1>Admin sign in</h1>
+      <form id="si-form" class="stack" novalidate>
+        <div class="phone-in"><span>+91</span><input class="input" name="phone" placeholder="Mobile number" inputmode="numeric" autocomplete="username" /></div>
+        <input class="input" name="password" type="password" placeholder="Password" autocomplete="current-password" />
+        <p class="err" id="si-msg" hidden></p>
+        <button class="primary" type="submit">Sign in</button>
+      </form>
+      <div class="or">or</div>
+      <button class="primary google" type="button" id="si-google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continue with Google</button>
+    </section>
+
+    <section class="gate" id="noaccess" hidden>
+      <h1>No access</h1>
+      <p class="muted" style="margin:10px 0 18px">This account isn’t an admin. To add it, open Firebase console → Firestore → collection <b>admins</b> → add a document with this id:</p>
+      <code id="my-uid" class="uid"></code>
+    </section>
+
+    <!-- ===== overview ===== -->
+    <section id="tab-overview" hidden>
+      <div class="bar-top">
+        <h1>Overview</h1>
+        <div class="seg" id="range">
+          <button type="button" data-days="7" aria-pressed="false">7 days</button>
+          <button type="button" data-days="30" aria-pressed="true">30 days</button>
+          <button type="button" data-days="90" aria-pressed="false">90 days</button>
+          <button type="button" data-days="0" aria-pressed="false">All time</button>
+        </div>
+      </div>
+      <div class="todo" id="todo"></div>
+      <div class="tiles" id="tiles"></div>
+      <div class="charts">
+        <div class="panel chart-panel"><h3>Revenue per day</h3><p class="note" id="rev-note"></p><div class="chart" id="chart-rev"></div></div>
+        <div class="panel chart-panel"><h3>Paid orders per day</h3><p class="note" id="ord-note"></p><div class="chart" id="chart-orders"></div></div>
+      </div>
+      <div class="charts three">
+        <div class="panel"><h3>Funnel</h3><p class="note">Visits → paid orders, in this period</p><div class="hbars" id="funnel"></div></div>
+        <div class="panel"><h3>What people order</h3><p class="note">Designs in paid orders</p><div class="hbars" id="mix"></div></div>
+        <div class="panel"><h3>Where orders go</h3><p class="note">Paid orders by state</p><div class="hbars" id="states"></div></div>
+      </div>
+      <div class="charts three">
+        <div class="panel"><h3>Templates</h3><div class="hbars" id="tpls"></div></div>
+        <div class="panel"><h3>Fonts</h3><div class="hbars" id="fonts"></div></div>
+        <div class="panel"><h3>Card backs</h3><div class="hbars" id="backs"></div></div>
+      </div>
+      <p class="note" style="margin-top:20px" id="ga-note"></p>
+    </section>
+
+    <!-- ===== orders ===== -->
+    <section id="tab-orders" hidden>
+      <div class="bar-top">
+        <h1>Orders</h1>
+        <input class="input search" id="search" placeholder="Search order, name, phone, city" />
+      </div>
+      <div class="seg filter" id="filter">
+        <button type="button" data-f="todo" aria-pressed="true">To do</button>
+        <button type="button" data-f="shipped" aria-pressed="false">Shipped</button>
+        <button type="button" data-f="delivered" aria-pressed="false">Delivered</button>
+        <button type="button" data-f="cancelled" aria-pressed="false">Cancelled</button>
+        <button type="button" data-f="pending_payment" aria-pressed="false">Unpaid</button>
+        <button type="button" data-f="all" aria-pressed="false">All</button>
+      </div>
+      <div class="table-wrap">
+        <table class="table" id="orders-table">
+          <thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>City</th><th class="r">Cards</th><th class="r">Total</th><th>Status</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="muted empty-row" id="orders-empty" hidden>No orders here.</p>
+      </div>
+    </section>
+
+    <!-- ===== customers ===== -->
+    <section id="tab-customers" hidden>
+      <div class="bar-top"><h1>Customers</h1><input class="input search" id="csearch" placeholder="Search name, phone, city" /></div>
+      <div class="table-wrap">
+        <table class="table" id="cust-table">
+          <thead><tr><th>Name</th><th>Phone</th><th>City</th><th class="r">Orders</th><th class="r">Cards</th><th class="r">Spent</th><th>Last order</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="muted empty-row" id="cust-empty" hidden>No customers yet.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- order detail -->
+  <div class="drawer-bg" id="drawer-bg"></div>
+  <aside class="drawer" id="drawer" aria-label="Order details" hidden>
+    <div class="drawer-head">
+      <div><p class="eyebrow">Order</p><h2 id="d-id"></h2><p class="note" id="d-date"></p></div>
+      <button class="sheet-x" id="d-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    </div>
+    <div class="drawer-body" id="d-body"></div>
+  </aside>
+  <div class="tip" id="tip" hidden></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <script src="/js/card-render.js"></script>
+  <script type="module" src="/admin/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "imprint-backend",
+  "private": true,
+  "type": "module",
+  "description": "Server side of the imprint shop: Netlify Functions (orders, payments) and Firebase rules.",
+  "scripts": {
+    "emulators": "firebase emulators:start --project demo-imprint",
+    "dev": "netlify dev --dir ../landing --functions functions"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.1"
+  },
+  "devDependencies": {
+    "firebase-tools": "^15.38.1"
+  }
+}

@@ -3,22 +3,20 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>imprint</title>
-  <meta name="description" content="Write links, phone numbers and SMS to NFC cards with a tap. Download imprint for Android." />
+  <title>imprint · Custom NFC cards</title>
+  <meta name="description" content="Custom NFC cards. Pick a template or bring your own design, then write to it with the imprint app." />
   <meta name="theme-color" content="#000000" />
-  <meta property="og:title" content="imprint" />
-  <meta property="og:description" content="Write to NFC cards with a tap." />
-  <meta property="og:image" content="icon.png" />
-  <link rel="icon" href="favicon.png" />
-  <link rel="preload" href="fonts/SuisseIntl-Regular.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="fonts/SuisseIntl-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="apple-touch-icon" href="icon.png" />
+  <link rel="icon" href="/favicon.png" />
+  <link rel="preload" href="/fonts/SuisseIntl-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/SuisseIntl-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
   <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
   <script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
+  <link rel="stylesheet" href="/css/card.css" />
   <style>
-    @font-face { font-family: "Suisse Intl"; src: url("fonts/SuisseIntl-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-    @font-face { font-family: "Suisse Intl"; src: url("fonts/SuisseIntl-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
-    @font-face { font-family: "Suisse Intl"; src: url("fonts/SuisseIntl-SemiBold.woff2") format("woff2"); font-weight: 600 700; font-display: swap; }
+    @font-face { font-family: "Suisse Intl"; src: url("/fonts/SuisseIntl-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: "Suisse Intl"; src: url("/fonts/SuisseIntl-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+    @font-face { font-family: "Suisse Intl"; src: url("/fonts/SuisseIntl-SemiBold.woff2") format("woff2"); font-weight: 600 700; font-display: swap; }
+
     :root {
       --bg: #000;
       --surface: #1c1c1e;
@@ -31,166 +29,1269 @@
       color-scheme: dark;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { -webkit-text-size-adjust: 100%; }
+    html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
     body {
-      background: var(--bg);
-      color: var(--text);
+      background: var(--bg); color: var(--text);
       font-family: "Suisse Intl", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       -webkit-font-smoothing: antialiased;
-      min-height: 100vh;
-      min-height: 100dvh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: max(56px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom));
     }
-    main { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; flex: 1; }
+    button, input { font: inherit; color: inherit; }
+    a { color: inherit; }
 
-    .icon {
-      width: 112px; height: 112px; border-radius: 26px;
-      box-shadow: 0 0 0 1px var(--separator), 0 20px 60px rgba(255, 255, 255, 0.06);
-      animation: rise 0.7s cubic-bezier(.2, .8, .2, 1) both;
+    /* ---------- layout ---------- */
+    .wrap { width: 100%; max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+    nav {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(0, 0, 0, 0.72); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 0.5px solid var(--separator);
+      padding-top: env(safe-area-inset-top);
     }
-    h1 {
-      margin-top: 28px; font-size: 44px; font-weight: 700; letter-spacing: -1.2px;
-      animation: rise 0.7s 0.06s cubic-bezier(.2, .8, .2, 1) both;
+    nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 52px; }
+    .brand { display: flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 600; font-size: 17px; letter-spacing: -0.2px; }
+    .brand svg { width: 14px; }
+    .nav-links { display: flex; gap: 20px; font-size: 15px; }
+    .nav-links a { text-decoration: none; color: var(--secondary); }
+    .nav-links a:hover { color: var(--text); }
+    nav .wrap { gap: 16px; }
+    .nav-links { margin-left: auto; }
+    .nav-icons { display: flex; align-items: center; gap: 2px; }
+    .icon-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 19px; color: var(--text); text-decoration: none; }
+    .icon-btn:hover { background: var(--surface); }
+    .icon-btn svg { width: 21px; height: 21px; }
+    .badge { position: absolute; top: 2px; right: 0; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: #fff; color: #000; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+    .badge:empty { display: none; }
+
+    section.wrap { padding-top: 72px; padding-bottom: 72px; }
+    section[id] { scroll-margin-top: 52px; }
+    .eyebrow { font-size: 13px; letter-spacing: 0.6px; text-transform: uppercase; color: var(--secondary); }
+    h1 { font-size: clamp(40px, 8vw, 72px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.02; margin-top: 14px; }
+    h2 { font-size: clamp(28px, 5vw, 40px); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; margin-top: 10px; }
+    .lead { font-size: 19px; color: var(--secondary); margin-top: 16px; max-width: 34ch; line-height: 1.4; }
+
+    .hero { padding-top: 64px; text-align: center; overflow-x: clip; }
+    .hero .lead { margin-left: auto; margin-right: auto; }
+
+    /* ---------- hero scene: card slides in, taps the phone, a page opens ---------- */
+    /* Drawn at a fixed 760×520 and scaled to fit (--s is set from the width). */
+    .scene-wrap { position: relative; margin: 56px auto 0; width: 100%; max-width: 760px; height: calc(520px * var(--s, 1)); }
+    /* Decorative only: never catch clicks (the phone starts parked far below the scene, over the builder). */
+    .scene { pointer-events: none; position: absolute; left: 50%; top: 0; width: 760px; height: 520px; transform: translateX(-50%) scale(var(--s, 1)); transform-origin: top center; text-align: left; }
+    .scene > .sp { position: absolute; left: 50%; top: 50%; }
+    #s-card { width: 260px; z-index: 1; opacity: 0; will-change: transform, opacity, filter; }
+    #s-phone { width: 236px; height: 484px; z-index: 3; opacity: 0; will-change: transform, opacity; }
+    #s-rings { z-index: 2; width: 0; height: 0; pointer-events: none; }
+    .ring {
+      position: absolute; left: -70px; top: -70px; width: 140px; height: 140px; border-radius: 50%; opacity: 0;
+      border: 1.5px solid rgba(255, 255, 255, 0.75);
+      box-shadow: 0 0 28px rgba(255, 255, 255, 0.28), inset 0 0 22px rgba(255, 255, 255, 0.14);
     }
-    .tagline {
-      margin-top: 8px; font-size: 19px; color: var(--secondary); text-align: center;
-      animation: rise 0.7s 0.12s cubic-bezier(.2, .8, .2, 1) both;
+    .aura {
+      position: absolute; left: -160px; top: -160px; width: 320px; height: 320px; border-radius: 50%; opacity: 0;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 65%);
     }
 
-    .cta { width: 100%; margin-top: 40px; animation: rise 0.7s 0.18s cubic-bezier(.2, .8, .2, 1) both; }
-    .button {
-      display: flex; align-items: center; justify-content: center; gap: 10px;
-      width: 100%; height: 56px; border-radius: 28px;
-      background: var(--text); color: #000;
-      font-size: 17px; font-weight: 600; text-decoration: none;
+
+    /* ---------- device: a current flagship phone (titanium frame, slim bezel, island, side buttons) ---------- */
+    .device {
+      position: relative; border-radius: 40px; padding: 3px;
+      background: linear-gradient(150deg, #8a8a8f 0%, #3c3c40 18%, #1d1d20 48%, #2e2e32 78%, #7a7a7f 100%);
+      box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.35), 0 0 0 0.5px #000, 0 60px 120px rgba(0, 0, 0, 0.75), 0 20px 40px rgba(0, 0, 0, 0.45);
+    }
+    .device::before, .device::after { content: ""; position: absolute; width: 3px; border-radius: 2px;
+      background: linear-gradient(90deg, #2a2a2d, #7d7d82 50%, #2a2a2d); }
+    /* left: action button, then volume up/down */
+    .device::before { left: -2.5px; top: 104px; height: 22px; }
+    .device > .vol { position: absolute; left: -2.5px; width: 3px; border-radius: 2px; background: linear-gradient(90deg, #2a2a2d, #7d7d82 50%, #2a2a2d); }
+    .device > .vol.up { top: 146px; height: 40px; }
+    .device > .vol.down { top: 196px; height: 40px; }
+    /* right: side button */
+    .device::after { right: -2.5px; top: 160px; height: 64px; }
+    .device .glass { position: relative; height: 100%; border-radius: 37px; border: 7px solid #000; overflow: hidden; background: #000;
+      box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.06); }
+    .island { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); width: 68px; height: 20px; border-radius: 11px; background: #000; z-index: 8;
+      box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.09); }
+    .island::after { content: ""; position: absolute; right: 7px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #3b4a6b 0%, #141a28 55%, #050608 100%); box-shadow: 0 0 0 1px #0d0d10; }
+    .ph { position: absolute; inset: 0; }
+    .ph-screen { height: 100%; }
+    .idle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: 58px;
+      background: radial-gradient(120% 70% at 50% 0%, #26262a 0%, #0b0b0c 60%); }
+    .idle .clock { font-size: 64px; font-weight: 600; letter-spacing: -0.04em; line-height: 1; margin-top: 6px; }
+    .idle .date { font-size: 13px; color: var(--secondary); }
+    .banner {
+      position: absolute; top: 44px; left: 8px; right: 8px; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+      border-radius: 18px; background: rgba(44, 44, 46, 0.92); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      opacity: 0; transform: translateY(-140%);
+    }
+    .banner .bi { width: 30px; height: 30px; border-radius: 8px; background: #fff; color: #000; display: flex; align-items: center; justify-content: center; font-size: 18px; flex: none; }
+    .banner > div:last-child { min-width: 0; }
+    .banner b { display: block; font-size: 12px; font-weight: 600; }
+    .banner span { display: block; font-size: 11px; color: var(--secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .view { position: absolute; inset: 0; z-index: 4; background: #0a0a0a; transform: translateY(calc(100% + 4px)); display: flex; flex-direction: column; }
+    .view > * { flex-shrink: 0; }
+    .view .vbar { margin: 40px auto 0; font-size: 10px; color: var(--secondary); background: var(--surface); border-radius: 8px; padding: 4px 10px; }
+    .v-page { align-items: center; padding: 0 16px 14px; }
+    .v-page .avatar { margin-top: 20px; }
+    .v-page h4 { font-size: 16px; font-weight: 600; margin-top: 10px; }
+    .v-page .bio { font-size: 11px; color: var(--secondary); margin-top: 3px; }
+    .v-page .links { margin-top: 18px; }
+    .v-page .links div { height: 38px; font-size: 12px; }
+    .v-page .foot { margin-top: auto; display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--tertiary); font-weight: 600; }
+    .v-page .foot svg { width: 7px; }
+    .vbtn { margin-top: auto; width: 100%; height: 38px; border-radius: 19px; background: #fff; color: #000; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 600; }
+    /* Shivani: contact card */
+    .v-contact { align-items: center; padding: 0 14px 16px; }
+    .v-contact .avatar { width: 76px; height: 76px; border-radius: 38px; font-size: 26px; margin-top: 56px; }
+    .v-contact .sh-av { background: #fff url(shivani-card.webp) 79% 52% / 300% auto no-repeat; }
+    .v-contact h4 { font-size: 16px; font-weight: 600; margin-top: 10px; }
+    .v-contact .bio { font-size: 11px; color: var(--secondary); margin-top: 3px; }
+    .acts { display: flex; gap: 8px; margin-top: 16px; width: 100%; }
+    .acts div { flex: 1; height: 50px; border-radius: 12px; background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 9px; color: var(--secondary); }
+    .acts ion-icon { font-size: 17px; color: #fff; }
+    .crows { width: 100%; margin-top: 10px; border-radius: 12px; background: var(--surface); }
+    .crows div { padding: 8px 12px; font-size: 12px; }
+    .crows div + div { border-top: 0.5px solid var(--separator); }
+    .crows small { display: block; font-size: 9px; color: var(--secondary); }
+    /* Rohan: his photography profile */
+    .v-ig { padding: 0 0 0; }
+    .ig-top { margin-top: 40px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+    .ig-top b { font-weight: 600; }
+    .ig-top ion-icon { font-size: 16px; }
+    .ig-head { display: flex; align-items: center; gap: 14px; padding: 12px 12px 0; }
+    .ig-av { flex: none; width: 58px; height: 58px; border-radius: 50%; padding: 2px; background: conic-gradient(from 200deg, #f9ce34, #ee2a7b, #6228d7, #f9ce34); }
+    .ig-av span { display: flex; width: 100%; height: 100%; border-radius: 50%; border: 2px solid #0a0a0a; align-items: center; justify-content: center;
+      background: linear-gradient(145deg, #3a3a3c, #1c1c1e); font-size: 18px; font-weight: 600; }
+    .ig-stats { flex: 1; display: flex; justify-content: space-around; text-align: center; font-size: 9px; color: var(--secondary); }
+    .ig-stats b { display: block; font-size: 13px; color: #fff; font-weight: 600; }
+    .ig-bio { padding: 10px 12px 0; font-size: 10.5px; line-height: 1.4; }
+    .ig-bio b { display: block; font-weight: 600; }
+    .ig-bio span { display: block; color: #8ab4ff; }
+    .ig-btns { display: flex; gap: 5px; padding: 10px 12px 0; }
+    .ig-btns div { flex: 1; height: 26px; border-radius: 7px; background: var(--surface-2); display: flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 600; }
+    .ig-btns .on { background: #0095f6; }
+    .ig-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5px; margin-top: 12px; }
+    .ig-grid i { aspect-ratio: 1; }
+    .ig-grid .g1 { background: linear-gradient(160deg, #f5b26b, #c4553a 60%, #3b1f2b); }
+    .ig-grid .g2 { background: linear-gradient(180deg, #9fb7c9, #4d6576 55%, #1d2a33); }
+    .ig-grid .g3 { background: radial-gradient(circle at 40% 35%, #e8d7c3 0 18%, #6e5644 19% 100%); }
+    .ig-grid .g4 { background: linear-gradient(200deg, #1b1b1d, #4a4a4f 50%, #d9d9dc); }
+    .ig-grid .g5 { background: linear-gradient(135deg, #ffd29d, #ff8a65 45%, #5b2c6f); }
+    .ig-grid .g6 { background: linear-gradient(180deg, #2c3e50 0 55%, #c9a66b 55%); }
+    .ig-grid .g7 { background: radial-gradient(circle at 60% 40%, #ffe9b0 0 10%, #24314a 11% 100%); }
+    .ig-grid .g8 { background: linear-gradient(160deg, #a8c69f, #4f7a5a 60%, #1e2e24); }
+    .ig-grid .g9 { background: linear-gradient(120deg, #e6e1da, #a79f95 50%, #4a443f); }
+    /* Café Nori's site, in the same branding as its card */
+    .v-web { padding: 0 0 16px; background: #f4ecdd; color: #3b2413; }
+    .v-web .vbar { margin-bottom: 10px; background: rgba(59, 36, 19, 0.08); color: rgba(59, 36, 19, 0.6); }
+    .web-hero { position: relative; overflow: hidden; height: 150px; margin: 0 10px; border-radius: 16px; padding: 14px; display: flex; flex-direction: column;
+      background: radial-gradient(120% 90% at 85% 15%, #fbf6ec 0%, #f1e6d3 60%, #e8d9bf 100%); box-shadow: inset 0 0 0 0.5px rgba(59, 36, 19, 0.15); }
+    .wh-word { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 40px; line-height: 0.9; letter-spacing: -0.02em; }
+    .wh-sub { font-size: 8px; text-transform: uppercase; letter-spacing: 0.45em; margin-top: 6px; opacity: 0.7; }
+    .web-hero span { margin-top: auto; font-size: 10px; opacity: 0.7; }
+    .wh-seal { position: absolute; right: 12px; top: 50%; width: 82px; transform: translateY(-50%) rotate(-12deg); color: #8a5a2b; opacity: 0.9; }
+    .menu { margin: 12px 10px 0; border-radius: 12px; background: #fbf6ec; box-shadow: inset 0 0 0 0.5px rgba(59, 36, 19, 0.12); }
+    .menu div { display: flex; justify-content: space-between; padding: 9px 12px; font-size: 12px; }
+    .menu div + div { border-top: 0.5px solid rgba(59, 36, 19, 0.14); }
+    .menu span { color: #8a5a2b; }
+    .v-web .vbtn { width: auto; margin: auto 10px 0; background: #3b2413; color: #fbf6ec; }
+
+    .hero .lead { text-wrap: balance; }
+    .hero-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 600; letter-spacing: -0.03em; }
+    .primary.hero-cta { width: auto; display: inline-flex; padding: 0 30px; height: 52px; margin-top: 40px; }
+    .hero-brand svg { width: 20px; aspect-ratio: 362 / 462; height: auto; overflow: visible; }
+    /* three paths */
+    .paths { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 40px; }
+    .path {
+      background: var(--surface); border-radius: 20px; padding: 24px; text-decoration: none;
+      display: flex; flex-direction: column; gap: 10px; transition: background 0.2s ease;
+    }
+    .path:hover { background: var(--surface-2); }
+    .path ion-icon { font-size: 26px; }
+    .feats { grid-template-columns: repeat(4, 1fr); }
+    .feats .path:hover { background: var(--surface); }
+    .path h3 { font-size: 19px; font-weight: 600; letter-spacing: -0.2px; margin-top: 6px; }
+    .path p { color: var(--secondary); font-size: 15px; line-height: 1.4; }
+    .pill {
+      display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+      border: 1px solid var(--tertiary); color: var(--secondary); font-size: 12px; letter-spacing: 0.3px;
+    }
+
+    svg.mark, svg.bigmark, .brand svg, .screen .foot svg { aspect-ratio: 362 / 462; height: auto; overflow: visible; }
+
+    /* ---------- builder ---------- */
+    .builder { display: grid; grid-template-columns: 1.15fr 1fr; gap: 40px; align-items: start; }
+    /* heading + card + flip stay put together while the options scroll */
+    .stage-col { position: sticky; top: 72px; }
+    .stage-col .stage { margin-top: 32px; }
+    .builder > .panel { padding-top: 4px; }
+    .stage-card { perspective: 1400px; }
+    .flipper { position: relative; transition: transform 0.7s cubic-bezier(.2, .8, .2, 1); transform-style: preserve-3d; }
+    .flipper .card { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .flipper .card.back { position: absolute; inset: 0; transform: rotateY(180deg); }
+    .flipped .flipper { transform: rotateY(180deg); }
+    .stage-actions { display: flex; justify-content: center; gap: 8px; margin-top: 24px; }
+    .ghost {
+      display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 22px;
+      background: var(--surface); border: 0; cursor: pointer; font-size: 16px; font-weight: 500; color: var(--text);
+    }
+    .ghost:hover { background: var(--surface-2); }
+    .ghost ion-icon { font-size: 19px; }
+    .hint { text-align: center; color: var(--tertiary); font-size: 13px; margin-top: 12px; }
+
+    .panel { display: flex; flex-direction: column; gap: 24px; }
+    /* Front / Back sections (closed until opened) */
+    .acc { background: var(--surface); border-radius: 14px; }
+    .acc summary { list-style: none; display: flex; align-items: center; justify-content: space-between; padding: 16px; cursor: pointer;
+      font-size: 17px; font-weight: 600; letter-spacing: -0.2px; border-radius: 14px; }
+    .acc summary::-webkit-details-marker { display: none; }
+    .acc summary ion-icon { font-size: 18px; color: var(--secondary); transition: transform 0.25s ease; }
+    .acc[open] summary ion-icon { transform: rotate(180deg); }
+    .acc-body { display: flex; flex-direction: column; gap: 22px; padding: 4px 12px 16px; }
+    .acc .group, .acc .seg { background: var(--surface-2); }
+    .acc .seg button[aria-pressed="true"] { background: #7c7c80; }
+    .field-label { font-size: 13px; letter-spacing: 0.6px; text-transform: uppercase; color: var(--secondary); padding: 0 4px 8px; }
+    .group { background: var(--surface); border-radius: 14px; overflow: hidden; }
+    .group input[type="text"] {
+      width: 100%; height: 48px; padding: 0 16px; background: transparent; border: 0; outline: none; font-size: 17px;
+    }
+    .group input + input { border-top: 0.5px solid var(--separator); }
+    .group input::placeholder { color: var(--tertiary); }
+
+    .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; background: var(--surface); padding: 2px; border-radius: 10px; }
+    .seg button {
+      height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--secondary); font-size: 14px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .seg button[aria-pressed="true"] { background: #636366; color: #fff; }
+    .swatch { width: 12px; height: 12px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
+
+    .templates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .templates button { border: 0; background: none; padding: 0; cursor: pointer; text-align: center; }
+    .templates .card { text-align: left; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14); border-radius: 6px; outline: 2px solid transparent; outline-offset: 3px; transition: outline-color 0.15s; }
+    .templates button[aria-pressed="true"] .card { outline-color: #fff; }
+    .templates span { display: block; font-size: 12px; color: var(--secondary); margin-top: 8px; }
+
+    .row { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; min-height: 48px; }
+    .row + .row { border-top: 0.5px solid var(--separator); }
+    .stepper { display: flex; align-items: center; gap: 4px; background: var(--surface-2); border-radius: 9px; padding: 2px; }
+    .stepper button { width: 34px; height: 30px; border: 0; border-radius: 7px; background: transparent; cursor: pointer; font-size: 18px; color: var(--text); }
+    .stepper button:hover { background: #48484a; }
+    .stepper output { min-width: 32px; text-align: center; font-variant-numeric: tabular-nums; }
+    .muted { color: var(--secondary); }
+
+    .drop {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    }
+    .drop label {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 92px; border-radius: 14px;
+      border: 1px dashed var(--tertiary); color: var(--secondary); font-size: 14px; cursor: pointer; text-align: center;
+    }
+    .drop label:hover { border-color: var(--secondary); color: var(--text); }
+    .drop label ion-icon { font-size: 22px; }
+    .drop input { display: none; }
+    .drop.one { grid-template-columns: 1fr; margin-top: 10px; }
+    .drop.one label { height: 64px; flex-direction: row; gap: 8px; }
+    .back-qr-field { margin-top: 10px; }
+    .note.upl-msg { text-align: left; padding: 8px 4px 0; color: #ff6961; white-space: pre-line; }
+    .note.upl-msg.warn { color: #ffd60a; }
+    #art-msg { padding-top: 0; padding-bottom: 6px; }
+    .note.back-note { text-align: left; padding: 8px 4px 0; }
+    [hidden] { display: none !important; }
+    .swatches { display: flex; gap: 12px; padding: 4px; }
+    .swatches button { width: 32px; height: 32px; border-radius: 50%; border: 0; cursor: pointer; background: var(--ink);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); outline: 2px solid transparent; outline-offset: 3px; transition: outline-color 0.15s; }
+    .swatches button[aria-pressed="true"] { outline-color: #fff; }
+    .swatches-inner { display: flex; gap: 12px; }
+    .swatch-custom { position: relative; width: 32px; height: 32px; border-radius: 50%; cursor: pointer;
+      background: conic-gradient(#ff3b30, #ff9500, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff2d55, #ff3b30);
+      outline: 2px solid transparent; outline-offset: 3px; transition: outline-color 0.15s; }
+    .swatch-custom.on { outline-color: #fff; }
+    .swatch-custom::after { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: var(--pick, transparent); box-shadow: 0 0 0 2px #1c1c1e; opacity: 0; }
+    .swatch-custom.on::after { opacity: 1; }
+    .swatch-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+    /* font picker tiles */
+    .font-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .font-grid button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px 10px; border: 0; border-radius: 12px;
+      background: var(--surface-2); color: var(--text); cursor: pointer; outline: 2px solid transparent; outline-offset: 2px; transition: outline-color 0.15s, background 0.15s; }
+    .font-grid button:hover { background: #3a3a3c; }
+    .font-grid button[aria-pressed="true"] { outline-color: #fff; }
+    .font-grid b { font-size: 26px; font-weight: 600; line-height: 1.1; }
+    .font-grid span { font-size: 12px; color: var(--secondary); }
+    .drop label.has { border-style: solid; color: var(--success); border-color: rgba(48, 209, 88, 0.5); }
+    /* once a file is in, the box still opens the picker: say so */
+    .drop label.has { position: relative; }
+    .drop label .clear { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 13px; border: 0; padding: 0; cursor: pointer;
+      display: grid; place-items: center; background: var(--surface-2); color: var(--text); transition: background 0.15s; }
+    .drop label .clear:hover { background: #48484a; }
+    .drop label.has:hover { border-color: rgba(48, 209, 88, 0.8); color: var(--success); }
+
+    .primary {
+      display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 56px; border-radius: 28px;
+      background: #fff; color: #000; border: 0; font-size: 17px; font-weight: 600; cursor: pointer; text-decoration: none;
       transition: transform 0.15s ease, opacity 0.15s ease;
     }
-    .button:hover { opacity: 0.9; }
-    .button:active { transform: scale(0.98); }
-    .button ion-icon { font-size: 22px; }
-    .meta { margin-top: 12px; font-size: 13px; color: var(--secondary); text-align: center; }
+    .primary:hover { opacity: 0.9; }
+    .primary:active { transform: scale(0.98); }
+    .note { font-size: 13px; color: var(--secondary); text-align: center; margin-top: 10px; line-height: 1.4; }
 
-    .notice {
-      display: none; width: 100%; margin-top: 16px; padding: 14px 16px; border-radius: 14px;
-      background: var(--surface); color: var(--secondary); font-size: 15px; text-align: center;
-    }
-    .is-ios .notice { display: block; }
+    /* ---------- imprint pages teaser ---------- */
+    .pages { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+    .phone { width: 280px; margin: 0 auto; aspect-ratio: 71.5 / 149.6; }
+    .screen { height: 100%; background: #0a0a0a; display: flex; flex-direction: column; align-items: center; padding: 48px 18px 16px; }
+    .url-bar { font-size: 11px; color: var(--secondary); background: var(--surface); border-radius: 8px; padding: 5px 10px; margin-bottom: 22px; }
+    .avatar { width: 64px; height: 64px; border-radius: 32px; background: linear-gradient(145deg, #3a3a3c, #1c1c1e); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 22px; }
+    .screen h4 { font-size: 17px; font-weight: 600; margin-top: 12px; }
+    .screen .bio { font-size: 12px; color: var(--secondary); margin-top: 4px; }
+    .links { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
+    .links div { height: 40px; border-radius: 12px; background: var(--surface); display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 13px; }
+    .links ion-icon { font-size: 16px; }
+    .screen .foot { margin-top: auto; display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--tertiary); font-weight: 600; }
+    .screen .foot svg { width: 8px; }
+    .checks { list-style: none; margin-top: 24px; display: flex; flex-direction: column; gap: 14px; }
+    .checks li { display: flex; gap: 12px; align-items: flex-start; font-size: 17px; }
+    .checks ion-icon { font-size: 20px; flex: none; margin-top: 1px; }
+    .checks small { display: block; color: var(--secondary); font-size: 14px; margin-top: 2px; }
 
-    .group {
-      width: 100%; margin-top: 40px; background: var(--surface); border-radius: 14px; overflow: hidden;
-      animation: rise 0.7s 0.24s cubic-bezier(.2, .8, .2, 1) both;
-    }
-    .row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; position: relative; }
-    .row + .row::before {
-      content: ""; position: absolute; top: 0; left: 62px; right: 0; height: 0.5px; background: var(--separator);
-    }
-    .row-icon {
-      flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--text); color: #000;
-      display: flex; align-items: center; justify-content: center; font-size: 18px;
-    }
-    .row-title { font-size: 17px; }
-    .row-sub { font-size: 13px; color: var(--secondary); margin-top: 2px; }
+    /* ---------- how it works ---------- */
 
-    .heading {
-      width: 100%; margin-top: 36px; padding: 0 16px 8px;
-      font-size: 13px; letter-spacing: 0.6px; text-transform: uppercase; color: var(--secondary);
-    }
-    .steps { margin-top: 0; }
-    .step-num {
-      flex: none; width: 26px; height: 26px; border-radius: 13px; border: 1px solid var(--tertiary);
-      display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--secondary);
-      margin: 0 3px;
-    }
-
-    .qr { display: none; flex-direction: column; align-items: center; margin-top: 36px; }
-    .is-desktop .qr { display: flex; }
-    .qr-box { background: #fff; padding: 12px; border-radius: 16px; }
-    .qr-box img, .qr-box canvas { display: block; width: 136px; height: 136px; }
-    .qr p { margin-top: 12px; font-size: 13px; color: var(--secondary); }
-
-    footer { margin-top: 48px; font-size: 13px; color: var(--tertiary); text-align: center; }
+    footer { padding: 48px 0 calc(40px + env(safe-area-inset-bottom)); text-align: center; font-size: 13px; color: var(--tertiary); }
+    .note-link { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+    .note-link:hover { opacity: 0.75; }
     footer a { color: var(--secondary); text-decoration: none; }
     footer a:hover { color: var(--text); }
 
-    @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+    /* ---------- sheet ---------- */
+    .sheet-bg { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: none; align-items: flex-end; justify-content: center; z-index: 50; }
+    .sheet-bg.open { display: flex; }
+    .sheet {
+      width: 100%; max-width: 440px; background: var(--surface); border-radius: 20px 20px 0 0; padding: 12px 20px calc(24px + env(safe-area-inset-bottom));
+      animation: up 0.35s cubic-bezier(.2, .8, .2, 1);
+    }
+    @media (min-width: 640px) { .sheet-bg { align-items: center; } .sheet { border-radius: 20px; } }
+    .sheet { max-height: 92vh; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; }
+    .sheet-bg { overscroll-behavior: contain; }
+    /* page behind the order sheet stays put */
+    html.sheet-open, html.sheet-open body { overflow: hidden; }
+    html.sheet-open body { padding-right: var(--sbw, 0px); }
+    /* turnable 3D card in the order summary */
+    .sum3d { height: 210px; margin-top: 14px; display: flex; align-items: center; justify-content: center; perspective: 900px;
+      cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .sum3d.dragging { cursor: grabbing; }
+    .sum3d-card * { pointer-events: none; -webkit-user-drag: none; user-select: none; }
+    .card img { -webkit-user-drag: none; user-select: none; }
+    .sum3d-card { position: relative; width: 230px; aspect-ratio: 85.6 / 54; transform-style: preserve-3d; will-change: transform; }
+    .sum3d-card > .card { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+      box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.08); }
+    .sum3d-card > .card.back { transform: rotateY(180deg); }
+    .note.sum3d-hint { margin-top: 2px; }
+    .grabber { width: 36px; height: 5px; border-radius: 3px; background: #48484a; margin: 0 auto 18px; }
+    .sheet { position: relative; }
+    .sheet-x { position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--surface-2); color: var(--text); display: grid; place-items: center; cursor: pointer; transition: background 0.15s; }
+    .sheet-x:hover { background: rgba(120, 120, 128, 0.36); }
+    .sheet-x:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+    .sheet h3 { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; text-align: center; }
+    .sheet .summary { margin-top: 18px; background: var(--surface-2); border-radius: 12px; }
+    .sheet .summary .row { gap: 16px; }
+    .price-row { align-items: flex-start; padding-top: 19px; }
+    .price-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; text-align: right; }
+    .price-stack, .price-stack .muted { color: var(--text); }
+    .price-stack small { font-size: 12px; line-height: 1.5; color: var(--text); }
+    .row.total span, .row.total .muted { color: var(--text); font-weight: 600; }
+    .sheet .summary .row .muted { text-align: right; overflow-wrap: anywhere; }
+    .sheet .summary .row + .row { border-top-color: rgba(84, 84, 88, 0.5); }
+    .sheet .primary { margin-top: 18px; }
+    .ghost.sheet-more { width: 100%; justify-content: center; height: 50px; border-radius: 25px; margin-top: 10px; background: var(--surface-2); }
+    .ghost.sheet-more:hover { background: #3a3a3c; }
+    #order-msg { text-align: center; padding: 0 0 12px; }
+
+    @keyframes up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+
+    /* ---------- small screens ---------- */
+    @media (max-width: 820px) {
+      .builder, .pages { grid-template-columns: 1fr; }
+      .stage-col { position: static; }
+      .paths { grid-template-columns: 1fr; }
+      .feats { grid-template-columns: 1fr 1fr; }
+      .nav-links { display: none; }
+      section.wrap { padding-top: 56px; padding-bottom: 56px; }
+    }
+    /* Phones: the button sits under the animation, so the scene is seen first. */
+    @media (max-width: 640px) {
+      .hero { display: flex; flex-direction: column; align-items: center; }
+      .primary.hero-cta { order: 1; margin-top: 44px; }
+      .feats { gap: 10px; }
+      .feats .path { padding: 18px; gap: 6px; }
+      .feats .path h3 { font-size: 16px; }
+      .feats .path p { font-size: 13px; }
+    }
   </style>
 </head>
 <body>
-  <main>
-    <img class="icon" src="icon.png" alt="imprint icon" width="112" height="112" />
-    <h1>imprint</h1>
-    <p class="tagline">Write to NFC cards with a tap.</p>
+  <!-- the imprint mark, reused below -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="mark" viewBox="330 280 362 462" fill="none" stroke="currentColor" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M513 298H412Q348 298 348 362V650" />
+      <path d="M612 298Q675 306 675 368V660Q675 725 610 725H486Q420 725 420 660V572" />
+      <path d="M420 452V428Q420 380 466 380H566Q602 380 602 418V600Q602 642 560 642H526Q494 642 494 612V510" />
+      <rect x="456" y="478" width="70" height="56" rx="9" fill="currentColor" stroke="none" />
+    </symbol>
+  </svg>
 
-    <div class="cta">
-      <a class="button" href="imprint.apk" download="imprint.apk">
-        <ion-icon name="logo-android" aria-hidden="true"></ion-icon>
-        Download for Android
-      </a>
-      <p class="meta">Version 1.0.0 · 22.3 MB</p>
-      <p class="notice">iPhone version coming soon. Open this page on an Android phone to install.</p>
-    </div>
-
-    <div class="group">
-      <div class="row">
-        <div class="row-icon"><ion-icon name="link-outline"></ion-icon></div>
-        <div><div class="row-title">Write</div><div class="row-sub">Link, phone or SMS</div></div>
+  <nav>
+    <div class="wrap">
+      <a class="brand" href="/"><svg><use href="#mark" /></svg>imprint</a>
+      <div class="nav-links">
+        <a href="#design">Design</a>
+        <a href="#pages">Pages</a>
       </div>
-      <div class="row">
-        <div class="row-icon"><ion-icon name="scan-outline"></ion-icon></div>
-        <div><div class="row-title">Read</div><div class="row-sub">See what’s on any card</div></div>
-      </div>
-      <div class="row">
-        <div class="row-icon"><ion-icon name="key-outline"></ion-icon></div>
-        <div><div class="row-title">Password</div><div class="row-sub">Only you can change it</div></div>
-      </div>
-      <div class="row">
-        <div class="row-icon"><ion-icon name="flash-outline"></ion-icon></div>
-        <div><div class="row-title">Instant Open</div><div class="row-sub">Links open straight in Chrome</div></div>
+      <div class="nav-icons">
+        <a class="icon-btn" href="/account/" aria-label="Your account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c1.4-3.8 4.2-5.7 7.5-5.7s6.1 1.9 7.5 5.7"/></svg></a>
+        <a class="icon-btn" href="/cart/" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 7.5h13l-1.1 12.5H6.6L5.5 7.5z"/><path d="M9 7.5V6.5a3 3 0 0 1 6 0v1"/></svg><span class="badge" id="cart-count"></span></a>
       </div>
     </div>
+  </nav>
 
-    <p class="heading">Install</p>
-    <div class="group steps">
-      <div class="row"><div class="step-num">1</div><div class="row-title">Tap Download for Android</div></div>
-      <div class="row"><div class="step-num">2</div><div class="row-title">Open the downloaded file</div></div>
-      <div class="row">
-        <div class="step-num">3</div>
-        <div><div class="row-title">Allow the install</div><div class="row-sub">If asked, allow installs from your browser</div></div>
+  <header class="hero wrap">
+    <p class="hero-brand"><svg><use href="#mark" /></svg>imprint</p>
+    <h1>Say less. Tap more.</h1>
+    <p class="lead">Custom NFC cards that open anything.</p>
+    <a class="primary hero-cta" href="#design">Get your card</a>
+    <div class="scene-wrap" id="scene-wrap" aria-hidden="true">
+      <div class="scene">
+        <div class="sp" id="s-card"><div class="card white" id="s-card-face"></div></div>
+        <div class="sp" id="s-phone">
+          <div class="ph device" id="s-phone-body">
+            <span class="vol up"></span><span class="vol down"></span>
+            <div class="ph-screen glass">
+              <div class="island"></div>
+              <div class="idle">
+                <div class="date" id="s-date"></div>
+                <div class="clock" id="s-clock"></div>
+              </div>
+              <div class="banner" id="s-banner"><div class="bi"><ion-icon id="s-bicon" name="compass-outline"></ion-icon></div><div><b id="s-btitle">Open in Safari</b><span id="s-url"></span></div></div>
+
+              <div class="view v-page" data-view="page">
+                <div class="vbar">imprint.3ambuilds.com/ava</div>
+                <div class="avatar">A</div>
+                <h4>Ava Mehta</h4>
+                <div class="bio">Studio Lead · Mumbai</div>
+                <div class="links">
+                  <div><ion-icon name="globe-outline"></ion-icon>Portfolio</div>
+                  <div><ion-icon name="logo-instagram"></ion-icon>Instagram</div>
+                  <div><ion-icon name="logo-linkedin"></ion-icon>LinkedIn</div>
+                  <div><ion-icon name="person-add-outline"></ion-icon>Save contact</div>
+                </div>
+                <div class="foot"><svg><use href="#mark" /></svg>imprint</div>
+              </div>
+
+              <div class="view v-ig" data-view="ig">
+                <div class="ig-top"><ion-icon name="chevron-back"></ion-icon><b>rohanshah.photo</b><ion-icon name="ellipsis-horizontal"></ion-icon></div>
+                <div class="ig-head">
+                  <div class="ig-av"><span>RS</span></div>
+                  <div class="ig-stats"><div><b>412</b>posts</div><div><b>18.6K</b>followers</div><div><b>301</b>following</div></div>
+                </div>
+                <div class="ig-bio"><b>Rohan Shah</b>Photographer · Mumbai<br />Weddings, portraits, streets<span>rohanshah.studio</span></div>
+                <div class="ig-btns"><div class="on">Follow</div><div>Message</div></div>
+                <div class="ig-grid"><i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i><i class="g5"></i><i class="g6"></i><i class="g7"></i><i class="g8"></i><i class="g9"></i></div>
+              </div>
+
+              <div class="view v-web" data-view="web">
+                <div class="vbar">nori.cafe/menu</div>
+                <div class="web-hero"><div class="wh-word">nori</div><div class="wh-sub">café</div><span>Open till 11 pm</span>
+                  <svg class="wh-seal" viewBox="0 0 100 100" aria-hidden="true"><defs><path id="nori-ring2" d="M50,50 m-36,0 a36,36 0 1,1 72,0 a36,36 0 1,1 -72,0" /></defs><circle cx="50" cy="50" r="47" fill="none" stroke="currentColor" stroke-width="1.6" /><circle cx="50" cy="50" r="27" fill="none" stroke="currentColor" stroke-width="0.8" /><text font-size="6.6" fill="currentColor"><textPath href="#nori-ring2" textLength="222" lengthAdjust="spacing">CAFÉ · COFFEE &amp; TOAST · EST. 2024 ·</textPath></text><text x="50" y="57" text-anchor="middle" font-size="21" font-style="italic" fill="currentColor" font-family="Georgia, 'Times New Roman', serif">nori</text></svg>
+                </div>
+                <div class="menu">
+                  <div>Flat white<span>₹220</span></div>
+                  <div>Matcha latte<span>₹260</span></div>
+                  <div>Miso toast<span>₹310</span></div>
+                </div>
+                <div class="vbtn">Order at table</div>
+              </div>
+
+              <div class="view v-contact" data-view="contact">
+                <div class="avatar sh-av"></div>
+                <h4>Shivani</h4>
+                <div class="bio">Illustrator &amp; visual designer</div>
+                <div class="acts">
+                  <div><ion-icon name="call"></ion-icon>call</div>
+                  <div><ion-icon name="chatbubble"></ion-icon>message</div>
+                  <div><ion-icon name="mail"></ion-icon>mail</div>
+                </div>
+                <div class="crows">
+                  <div><small>mobile</small>+91 98XXX XXXXX</div>
+                  <div><small>email</small>hello@shivani.design</div>
+                  <div><small>website</small>shivani.design</div>
+                </div>
+                <div class="vbtn"><ion-icon name="person-add"></ion-icon>Save contact</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="sp" id="s-rings"><div class="aura"></div><div class="ring"></div><div class="ring"></div><div class="ring"></div></div>
       </div>
     </div>
+  </header>
 
-    <div class="qr" aria-hidden="true">
-      <div class="qr-box" id="qr"></div>
-      <p>Scan with your Android phone</p>
+  <section class="wrap" style="padding-top: 24px; padding-bottom: 0">
+    <div class="paths feats">
+      <div class="path">
+        <ion-icon name="phone-portrait-outline"></ion-icon>
+        <h3>iPhone &amp; Android</h3>
+        <p>Works with any modern phone.</p>
+      </div>
+      <div class="path">
+        <ion-icon name="scan-outline"></ion-icon>
+        <h3>No app to scan</h3>
+        <p>They just tap. Nothing to install.</p>
+      </div>
+      <div class="path">
+        <ion-icon name="create-outline"></ion-icon>
+        <h3>Easy to set up</h3>
+        <p>Add a link, number or SMS with the imprint app.</p>
+      </div>
+      <div class="path">
+        <ion-icon name="refresh-outline"></ion-icon>
+        <h3>Rewrite anytime</h3>
+        <p>Change what it opens, whenever you like.</p>
+      </div>
     </div>
+  </section>
 
-    <footer>by <a href="https://3ambuilds.com">3AM Builds</a></footer>
-  </main>
+  <!-- ===================== builder ===================== -->
+  <section class="wrap" id="design">
+    <div class="builder">
+      <div class="stage-col">
+      <p class="eyebrow">Design your card</p>
+      <h2>Make it yours.</h2>
+      <div class="stage" id="stage">
+        <div class="stage-card">
+          <div class="flipper">
+            <div class="card white t-mono" id="front"></div>
+            <div class="card white back" id="back"></div>
+          </div>
+        </div>
+        <div class="stage-actions">
+          <button class="ghost" id="flip" type="button"><ion-icon name="sync-outline"></ion-icon>Flip</button>
+        </div>
+        <p class="hint">Dimensions: 85.6 × 54 mm</p>
+      </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+      </div>
+      <div class="panel">
+        <div>
+          <div class="field-label">Mode</div>
+          <div class="seg" id="mode">
+            <button type="button" data-mode="custom" aria-pressed="true">Custom design</button>
+            <button type="button" data-mode="template" aria-pressed="false">Template</button>
+          </div>
+        </div>
+
+        <div id="template-controls" style="display: none">
+          <details class="acc" id="acc-front">
+            <summary><span>Front</span><ion-icon name="chevron-down"></ion-icon></summary>
+            <div class="acc-body">
+              <div>
+                <div class="field-label">Template</div>
+                <div class="templates" id="templates-list"></div>
+              </div>
+            <div>
+              <div class="field-label">Logo on front</div>
+              <div class="seg" id="flogo">
+                <button type="button" data-flogo="logo" aria-pressed="true">Your logo</button>
+                <button type="button" data-flogo="none" aria-pressed="false">No logo</button>
+              </div>
+              <div class="drop one" id="logo-field">
+                <label id="l-logo"><ion-icon name="cloud-upload-outline"></ion-icon><span>Upload logo</span><input type="file" accept="image/png,image/jpeg,image/svg+xml,application/pdf,.svg,.pdf" id="u-logo" /></label>
+              </div>
+              <p class="note upl-msg" id="logo-msg" role="alert" hidden></p>
+              <p class="note back-note" id="flogo-note">PNG, SVG or PDF, at least 500 px. A transparent background looks best.</p>
+            </div>
+            <div>
+              <div class="field-label">Text</div>
+              <div class="group">
+                <input type="text" id="f-name" placeholder="Name" maxlength="28" value="Your Name" />
+                <input type="text" id="f-line2" placeholder="Second line" maxlength="36" value="Founder, Your Company" />
+                <input type="text" id="f-line3" placeholder="Third line (optional)" maxlength="36" value="yourcompany.com" />
+              </div>
+            </div>
+            <div>
+              <div class="field-label">Text position</div>
+              <div class="seg" id="pos">
+                <button type="button" data-pos="tl" aria-pressed="false">Top left</button>
+                <button type="button" data-pos="c" aria-pressed="false">Centre</button>
+                <button type="button" data-pos="bl" aria-pressed="true">Bottom left</button>
+              </div>
+            </div>
+            <div>
+              <div class="field-label">Font</div>
+              <div class="font-grid" id="font">
+                <button type="button" data-font="modern" aria-pressed="true"><b>Aa</b><span>Modern</span></button>
+                <button type="button" data-font="classic" aria-pressed="false"><b>Aa</b><span>Classic</span></button>
+                <button type="button" data-font="elegant" aria-pressed="false"><b>Aa</b><span>Elegant</span></button>
+                <button type="button" data-font="mono" aria-pressed="false"><b>Aa</b><span>Mono</span></button>
+                <button type="button" data-font="bold" aria-pressed="false"><b>Aa</b><span>Bold</span></button>
+                <button type="button" data-font="friendly" aria-pressed="false"><b>Aa</b><span>Friendly</span></button>
+              </div>
+            </div>
+            <div>
+              <div class="field-label">Colour scheme</div>
+              <div class="swatches"><div id="ink" class="swatches-inner"></div>
+                <label class="swatch-custom" id="ink-custom-wrap" title="Any colour"><input type="color" id="ink-custom" value="#2f6fd6" aria-label="Pick any colour" /></label>
+              </div>
+              <p class="note back-note" id="ink-warn" hidden>The printed shade may vary slightly, since cards are printed in CMYK.</p>
+            </div>
+            </div>
+          </details>
+          <details class="acc" id="acc-back">
+            <summary><span>Back</span><ion-icon name="chevron-down"></ion-icon></summary>
+            <div class="acc-body">
+            <div>
+              <div class="field-label">Design</div>
+              <div class="seg" id="backopt">
+                <button type="button" data-back="imprint" aria-pressed="true">imprint</button>
+                <button type="button" data-back="logo" aria-pressed="false">Your logo</button>
+                <button type="button" data-back="qr" aria-pressed="false">QR code</button>
+                <button type="button" data-back="blank" aria-pressed="false">Blank</button>
+              </div>
+              <div class="drop one" id="back-logo-field" hidden>
+                <label id="l-blogo"><ion-icon name="cloud-upload-outline"></ion-icon><span>Upload back logo</span><input type="file" accept="image/png,image/jpeg,image/svg+xml,application/pdf,.svg,.pdf" id="u-blogo" /></label>
+              </div>
+              <p class="note upl-msg" id="blogo-msg" role="alert" hidden></p>
+              <p class="note back-note" id="blogo-note" hidden>PNG, SVG or PDF, at least 500 px.</p>
+              <div class="group back-qr-field" id="back-qr-field" hidden>
+                <input type="text" id="f-qr" placeholder="Link for the QR code" maxlength="80" value="yourlink.com" />
+              </div>
+              <p class="note back-note" id="back-note" hidden>The QR code opens the same link, for phones without NFC.</p>
+            </div>
+            </div>
+          </details>
+        </div>
+
+        <div id="custom-controls" style="display: block">
+          <div class="field-label">Artwork</div>
+          <div class="drop">
+            <label id="l-front"><ion-icon name="cloud-upload-outline"></ion-icon>Front<input type="file" accept="image/png,image/jpeg,application/pdf,.pdf" id="u-front" /></label>
+            <label id="l-back"><ion-icon name="cloud-upload-outline"></ion-icon>Back<input type="file" accept="image/png,image/jpeg,application/pdf,.pdf" id="u-back" /></label>
+          </div>
+          <p class="note upl-msg" id="art-msg" role="alert" hidden></p>
+          <p class="note" style="text-align:left;padding:0 4px">PNG, JPG or PDF, at least 1016 × 648 px.</p>
+        </div>
+
+        <div class="group">
+          <div class="row">
+            <span>Quantity</span>
+            <div class="stepper">
+              <button type="button" id="minus" aria-label="Fewer">−</button>
+              <output id="qty">1</output>
+              <button type="button" id="plus" aria-label="More">+</button>
+            </div>
+          </div>
+          <div class="row price-row"><span>Price</span><span class="price-stack"><span class="muted" id="price"></span><small id="ship-line"></small></span></div>
+        </div>
+
+        <div>
+          <p class="note upl-msg" id="order-msg" role="alert" hidden></p>
+          <button class="primary" id="order" type="button">Place an order</button>
+          <p class="note">Every card arrives activated, ready to write with the <a class="note-link" href="/app/">imprint app</a>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== imprint pages ===================== -->
+  <section class="wrap" id="pages">
+    <div class="pages">
+      <div>
+        <p class="eyebrow">Coming soon</p>
+        <h2>imprint pages.</h2>
+        <p class="lead">One page for all your links, hosted by imprint. Write it to your card in a tap.</p>
+        <ul class="checks">
+          <li><ion-icon name="link-outline"></ion-icon><div>Your own address<small>imprint.3ambuilds.com/yourname</small></div></li>
+          <li><ion-icon name="create-outline"></ion-icon><div>Change it anytime<small>Edit links without rewriting the card</small></div></li>
+          <li><ion-icon name="phone-portrait-outline"></ion-icon><div>Opens on any phone<small>iPhone and Android, no app needed to view</small></div></li>
+        </ul>
+      </div>
+      <div class="phone device" aria-hidden="true">
+        <span class="vol up"></span><span class="vol down"></span>
+        <div class="screen glass">
+          <div class="island"></div>
+          <div class="url-bar">imprint.3ambuilds.com/ava</div>
+          <div class="avatar">A</div>
+          <h4>Ava Mehta</h4>
+          <div class="bio">Studio Lead · Mumbai</div>
+          <div class="links">
+            <div><ion-icon name="globe-outline"></ion-icon>Portfolio</div>
+            <div><ion-icon name="logo-instagram"></ion-icon>Instagram</div>
+            <div><ion-icon name="logo-linkedin"></ion-icon>LinkedIn</div>
+            <div><ion-icon name="call-outline"></ion-icon>Call me</div>
+          </div>
+          <div class="foot"><svg><use href="#mark" /></svg>imprint</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>by <a href="https://3ambuilds.com">3AM Builds</a></footer>
+
+  <!-- order sheet -->
+  <div class="sheet-bg" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet">
+      <div class="grabber"></div>
+      <button class="sheet-x" id="sheet-x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <h3 id="sheet-title">Added to cart</h3>
+      <div class="sum3d" id="sum3d" aria-label="Your card. Drag to turn it." role="img">
+        <div class="sum3d-card" id="sum3d-card"></div>
+      </div>
+      <p class="note sum3d-hint">Drag to turn</p>
+      <div class="summary" id="summary"></div>
+      <a class="primary" id="sheet-cart" href="/cart/">Proceed to checkout</a>
+      <button class="ghost sheet-more" id="sheet-close" type="button">Design another</button>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <script src="/js/card-render.js"></script>
+  <script type="module" src="/js/nav.js"></script>
   <script>
     (function () {
-      var ua = navigator.userAgent || '';
-      var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      var android = /Android/i.test(ua);
-      var root = document.documentElement;
-      if (ios) root.classList.add('is-ios');
-      if (!ios && !android) {
-        root.classList.add('is-desktop');
-        // QR only makes sense once the page is hosted at a real address.
-        if (/^https?:/.test(location.protocol) && window.QRCode) {
-          new QRCode(document.getElementById('qr'), {
-            text: location.href.split('#')[0], width: 272, height: 272,
-            colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M
-          });
-        } else {
-          root.classList.remove('is-desktop');
-        }
+      /* ---------- prices shown here. Checkout charges from /js/pricing.js on the server: keep the two the same. ---------- */
+      var PRICES = { template: 437, custom: 437 }, SHIPPING = 60, FREE_FROM = 2; // ₹ per card, ₹ per order, free from 2 cards
+
+      var C = window.ImprintCard; // shared card renderer (/js/card-render.js)
+      var TEMPLATES = C.TEMPLATES;
+      var tplById = function (id) { return TEMPLATES.filter(function (t) { return t.id === id; })[0]; };
+
+      var INKS = C.INKS;
+      var state = { mode: 'custom', template: 'mono', finish: 'white', qty: 1, name: '', line2: '', line3: '',
+        pos: 'bl', flogo: 'logo', font: 'modern', ink: 'black', back: 'imprint', logo: null, blogo: null, qr: 'yourlink.com', art: { front: null, back: null } };
+      state.customInk = '#2f6fd6';
+      var inkHex = function () { return state.ink === 'custom' ? state.customInk : INKS.filter(function (i) { return i.id === state.ink; })[0].hex; };
+      state.name = TEMPLATES[0].text[0]; state.line2 = TEMPLATES[0].text[1]; state.line3 = TEMPLATES[0].text[2];
+      var $ = function (id) { return document.getElementById(id); };
+      var esc = C.esc;
+      var templateHTML = function (t, d) { return C.templateHTML(t, d); };
+      // The design as saved in the cart and sent with the order (no images; those travel as files).
+      function designOf() {
+        if (state.mode !== 'template') return { mode: 'custom' };
+        return { mode: 'template', template: state.template, font: state.font, pos: state.pos, ink: inkHex(), flogo: state.flogo,
+          back: state.back, qr: state.back === 'qr' ? state.qr : '', name: state.name.trim(), line2: state.line2.trim(), line3: state.line3.trim() };
       }
+      var previews = function () { return { front: state.art.front, back: state.art.back, logo: state.logo, blogo: state.blogo }; };
+      function renderFront() { C.paint($('front'), C.front(designOf(), previews())); }
+      function renderBack() { C.paint($('back'), C.back(designOf(), previews())); }
+
+      function renderTemplatesList() {
+        $('templates-list').innerHTML = TEMPLATES.map(function (t) {
+          return '<button type="button" data-t="' + t.id + '" aria-pressed="' + (state.template === t.id) + '">' +
+            '<div class="card ' + state.finish + ' t-' + t.id + ' f-' + state.font + '" style="color:' + inkHex() + '">' + templateHTML(t.id, { name: t.text[0], line2: t.text[1], logo: state.logo, flogo: state.flogo }) + '</div>' +
+            '<span>' + t.name + '</span></button>';
+        }).join('');
+      }
+
+      function money(n) { return '₹' + n.toLocaleString('en-IN'); }
+      function priceText() { // amount for the cards, e.g. ₹898 for two
+        var each = PRICES[state.mode];
+        return each == null ? 'Price soon' : money(each * state.qty);
+      }
+      var shipCost = function () { return state.qty >= FREE_FROM ? 0 : SHIPPING; };
+      function totalText() { var each = PRICES[state.mode]; return each == null ? '' : money(each * state.qty + shipCost()); }
+      function shipText() { return shipCost() ? money(SHIPPING) : 'Free'; }
+
+      function render() {
+        renderFront();
+        renderBack();
+        renderTemplatesList();
+        $('qty').textContent = state.qty;
+        $('price').textContent = priceText();
+        $('ship-line').innerHTML = shipCost() ? '+ ' + money(SHIPPING) + ' shipping.<br>Free shipping on ' + FREE_FROM + ' or more cards.' : 'Free shipping';
+        $('template-controls').style.display = state.mode === 'template' ? 'contents' : 'none';
+        $('custom-controls').style.display = state.mode === 'custom' ? 'block' : 'none';
+        document.querySelectorAll('#mode button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.mode === state.mode); });
+        document.querySelectorAll('#pos button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.pos === state.pos); });
+        document.querySelectorAll('#font button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.font === state.font); });
+        document.querySelectorAll('#backopt button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.back === state.back); });
+        $('ink').innerHTML = INKS.map(function (i) {
+          return '<button type="button" data-ink="' + i.id + '" style="--ink:' + i.hex + '" aria-label="' + i.name + '" title="' + i.name + '" aria-pressed="' + (state.ink === i.id) + '"></button>';
+        }).join('');
+        document.querySelectorAll('#flogo button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.flogo === state.flogo); });
+        $('logo-field').hidden = state.flogo === 'none';
+        $('flogo-note').hidden = state.flogo === 'none';
+        $('back-logo-field').hidden = state.back !== 'logo';
+        $('blogo-note').hidden = state.back !== 'logo';
+        if (state.back !== 'logo') showMsg('blogo-msg', '');
+        if (state.flogo === 'none') showMsg('logo-msg', '');
+        $('ink-custom-wrap').classList.toggle('on', state.ink === 'custom');
+        $('ink-custom-wrap').style.setProperty('--pick', state.customInk);
+        $('ink-warn').hidden = state.ink !== 'custom'; // screen colours are RGB, print is CMYK
+        $('back-qr-field').hidden = state.back !== 'qr';
+        $('back-note').hidden = state.back !== 'qr';
+        if (!$('order-msg').hidden && !problem()) showMsg('order-msg', ''); // fixed it, so drop the reminder
+      }
+
+      /* ---------- events ---------- */
+      $('mode').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { state.mode = b.dataset.mode; render(); } });
+      $('templates-list').addEventListener('click', function (e) {
+        var b = e.target.closest('button');
+        if (!b) return;
+        // Swap in the new template's example text, but keep anything the visitor typed.
+        var from = tplById(state.template).text, to = tplById(b.dataset.t).text;
+        ['name', 'line2', 'line3'].forEach(function (k, i) {
+          if (!state[k] || state[k] === from[i]) { state[k] = to[i]; $('f-' + k).value = to[i]; }
+        });
+        state.template = b.dataset.t;
+        state.pos = tplById(b.dataset.t).pos; // each template starts in its own layout
+        render();
+      });
+      ['name', 'line2', 'line3'].forEach(function (k) {
+        $('f-' + k).addEventListener('input', function (e) { state[k] = e.target.value; renderFront(); });
+      });
+      $('pos').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { state.pos = b.dataset.pos; $('stage').classList.remove('flipped'); render(); } });
+      $('font').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { state.font = b.dataset.font; render(); } });
+      $('ink').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { state.ink = b.dataset.ink; render(); } });
+      $('ink-custom').addEventListener('input', function (e) { state.ink = 'custom'; state.customInk = e.target.value; render(); });
+      $('ink-custom').addEventListener('click', function (e) { if (state.ink !== 'custom') { state.ink = 'custom'; state.customInk = e.target.value; render(); } });
+      // Picking a back option turns the card over so the change is visible.
+      $('backopt').addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        state.back = b.dataset.back; $('stage').classList.add('flipped'); render();
+      });
+      $('flogo').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { state.flogo = b.dataset.flogo; $('stage').classList.remove('flipped'); render(); } });
+      $('f-qr').addEventListener('input', function (e) { state.qr = e.target.value.trim(); renderBack(); });
+      // Opening Front or Back turns the preview to that side.
+      $('acc-front').addEventListener('toggle', function () { if (this.open) $('stage').classList.remove('flipped'); });
+      $('acc-back').addEventListener('toggle', function () { if (this.open) $('stage').classList.add('flipped'); });
+      $('minus').addEventListener('click', function () { state.qty = Math.max(1, state.qty - 1); render(); });
+      $('plus').addEventListener('click', function () { state.qty = Math.min(500, state.qty + 1); render(); });
+      $('flip').addEventListener('click', function () { $('stage').classList.toggle('flipped'); });
+
+      /* ---------- uploads: one print standard (300 dpi at printed size) ----------
+         Artwork prints at 85.6 × 54 mm → 1016 × 648 px. Logos print at most ~39 mm → 500 px on the long side covers every spot.
+         Below half the standard is turned away, between half and full gets a gentle warning. SVG and PDF are vector, so they always pass.
+         The visitor's ORIGINAL file is kept untouched in state.files for the order (no resizing, cropping or re-encoding).
+         Only the on-page preview uses a smaller copy, so big files stay quick to show.
+         Everything stays in this browser for now; nothing is uploaded until ordering opens. */
+      var ART = { w: 1016, h: 648 }, LOGO_PX = 500, PREVIEW = { art: 1400, logo: 800 };
+      state.files = { front: null, back: null, logo: null, blogo: null };
+      function paintMsg(id, text, warn) { var el = $(id); el.textContent = text || ''; el.hidden = !text; el.classList.toggle('warn', !!warn); }
+      // Front and back artwork share one message line, so each upload keeps its own note and they're shown together.
+      var msgStore = {};
+      function showMsg(id, text, warn) { msgStore[id] = {}; paintMsg(id, text, warn); }
+      function slotMsg(id, key, text, warn) {
+        var m = msgStore[id] = msgStore[id] || {};
+        if (text) m[key] = { text: text, warn: !!warn }; else delete m[key];
+        var keys = ['front', 'back', 'logo', 'blogo'].filter(function (k) { return m[k]; });
+        // Always say which artwork a note is about: "The front image is 800 × 520 px…", "Back: Please use a PNG…"
+        var name = function (k, t) {
+          if (k !== 'front' && k !== 'back') return t;
+          return /^That image/.test(t) ? t.replace(/^That image/, 'The ' + k + ' image') : (k === 'front' ? 'Front: ' : 'Back: ') + t;
+        };
+        paintMsg(id, keys.map(function (k) { return name(k, m[k].text); }).join('\n'),
+          keys.every(function (k) { return m[k].warn; }));
+      }
+      var readAs = function (file, how) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = no; r[how](file); }); };
+      var loadImg = function (src) { return new Promise(function (ok, no) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = no; i.src = src; }); };
+      var pdfjsReady;
+      function pdfjs() { // loaded only when someone picks a PDF
+        if (!pdfjsReady) pdfjsReady = new Promise(function (ok, no) {
+          var sc = document.createElement('script');
+          sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+          sc.onload = function () { pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; ok(pdfjsLib); };
+          sc.onerror = function () { pdfjsReady = null; no(new Error('pdf')); };
+          document.head.appendChild(sc);
+        });
+        return pdfjsReady;
+      }
+      // First page of a PDF → preview image (transparent where the page is empty).
+      async function pdfPreview(file, longSide) {
+        var lib = await pdfjs();
+        var doc = await lib.getDocument({ data: await readAs(file, 'readAsArrayBuffer') }).promise;
+        var page = await doc.getPage(1), v1 = page.getViewport({ scale: 1 });
+        var vp = page.getViewport({ scale: longSide / Math.max(v1.width, v1.height) });
+        var c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+        await page.render({ canvasContext: c.getContext('2d'), viewport: vp, background: 'rgba(0,0,0,0)' }).promise;
+        return c.toDataURL('image/png');
+      }
+      var isPdf = function (f) { return f.type === 'application/pdf' || /\.pdf$/i.test(f.name); };
+      var isSvg = function (f) { return f.type === 'image/svg+xml' || /\.svg$/i.test(f.name); };
+      function shrinkForPreview(img, longSide) { // display copy only
+        var k = Math.min(1, longSide / Math.max(img.naturalWidth, img.naturalHeight));
+        if (k === 1) return img.src;
+        var c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        var x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
+        return c.toDataURL('image/png');
+      }
+
+      // kind: 'art' or 'logo'. Resolves { preview, info, warn } or rejects with a message for the visitor.
+      async function prepare(file, kind) {
+        if (isPdf(file)) {
+          var prev = await pdfPreview(file, PREVIEW[kind] * 1.5).catch(function () { throw 'That PDF couldn’t be opened. Please try a PNG instead.'; });
+          return { preview: prev, info: 'PDF' };
+        }
+        if (isSvg(file)) {
+          if (kind === 'art') throw 'Please use a PNG, JPG or PDF for card artwork.';
+          return { preview: await readAs(file, 'readAsDataURL'), info: 'SVG' };
+        }
+        if (!/^image\/(png|jpeg)$/.test(file.type)) throw kind === 'art' ? 'Please use a PNG, JPG or PDF.' : 'Please use a PNG, JPG, SVG or PDF.';
+        var img = await loadImg(URL.createObjectURL(file)).catch(function () { throw 'That file couldn’t be opened as an image.'; });
+        var w = img.naturalWidth, h = img.naturalHeight, info = w + ' × ' + h + ' px', warn = '';
+        if (kind === 'art') {
+          var q = Math.min(w / ART.w, h / ART.h);
+          if (q < 0.5) throw 'That image is ' + w + ' × ' + h + ' px, too small to print. Please use one at least ' + ART.w + ' × ' + ART.h + ' px.';
+          if (q < 1) warn = 'That image is ' + w + ' × ' + h + ' px, so it may print slightly soft. ' + ART.w + ' × ' + ART.h + ' px or larger is best.';
+        } else {
+          var long = Math.max(w, h);
+          if (long < LOGO_PX / 2) throw 'That logo is ' + w + ' × ' + h + ' px, too small to print. Please use one at least ' + LOGO_PX + ' px, or an SVG.';
+          if (long < LOGO_PX) warn = 'That logo is ' + w + ' × ' + h + ' px, so it may print slightly soft. ' + LOGO_PX + ' px or an SVG is best.';
+        }
+        var preview = shrinkForPreview(img, PREVIEW[kind]);
+        URL.revokeObjectURL(img.src === preview ? '' : img.src);
+        return { preview: preview, info: info, warn: warn };
+      }
+
+      function hookUpload(key, inputId, labelId, msgId, kind, done, addedText) {
+        if (addedText) $(labelId).dataset.empty = $(labelId).querySelector('span').textContent; // e.g. "Upload logo", restored on remove
+        $(inputId).addEventListener('change', async function (e) {
+          var file = e.target.files && e.target.files[0]; if (!file) return;
+          slotMsg(msgId, key, isPdf(file) ? 'Reading PDF…' : '', true);
+          try {
+            var res = await prepare(file, kind);
+            state.files[key] = { file: file, info: res.info }; // the real file, exactly as chosen
+            slotMsg(msgId, key, res.warn, true);
+            var label = $(labelId);
+            label.classList.add('has'); label.firstChild.setAttribute('name', 'checkmark-circle');
+            label.title = file.name;
+            if (!label.querySelector('.clear')) {
+              var x = document.createElement('button');
+              x.type = 'button'; x.className = 'clear'; x.setAttribute('aria-label', 'Remove this file');
+              x.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+              x.addEventListener('click', function (ev) { // remove, without opening the file picker
+                ev.preventDefault(); ev.stopPropagation();
+                state.files[key] = null; $(inputId).value = ''; slotMsg(msgId, key, '');
+                label.classList.remove('has'); label.removeAttribute('title'); label.firstChild.setAttribute('name', 'cloud-upload-outline');
+                if (addedText) label.querySelector('span').textContent = label.dataset.empty;
+                x.remove();
+                done(null);
+              });
+              label.insertBefore(x, label.querySelector('input'));
+            }
+            if (addedText) label.querySelector('span').textContent = addedText;
+            done(res.preview);
+          } catch (err) {
+            slotMsg(msgId, key, typeof err === 'string' ? err : 'Something went wrong reading that file.');
+            e.target.value = '';
+          }
+        });
+      }
+      hookUpload('front', 'u-front', 'l-front', 'art-msg', 'art', function (url) { state.art.front = url; $('stage').classList.remove('flipped'); render(); });
+      hookUpload('back', 'u-back', 'l-back', 'art-msg', 'art', function (url) { state.art.back = url; $('stage').classList.add('flipped'); render(); });
+      hookUpload('logo', 'u-logo', 'l-logo', 'logo-msg', 'logo', function (url) { state.logo = url; $('stage').classList.remove('flipped'); render(); }, 'Logo added');
+      hookUpload('blogo', 'u-blogo', 'l-blogo', 'blogo-msg', 'logo', function (url) { state.blogo = url; $('stage').classList.add('flipped'); render(); }, 'Back logo added');
+
+      // The files an order needs, as the visitor chose them. When ordering opens, append these to the order's FormData.
+      function orderFiles() {
+        var keys = state.mode === 'custom' ? ['front', 'back']
+          : [].concat(state.flogo === 'logo' ? ['logo'] : [], state.back === 'logo' ? ['blogo'] : []);
+        return keys.filter(function (k) { return state.files[k]; }).map(function (k) { return { slot: k, file: state.files[k].file, info: state.files[k].info }; });
+      }
+      var FILE_LABEL = { front: 'Front artwork', back: 'Back artwork', logo: 'Front logo', blogo: 'Back logo' };
+      var fmtSize = function (b) { return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; };
+
+      // Jump straight to custom mode from the "Custom design" links.
+      document.querySelectorAll('a[href="#custom"]').forEach(function (a) {
+        a.addEventListener('click', function () { state.mode = 'custom'; render(); });
+      });
+
+      /* ---------- order sheet ---------- */
+      /* ---------- 3D card in the summary ---------- */
+      var START = { x: 30, y: 28 }; // resting angle the card opens at
+      var turn = { x: START.x, y: START.y, vx: 0, vy: 0, raf: 0, drag: null };
+      function paintTurn() { $('sum3d-card').style.transform = 'rotateX(' + turn.x + 'deg) rotateY(' + turn.y + 'deg)'; }
+      function buildCard3d() {
+        var face = function (el) { var c = el.cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(function (n) { n.removeAttribute('id'); }); c.querySelectorAll('img').forEach(function (i) { i.draggable = false; }); return c; };
+        var box = $('sum3d-card'); box.innerHTML = '';
+        // The finished card: no "Your back design" placeholders, so a missing back shows as blank (as it will print).
+        box.appendChild(face(C.el(C.front(designOf(), previews(), { placeholder: false }))));
+        box.appendChild(face(C.el(C.back(designOf(), previews(), { placeholder: false }))));
+        turn.x = START.x; turn.y = START.y; turn.vx = turn.vy = 0; paintTurn();
+      }
+      function glide() { // a little momentum after letting go
+        turn.vx *= 0.94; turn.vy *= 0.94;
+        turn.y += turn.vx; turn.x = Math.max(-70, Math.min(70, turn.x + turn.vy));
+        paintTurn();
+        turn.raf = Math.abs(turn.vx) + Math.abs(turn.vy) > 0.05 ? requestAnimationFrame(glide) : 0;
+      }
+      (function () {
+        var area = $('sum3d'), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        area.addEventListener('dragstart', function (e) { e.preventDefault(); }); // no browser image-dragging
+        area.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          cancelAnimationFrame(turn.raf); turn.drag = { x: e.clientX, y: e.clientY }; turn.vx = turn.vy = 0;
+          area.setPointerCapture(e.pointerId); area.classList.add('dragging');
+        });
+        area.addEventListener('pointermove', function (e) {
+          if (!turn.drag) return;
+          var dx = e.clientX - turn.drag.x, dy = e.clientY - turn.drag.y;
+          turn.drag = { x: e.clientX, y: e.clientY };
+          turn.vx = dx * 0.5; turn.vy = -dy * 0.5;
+          turn.y += turn.vx; turn.x = Math.max(-70, Math.min(70, turn.x + turn.vy));
+          paintTurn();
+        });
+        var end = function () { if (!turn.drag) return; turn.drag = null; area.classList.remove('dragging'); if (!reduce) turn.raf = requestAnimationFrame(glide); };
+        area.addEventListener('pointerup', end); area.addEventListener('pointercancel', end);
+      })();
+
+      function openSheet() {
+        // Just what's being sent and what it costs: the uploaded files, quantity and price.
+        var fileText = function (f) { return f.info + ' · ' + fmtSize(f.file.size); };
+        var rows = orderFiles().filter(function (f) { return f.slot !== 'blogo'; }).map(function (f) {
+          return [FILE_LABEL[f.slot], fileText(f)];
+        });
+        if (state.mode === 'custom' && !state.files.back) rows.push(['Back', 'Blank']);
+        if (state.mode === 'template') { // what's on the back
+          var bl = state.files.blogo;
+          rows.push(['Back',
+            state.back === 'qr' ? 'QR code · ' + (state.qr || 'no link yet')
+            : state.back === 'logo' ? (bl ? 'Your logo · ' + fileText({ info: bl.info, file: bl.file }) : 'Your logo · not added yet')
+            : state.back === 'blank' ? 'Blank' : 'imprint logo']);
+        }
+        rows = rows.concat([
+          [state.qty > 1 ? state.qty + ' cards' : '1 card', priceText()],
+          ['Shipping', shipText()],
+          ['Total', totalText(), true],
+        ]);
+        $('summary').innerHTML = rows.map(function (r) { return '<div class="row' + (r[2] ? ' total' : '') + '"><span>' + r[0] + '</span><span class="muted">' + esc(r[1]) + '</span></div>'; }).join('');
+        buildCard3d();
+        var root = document.documentElement;
+        root.style.setProperty('--sbw', (window.innerWidth - root.clientWidth) + 'px'); // keep the layout from jumping when the scrollbar hides
+        root.classList.add('sheet-open');
+        $('sheet').classList.add('open');
+        $('sheet-cart').focus();
+      }
+      function closeSheet() { document.documentElement.classList.remove('sheet-open'); $('sheet').classList.remove('open'); $('order').focus(); }
+
+      /* ---------- add to cart ---------- */
+      function problem() { // what's still missing before this design can be printed
+        if (state.mode === 'custom') return state.files.front ? '' : 'Upload your front design to place an order.';
+        if (!state.name.trim()) return 'Add a name for the front of the card.';
+        if (state.flogo === 'logo' && !state.files.logo) return 'Upload your logo, or choose “No logo” under Front.';
+        if (state.back === 'logo' && !state.files.blogo) return 'Upload your back logo, or pick another back design.';
+        if (state.back === 'qr' && !state.qr) return 'Add the link for your QR code under Back.';
+        return '';
+      }
+      var fileType = function (f) { return isPdf(f) ? 'application/pdf' : isSvg(f) ? 'image/svg+xml' : f.type; };
+      async function cartItem() {
+        var pv = previews(), files = {}, prev = {};
+        for (var f of orderFiles()) {
+          files[f.slot] = { blob: f.file, name: f.file.name, type: fileType(f.file), size: f.file.size, info: f.info };
+          if (pv[f.slot]) prev[f.slot] = await (await fetch(pv[f.slot])).blob(); // the on-screen copy, for the cart and dashboard
+        }
+        return { qty: state.qty, design: designOf(), files: files, previews: prev };
+      }
+      $('order').addEventListener('click', async function () {
+        var p = problem();
+        showMsg('order-msg', p);
+        if (p) return;
+        var btn = this; btn.disabled = true;
+        try {
+          var cart = await import('/js/cart.js');
+          await cart.add(await cartItem());
+          import('/js/track.js').then(function (t) { t.track('cart_add', { value: PRICES[state.mode] * state.qty, currency: 'INR' }); });
+          openSheet();
+          state.qty = 1; render(); // the next design starts from one card
+        } catch (e) {
+          console.error(e);
+          showMsg('order-msg', 'Couldn’t add to the cart. If your browser is in private mode, try a normal window.');
+        } finally { btn.disabled = false; }
+      });
+      $('sheet-close').addEventListener('click', function () { closeSheet(); $('design').scrollIntoView(); });
+      $('sheet-x').addEventListener('click', closeSheet);
+      $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) closeSheet(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('sheet').classList.contains('open')) closeSheet(); });
+
+      if (location.hash === '#custom') state.mode = 'custom';
+      render();
+    })();
+  </script>
+  <script>
+    /* Hero scene: card slides in, taps the phone (field rings), a page opens. Loops through examples. */
+    (function () {
+      var wrap = document.getElementById('scene-wrap');
+      if (!wrap || !wrap.animate) return;
+      var $ = function (id) { return document.getElementById(id); };
+      var card = $('s-card'), face = $('s-card-face'), phone = $('s-phone'), body = $('s-phone-body');
+      var banner = $('s-banner'), url = $('s-url');
+      var rings = Array.prototype.slice.call(document.querySelectorAll('#s-rings .ring'));
+      var aura = document.querySelector('#s-rings .aura');
+
+      // Fit the fixed-size scene to the page width.
+      function fit() { wrap.style.setProperty('--s', Math.min(1, wrap.clientWidth / 640)); }
+      fit(); window.addEventListener('resize', fit);
+
+      var SCENES = [
+        { view: 'page', icon: 'compass-outline', title: 'Open in Safari', url: 'imprint.3ambuilds.com/ava', t: 'ridge', name: 'Ava Mehta', line: 'Studio Lead' },
+        { view: 'web', icon: 'compass-outline', title: 'Open in Safari', url: 'nori.cafe/menu', t: 'nori', name: 'Café Nori', line: 'Tap for the menu' },
+        { view: 'ig', icon: 'logo-instagram', title: 'Open in Instagram', url: 'instagram.com', t: 'mono', name: 'Rohan Shah', line: 'Photographer' },
+        { view: 'contact', icon: 'person-circle-outline', title: 'Contact', url: 'Shivani · tap to view', t: 'art', art: 'shivani-card.webp', name: 'Shivani' },
+      ];
+      // Load card artwork up front so it's ready when its card slides in.
+      SCENES.forEach(function (sc) { if (sc.art) new Image().src = sc.art; });
+      var mark = function (c) { return '<svg class="' + c + '"><use href="#mark" /></svg>'; };
+      function cardHTML(sc) {
+        var lines = '<div class="name">' + sc.name + '</div><div class="line2">' + sc.line + '</div>';
+        if (sc.t === 'art') return '<img class="art" alt="" src="' + sc.art + '">';
+        if (sc.t === 'nori') return '<div class="nori-seal"><svg viewBox="0 0 100 100" aria-hidden="true">' +
+          '<defs><path id="nori-ring" d="M50,50 m-36,0 a36,36 0 1,1 72,0 a36,36 0 1,1 -72,0" /></defs>' +
+          '<circle cx="50" cy="50" r="47" fill="none" stroke="currentColor" stroke-width="1.6" />' +
+          '<circle cx="50" cy="50" r="27" fill="none" stroke="currentColor" stroke-width="0.8" />' +
+          '<text font-size="6.6" fill="currentColor"><textPath href="#nori-ring" textLength="222" lengthAdjust="spacing">CAFÉ · COFFEE &amp; TOAST · EST. 2024 ·</textPath></text>' +
+          '<text x="50" y="57" text-anchor="middle" font-size="21" font-style="italic" fill="currentColor" font-family="Georgia, \'Times New Roman\', serif">nori</text>' +
+          '</svg></div><div class="face"><div class="nori-word">nori</div><div class="nori-sub">café</div>' +
+          '<div class="nori-foot"><span>' + sc.line + '</span><span>nori.cafe</span></div></div>';
+        if (sc.t === 'ridge') return mark('bigmark') + '<div class="face">' + lines + '</div>';
+        if (sc.t === 'paper') return '<div class="face">' + lines + '</div>' + mark('mark');
+        return '<div class="face"><div class="top">' + mark('mark') + '</div><div>' + lines + '</div></div>';
+      }
+
+      // Positions (px from the scene centre).
+      var PHONE = { x: 150, y: 0, r: 0, s: 1, o: 1, b: 0 };
+      var CARD_IN = { x: -210, y: 330, r: -24, s: 1, o: 0, b: 12 };
+      var CARD_REST = { x: -180, y: 70, r: -8, s: 1, o: 1, b: 0 };
+      var CARD_TAP = { x: 56, y: -150, r: -14, s: 0.94, o: 1, b: 0 };
+      var CARD_OUT = { x: -230, y: 340, r: 14, s: 1, o: 0, b: 10 };
+      var RINGS_AT = { x: 150, y: -170 };
+
+      var CINE = 'cubic-bezier(0.16, 1, 0.3, 1)', INOUT = 'cubic-bezier(0.65, 0, 0.35, 1)', IN = 'cubic-bezier(0.55, 0, 1, 0.45)';
+      var T = function (p) { return 'translate(-50%, -50%) translate(' + p.x + 'px, ' + p.y + 'px) rotate(' + p.r + 'deg) scale(' + p.s + ')'; };
+      var K = function (p) { return { transform: T(p), opacity: p.o, filter: 'blur(' + p.b + 'px)' }; };
+      var at = new Map();
+      function set(el, p) { el.getAnimations().forEach(function (a) { a.cancel(); }); Object.assign(el.style, K(p)); at.set(el, p); }
+      function to(el, p, ms, ease) {
+        var from = at.get(el);
+        at.set(el, p);
+        var a = el.animate([K(from), K(p)], { duration: ms, easing: ease, fill: 'forwards' });
+        return a.finished.then(function () { Object.assign(el.style, K(p)); a.cancel(); });
+      }
+
+      // Pause while off screen or the tab is hidden.
+      var visible = true, waiters = [];
+      new IntersectionObserver(function (e) { visible = e[0].isIntersecting; release(); }).observe(wrap);
+      document.addEventListener('visibilitychange', release);
+      function release() { if (visible && !document.hidden) { waiters.splice(0).forEach(function (r) { r(); }); } }
+      function gate() { return visible && !document.hidden ? Promise.resolve() : new Promise(function (r) { waiters.push(r); }); }
+      var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }).then(gate); };
+
+      function views() { return document.querySelectorAll('#s-phone .view'); }
+      function showView(name, ms) {
+        var v = document.querySelector('#s-phone .view[data-view="' + name + '"]');
+        v.style.zIndex = 4;
+        v.animate([{ transform: 'translateY(calc(100% + 4px))' }, { transform: 'translateY(0)' }], { duration: ms, easing: CINE, fill: 'forwards' });
+        Array.prototype.forEach.call(v.children, function (c, i) {
+          c.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }],
+            { duration: 500, delay: 220 + i * 70, easing: CINE, fill: 'both' });
+        });
+        return v;
+      }
+      function hideViews(ms) {
+        views().forEach(function (v) {
+          if (!v.getAnimations().length) return;
+          v.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease', fill: 'forwards' }).finished.then(function () {
+            v.getAnimations().forEach(function (a) { a.cancel(); });
+            Array.prototype.forEach.call(v.children, function (c) { c.getAnimations().forEach(function (a) { a.cancel(); }); });
+          });
+        });
+      }
+      var ringBox = document.getElementById('s-rings');
+      // Field rings + glow while the card is on the phone. Returns stop(): fades them out as the card leaves.
+      function pulse() {
+        ringBox.getAnimations().forEach(function (a) { a.cancel(); });
+        var anims = [aura.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, easing: 'ease-out', fill: 'forwards' })];
+        rings.forEach(function (r, i) {
+          anims.push(r.animate([
+            { transform: 'scale(0.35)', opacity: 0 },
+            { opacity: 0.95, offset: 0.12 },
+            { transform: 'scale(2.7)', opacity: 0 },
+          ], { duration: 1500, delay: i * 320, iterations: Infinity, easing: 'cubic-bezier(0.2, 0.6, 0.3, 1)' }));
+        });
+        // A small haptic buzz.
+        body.animate([{ transform: 'none' }, { transform: 'translateX(-2px)' }, { transform: 'translateX(2px)' }, { transform: 'translateX(-1px)' }, { transform: 'none' }],
+          { duration: 220, delay: 120 });
+        return function stop() {
+          return ringBox.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, easing: 'ease-out', fill: 'forwards' }).finished.then(function () {
+            anims.forEach(function (a) { a.cancel(); });
+            ringBox.getAnimations().forEach(function (a) { a.cancel(); });
+          });
+        };
+      }
+      function bannerIn(sc) {
+        url.textContent = sc.url;
+        $('s-btitle').textContent = sc.title;
+        $('s-bicon').setAttribute('name', sc.icon);
+        return banner.animate([{ transform: 'translateY(-140%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: CINE, fill: 'forwards' }).finished;
+      }
+      function bannerOut() {
+        return banner.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-140%)', opacity: 0 }], { duration: 300, easing: IN, fill: 'forwards' }).finished;
+      }
+
+      document.getElementById('s-rings').style.transform = 'translate(' + RINGS_AT.x + 'px, ' + RINGS_AT.y + 'px)';
+
+      // Reduced motion: one still frame, page open.
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        face.className = 'card white t-ridge'; face.innerHTML = cardHTML(SCENES[0]);
+        set(card, CARD_REST); set(phone, PHONE);
+        var v0 = document.querySelector('#s-phone .view[data-view="page"]'); v0.style.transform = 'none';
+        return;
+      }
+
+      async function play(sc, first) {
+        face.className = 'card white t-' + sc.t;
+        face.innerHTML = cardHTML(sc);
+        set(card, CARD_IN);
+        var enter = to(card, CARD_REST, 1500, CINE);
+        if (first) {
+          set(phone, { x: 170, y: 560, r: 6, s: 1, o: 0, b: 0 });
+          await wait(350);
+          await to(phone, PHONE, 1300, CINE);
+        }
+        await enter;
+        await wait(450);
+        await to(card, CARD_TAP, 1000, INOUT);           // tap
+        var stopPulse = pulse();
+        await wait(650);
+        await bannerIn(sc);
+        await wait(500);
+        bannerOut();
+        stopPulse();                                     // field ends as the card leaves the phone
+        showView(sc.view, 750);
+        to(card, CARD_REST, 1100, CINE);                 // card eases back while the page opens
+        await wait(3000);
+        to(card, CARD_OUT, 850, IN);                     // next
+        hideViews(450);
+        await wait(900);
+      }
+
+      (async function loop() {
+        await gate();
+        var i = 0, first = true;
+        for (;;) {
+          await play(SCENES[i % SCENES.length], first);
+          first = false; i++;
+        }
+      })();
+    })();
+  </script>
+  <script>
+    // Lock-screen date and time follow the visitor's clock.
+    (function () {
+      var d = document.getElementById('s-date'), c = document.getElementById('s-clock');
+      function tick() {
+        var n = new Date();
+        d.textContent = n.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+        c.textContent = n.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
+        setTimeout(tick, 60000 - (n.getSeconds() * 1000 + n.getMilliseconds()));
+      }
+      tick();
     })();
   </script>
 </body>

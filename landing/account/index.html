@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Your account · imprint</title>
+  <meta name="theme-color" content="#000000" />
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="/favicon.png" />
+  <link rel="preload" href="/fonts/SuisseIntl-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/SuisseIntl-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/card.css" />
+  <style>
+    .auth { max-width: 400px; margin: 0 auto; }
+    .auth h1 { text-align: center; }
+    .auth > .muted { text-align: center; margin: 8px 0 24px; }
+    .auth .seg { display: grid; width: 100%; margin-bottom: 16px; }
+    .auth form { display: flex; flex-direction: column; gap: 10px; }
+    .auth .primary { margin-top: 6px; }
+    .auth .note { text-align: center; }
+    .acct-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .orders { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
+    .order { display: grid; grid-template-columns: 120px 1fr auto; gap: 18px; align-items: center; background: var(--surface); border-radius: 16px; padding: 14px 16px; text-decoration: none; }
+    .order:hover { background: #232325; }
+    .order h3 { font-size: 16px; }
+    .order .note { margin-top: 3px; }
+    .order-right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .settings { margin-top: 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .settings .panel h3 { margin-bottom: 12px; }
+    .guest-box { margin-top: 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    @media (max-width: 640px) { .order { grid-template-columns: 88px 1fr; } .order-right { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; align-items: center; } .settings { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <nav class="top">
+    <div class="wrap">
+      <a class="brand" href="/"><svg viewBox="330 280 362 462" fill="none" stroke="currentColor" stroke-width="32" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M513 298H412Q348 298 348 362V650"/><path d="M612 298Q675 306 675 368V660Q675 725 610 725H486Q420 725 420 660V572"/><path d="M420 452V428Q420 380 466 380H566Q602 380 602 418V600Q602 642 560 642H526Q494 642 494 612V510"/><rect x="456" y="478" width="70" height="56" rx="9" fill="currentColor" stroke="none"/></svg>imprint</a>
+      <div class="nav-right">
+        <a class="nav-text" href="/#design">Design</a>
+        <a class="icon-btn" href="/account/" aria-label="Your account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c1.4-3.8 4.2-5.7 7.5-5.7s6.1 1.9 7.5 5.7"/></svg></a>
+        <a class="icon-btn" href="/cart/" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 7.5h13l-1.1 12.5H6.6L5.5 7.5z"/><path d="M9 7.5V6.5a3 3 0 0 1 6 0v1"/></svg><span class="badge" id="cart-count"></span></a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <p class="muted" id="loading" style="text-align:center;padding:60px 0">Loading…</p>
+
+    <!-- signed out (or guest) -->
+    <section class="auth" id="auth" hidden>
+      <h1 id="auth-title">Sign in</h1>
+      <p class="muted" id="auth-sub">Track orders and check out faster.</p>
+      <div class="seg" id="auth-tabs">
+        <button type="button" data-tab="in" aria-pressed="true">Sign in</button>
+        <button type="button" data-tab="up" aria-pressed="false">Create account</button>
+      </div>
+      <form id="auth-form" novalidate>
+        <input class="input" name="name" placeholder="Full name" autocomplete="name" maxlength="80" hidden />
+        <div class="phone-in"><span>+91</span><input class="input" name="phone" placeholder="Mobile number" inputmode="numeric" autocomplete="username" maxlength="14" /></div>
+        <input class="input" name="password" type="password" placeholder="Password" autocomplete="current-password" maxlength="100" />
+        <p class="err" id="auth-msg" role="alert" hidden></p>
+        <button class="primary" type="submit" id="auth-go">Sign in</button>
+      </form>
+      <div class="or">or</div>
+      <button class="primary google" type="button" id="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continue with Google</button>
+      <p class="note" style="margin-top:16px" id="forgot" hidden></p>
+    </section>
+
+    <!-- signed in -->
+    <section id="acct" hidden>
+      <div class="acct-head">
+        <div>
+          <p class="eyebrow">Your account</p>
+          <h1 id="acct-name" style="margin-top:6px"></h1>
+          <p class="muted" id="acct-id" style="margin-top:6px"></p>
+        </div>
+        <button class="ghost sm" type="button" id="signout">Sign out</button>
+      </div>
+      <div class="panel guest-box" id="guest-box" hidden>
+        <div><h3>Save these orders to an account</h3><p class="note">You checked out as a guest on this device. Create an account to see your orders anywhere.</p></div>
+        <button class="ghost" type="button" id="guest-create">Create account</button>
+      </div>
+      <h2 style="margin-top:36px">Orders</h2>
+      <div class="orders" id="orders"></div>
+      <div class="settings" id="settings">
+        <div class="panel" id="pw-panel">
+          <h3>Change password</h3>
+          <form id="pw-form" class="stack" novalidate>
+            <input class="input" name="pw" type="password" placeholder="New password (8+ characters)" autocomplete="new-password" />
+            <p class="err" id="pw-msg" role="alert" hidden></p>
+            <button class="ghost" type="submit">Update password</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site"><a href="/">Shop</a><a href="/app/">App</a><a href="/account/">Your orders</a><a href="https://3ambuilds.com">3AM Builds</a></footer>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <script src="/js/card-render.js"></script>
+  <script type="module" src="/js/nav.js"></script>
+  <script type="module" src="/account/account.js"></script>
+</body>
+</html>

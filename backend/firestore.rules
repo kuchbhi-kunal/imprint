@@ -1,0 +1,38 @@
+rules_version = '2';
+
+// Orders are only ever created and marked paid by the server (Netlify Functions, Admin SDK),
+// so prices and payment status can't be faked from a browser.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+
+    match /orders/{orderId} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      // Admins move orders along (status, tracking, notes). Nothing else is editable from a browser.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'tracking', 'statusHistory', 'updatedAt', 'adminNote']);
+      allow create, delete: if false;
+    }
+
+    // Saved name, phone and address, so checkout fills itself in next time.
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'email', 'address', 'updatedAt']);
+    }
+
+    // Who can open /admin. Add people from the Firebase console (doc id = their user id).
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Daily counters (visits, carts, checkouts, purchases, revenue), written only by the server.
+    match /stats/{day} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+  }
+}
