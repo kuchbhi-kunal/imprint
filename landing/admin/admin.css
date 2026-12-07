@@ -80,3 +80,10 @@ nav.top .wrap { gap: 20px; }
 .timeline b { color: var(--text); font-weight: 500; }
 @media (max-width: 1000px) { .tiles { grid-template-columns: repeat(3, 1fr); } .charts.three { grid-template-columns: 1fr; } }
 @media (max-width: 720px) { .tiles { grid-template-columns: repeat(2, 1fr); } .charts { grid-template-columns: 1fr; } .tabs { margin-left: 0; } .tabs button { padding: 0 10px; font-size: 14px; } #who { display: none; } .d-item { grid-template-columns: 1fr; } .d-item .mini-card { max-width: 260px; } }
+
+/* print file */
+.pf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.pf-grid figure { margin: 0; }
+.pf-grid img { display: block; width: 100%; aspect-ratio: 85.6 / 54; background: #fff; border-radius: 6px; }
+.pf-grid figcaption { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; color: var(--secondary); text-transform: capitalize; }
+.pf-dl { margin-top: 14px; width: 100%; height: 46px; display: flex; align-items: center; justify-content: center; text-decoration: none; }

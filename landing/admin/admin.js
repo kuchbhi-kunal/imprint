@@ -6,6 +6,7 @@ import { money } from '/js/pricing.js';
 import {
   collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, limit, updateDoc, arrayUnion, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { renderOrder, pdfBlob, pngBlob, PX } from '/admin/print.js';
 import { STATUS, FILE_LABEL, fmtSize, fmtDate, fmtPhone, toDate, itemImages, originalUrl } from '/js/orders-ui.js';
 
 const C = window.ImprintCard;
@@ -156,8 +157,8 @@ function barChart(el, rows, fmt) {
       ${rows.map((r, i) => (i % every === 0 ? `<text x="${padL + i * step + step / 2}" y="${H - 4}" text-anchor="middle">${label(r[0])}</text>` : '')).join('')}</g>
     ${rows.map((r, i) => {
       const x = padL + i * step + (step - bw) / 2, h = Math.max(0, (r[1] / top) * ih), rad = Math.min(4, bw / 2, h);
-      const top = padT + ih - h;
-      const path = h ? `M${x},${padT + ih}V${top + rad}Q${x},${top} ${x + rad},${top}H${x + bw - rad}Q${x + bw},${top} ${x + bw},${top + rad}V${padT + ih}Z` : '';
+      const yb = padT + ih - h; // top edge of this bar
+      const path = h ? `M${x},${padT + ih}V${yb + rad}Q${x},${yb} ${x + rad},${yb}H${x + bw - rad}Q${x + bw},${yb} ${x + bw},${yb + rad}V${padT + ih}Z` : '';
       return `<g class="col" data-i="${i}"><rect class="hit" x="${padL + i * step}" y="${padT}" width="${step}" height="${ih}"/>${path ? `<path class="bar" d="${path}"/>` : ''}</g>`;
     }).join('')}
   </svg>`;
@@ -251,6 +252,9 @@ async function openOrder(id, refresh) {
       </form>
     </div>
     <div class="panel d-sec"><h3>Designs</h3><div id="d-items"></div></div>
+    <div class="panel d-sec"><h3>Print file</h3>
+      <p class="note">Finished cards as the customer ordered them: ${PX.w} × ${PX.h} px (2× print size, 600 dpi), 85.6 × 54 mm, square corners. One page per side.</p>
+      <div id="pf"></div></div>
     <div class="panel d-sec">
       <h3>Customer</h3>
       <dl class="kv"><dt>Name</dt><dd>${esc(c.name)}</dd><dt>Phone</dt><dd><a class="link" href="tel:${esc(c.phone)}">${esc(fmtPhone(c.phone))}</a></dd>
@@ -283,6 +287,7 @@ async function openOrder(id, refresh) {
     catch (err) { console.error(err); say('err', 'Couldn’t save: ' + err.message); }
   };
 
+  showPrint(o);
   const box = $('d-items');
   for (const it of o.items) {
     const d = C.describe(it.design);
@@ -301,6 +306,38 @@ async function openOrder(id, refresh) {
       const u = await originalUrl(it.files[aEl.dataset.path]);
       if (u) aEl.href = u; else { aEl.textContent = 'Missing'; aEl.removeAttribute('target'); }
     });
+  }
+}
+
+/* ---------- print file (drawn once per order, kept while the page is open) ---------- */
+const prints = new Map(); // order id → Promise<{ pdf, sides: [{ label, png }] }>
+function makePrint(o) {
+  if (!prints.has(o.id)) {
+    const p = (async () => {
+      const sides = await renderOrder(o, (done, total) => { const el = $('pf-status'); if (el && openId === o.id) el.textContent = `Drawing side ${done} of ${total}…`; });
+      const pdf = URL.createObjectURL(await pdfBlob(sides, o.id + ' print file'));
+      const multi = o.items.length > 1;
+      const out = [];
+      for (const s of sides) out.push({ label: (multi ? `Design ${s.item + 1} · ` : '') + s.side + ' · ×' + s.qty, file: `${o.id}${multi ? ' design ' + (s.item + 1) : ''} ${s.side}.png`, png: URL.createObjectURL(await pngBlob(s.canvas)) });
+      return { pdf, sides: out };
+    })();
+    p.catch(() => prints.delete(o.id));
+    prints.set(o.id, p);
+  }
+  return prints.get(o.id);
+}
+async function showPrint(o) {
+  const box = $('pf'); if (!box) return;
+  box.innerHTML = '<p class="note" id="pf-status">Drawing the print file…</p>';
+  try {
+    const r = await makePrint(o);
+    if (openId !== o.id || !document.body.contains(box)) return;
+    box.innerHTML = `<div class="pf-grid">${r.sides.map((s) => `<figure><img src="${s.png}" alt=""><figcaption><span>${esc(s.label)}</span><a class="link note" href="${s.png}" download="${esc(s.file)}">PNG</a></figcaption></figure>`).join('')}</div>
+      <a class="primary pf-dl" href="${r.pdf}" download="${esc(o.id)} print.pdf">Download PDF</a>`;
+  } catch (err) {
+    console.error(err);
+    if (document.body.contains(box)) box.innerHTML = `<p class="err">Couldn’t draw the print file: ${esc(err.message)}</p><button class="ghost sm" type="button" id="pf-retry">Try again</button>`;
+    const b = $('pf-retry'); if (b) b.onclick = () => showPrint(o);
   }
 }
 
