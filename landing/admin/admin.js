@@ -24,7 +24,8 @@ function screen(name) {
 const siMsg = (t) => { $('si-msg').textContent = t || ''; $('si-msg').hidden = !t; };
 $('si-form').addEventListener('submit', async (e) => {
   e.preventDefault(); siMsg('');
-  try { await signIn(e.target.elements.email.value, e.target.elements.password.value); } catch (err) { siMsg(err.message); }
+  try { await signIn(e.target.elements.login.value, e.target.elements.password.value); }
+  catch (err) { siMsg(err.code === 'auth/too-many-requests' ? err.message : 'Wrong credentials.'); } // never hint at what kind of login is used
 });
 $('signout').addEventListener('click', async () => { if (unsub) unsub(); await signOut(); location.reload(); });
 
