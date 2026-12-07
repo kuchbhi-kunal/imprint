@@ -10,7 +10,7 @@ export const FILE_LABEL = { front: 'Front artwork', back: 'Back artwork', logo: 
 export const fmtSize = (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
 
 // +919876543210 → +91 98765 43210
-export const fmtPhone = (p) => { const m = /^\+91(\d{5})(\d{5})$/.exec(p || ''); return m ? '+91 ' + m[1] + ' ' + m[2] : p || ''; };
+export const fmtPhone = (p) => { const m = /^(?:\+?91)?(\d{5})(\d{5})$/.exec(p || ''); return m ? '+91 ' + m[1] + ' ' + m[2] : p || ''; };
 export const toDate = (ts) => (!ts ? null : ts.toDate ? ts.toDate() : new Date(ts));
 export function fmtDate(ts, withTime) {
   const d = toDate(ts); if (!d) return '';

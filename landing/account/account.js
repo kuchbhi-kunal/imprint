@@ -1,8 +1,8 @@
-// Account: sign in / create account (phone + password, or Google), then your orders.
+// Account: sign in / create account (email + password + mobile, or Google), then your orders.
 import {
-  SHOP_OPEN, auth, onUser, isMember, phoneOf, signUpWithPhone, signInWithPhone, signInWithGoogle, signOut, changePassword, db,
+  SHOP_OPEN, auth, onUser, isMember, signUp, signIn, signInWithGoogle, signOut, changePassword, resetPassword,
+  profileOf, savePhone, hasPassword, db,
 } from '/js/fb.js';
-import { SUPPORT_EMAIL } from '/js/config.js';
 import { money } from '/js/pricing.js';
 import { collection, query, where, orderBy, getDocs } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { STATUS, orderThumb, fmtDate, fmtPhone } from '/js/orders-ui.js';
@@ -13,28 +13,27 @@ const next = new URLSearchParams(location.search).get('next');
 const safeNext = next && /^\/[a-z0-9/_-]*$/i.test(next) ? next : null;
 let tab = 'in';
 let forceAuth = false; // a guest who tapped "Create account"
-
-if (SUPPORT_EMAIL) {
-  $('forgot').innerHTML = `Forgot your password? Email <a class="link" href="mailto:${C.esc(SUPPORT_EMAIL)}">${C.esc(SUPPORT_EMAIL)}</a> with your number and we’ll reset it.`;
-  $('forgot').hidden = false;
-}
+let busy = false; // mid sign-in: done() decides what to show, not the auth listener
 
 function setTab(t) {
   tab = t;
   document.querySelectorAll('#auth-tabs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === t));
   const f = $('auth-form');
   f.elements.name.hidden = t !== 'up';
+  $('phone-row').hidden = t !== 'up';
   f.elements.password.autocomplete = t === 'up' ? 'new-password' : 'current-password';
   f.elements.password.placeholder = t === 'up' ? 'Password (8+ characters)' : 'Password';
   $('auth-go').textContent = t === 'up' ? 'Create account' : 'Sign in';
   $('auth-title').textContent = t === 'up' ? 'Create account' : 'Sign in';
-  $('forgot').style.display = t === 'up' ? 'none' : '';
+  $('forgot').hidden = t === 'up';
   authMsg('');
 }
 $('auth-tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setTab(b.dataset.tab); });
-const authMsg = (t) => { $('auth-msg').textContent = t || ''; $('auth-msg').hidden = !t; };
+const authMsg = (t, ok) => { const m = $('auth-msg'); m.textContent = t || ''; m.className = ok ? 'ok note' : 'err'; m.hidden = !t; };
 
 async function done() {
+  const u = auth.currentUser;
+  if (isMember(u) && !(await profileOf(u)).phone) { show(u); return; } // Google sign-in: ask for the number first
   if (safeNext) location.href = safeNext;
   else { forceAuth = false; show(auth.currentUser); }
 }
@@ -43,22 +42,34 @@ $('auth-form').addEventListener('submit', async (e) => {
   e.preventDefault(); authMsg('');
   if (!SHOP_OPEN) { authMsg('Accounts open soon.'); return; }
   const f = e.target, btn = $('auth-go');
-  btn.disabled = true;
+  btn.disabled = true; busy = true;
   try {
-    if (tab === 'up') {
-      if (f.elements.name.value.trim().length < 2) throw new Error('Enter your name.');
-      await signUpWithPhone(f.elements.name.value, f.elements.phone.value, f.elements.password.value);
-    } else {
-      await signInWithPhone(f.elements.phone.value, f.elements.password.value);
-    }
+    if (tab === 'up') await signUp(f.elements.name.value, f.elements.email.value, f.elements.phone.value, f.elements.password.value);
+    else await signIn(f.elements.email.value, f.elements.password.value);
     await done();
-  } catch (err) { authMsg(err.message); } finally { btn.disabled = false; }
+  } catch (err) { authMsg(err.message); } finally { btn.disabled = false; busy = false; }
+});
+
+$('forgot').addEventListener('click', async () => {
+  authMsg('');
+  if (!SHOP_OPEN) { authMsg('Accounts open soon.'); return; }
+  const email = $('auth-form').elements.email.value;
+  try { await resetPassword(email); authMsg('If ' + email.trim() + ' has an account, a reset link is on its way. Check your inbox and spam.', true); }
+  catch (err) { authMsg(err.message); }
+});
+
+$('phone-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const m = $('phone-msg'); m.hidden = true;
+  try { await savePhone(e.target.elements.phone.value); await done(); }
+  catch (err) { m.textContent = err.message; m.hidden = false; }
 });
 
 $('google').addEventListener('click', async () => {
   authMsg('');
   if (!SHOP_OPEN) { authMsg('Accounts open soon.'); return; }
-  try { await signInWithGoogle(); await done(); } catch (err) { authMsg(err.message); }
+  busy = true;
+  try { await signInWithGoogle(); await done(); } catch (err) { authMsg(err.message); } finally { busy = false; }
 });
 
 $('signout').addEventListener('click', async () => { await signOut(); location.href = '/'; });
@@ -104,15 +115,19 @@ async function show(u) {
   $('loading').hidden = true;
   const member = isMember(u);
   const guestWithOrders = u && u.isAnonymous && !forceAuth;
+  const profile = member ? await profileOf(u) : {};
+  const needPhone = member && !profile.phone;
   $('auth').hidden = member || guestWithOrders;
-  $('acct').hidden = !(member || guestWithOrders);
+  $('phone-step').hidden = !needPhone;
+  $('acct').hidden = needPhone || !(member || guestWithOrders);
+  if (needPhone) return;
   if (!member && !guestWithOrders) {
     $('auth-sub').textContent = forceAuth ? 'Your guest orders move into your new account.' : 'Track orders and check out faster.';
     return;
   }
   $('acct-name').textContent = member ? (u.displayName || 'Your account') : 'Guest orders';
-  $('acct-id').textContent = member ? (fmtPhone(phoneOf(u)) || u.email || '') : 'Orders placed on this device';
-  $('pw-panel').hidden = !member || !phoneOf(u);
+  $('acct-id').textContent = member ? [u.email, fmtPhone(profile.phone)].filter(Boolean).join(' · ') : 'Orders placed on this device';
+  $('pw-panel').hidden = !hasPassword(u);
   $('signout').hidden = !member;
   const list = await loadOrders(u);
   $('guest-box').hidden = member || !list.length;
@@ -121,4 +136,4 @@ async function show(u) {
 
 setTab('in');
 if (!SHOP_OPEN) show(null);
-onUser((u) => { if (!forceAuth || isMember(u)) { if (isMember(u)) forceAuth = false; show(u); } });
+onUser((u) => { if (busy) return; if (!forceAuth || isMember(u)) { if (isMember(u)) forceAuth = false; show(u); } });

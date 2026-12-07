@@ -3,7 +3,8 @@
 import * as cart from '/js/cart.js';
 import { quote, money } from '/js/pricing.js';
 import { track } from '/js/track.js';
-import { SHOP_OPEN, ready, onUser, isMember, ensureUser, api, phoneOf, cleanPhone, validPhone, db, storage } from '/js/fb.js';
+import { PAYMENTS_ON } from '/js/config.js';
+import { SHOP_OPEN, ready, onUser, isMember, ensureUser, api, cleanPhone, validPhone, db, storage } from '/js/fb.js';
 import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { ref, uploadBytesResumable } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js';
 
@@ -64,10 +65,9 @@ try { fill(JSON.parse(localStorage.getItem(SAVED) || 'null')); } catch (_) {}
 onUser(async (u) => {
   const who = $('who');
   if (isMember(u)) {
-    who.innerHTML = `<span>Signed in as <b>${C.esc(u.displayName || phoneOf(u) || u.email)}</b></span><a class="link note" href="/account/">Account</a>`;
+    who.innerHTML = `<span>Signed in as <b>${C.esc(u.displayName || u.email)}</b></span><a class="link note" href="/account/">Account</a>`;
     if (!form.elements.name.value && u.displayName) form.elements.name.value = u.displayName;
-    if (!form.elements.phone.value && phoneOf(u)) form.elements.phone.value = cleanPhone(phoneOf(u));
-    if (!form.elements.email.value && u.email && !phoneOf(u)) form.elements.email.value = u.email;
+    if (!form.elements.email.value && u.email) form.elements.email.value = u.email;
     if (SHOP_OPEN) getDoc(doc(db, 'users', u.uid)).then((s) => s.exists() && fill(s.data())).catch(() => {});
   } else {
     who.innerHTML = `<span class="muted">Checking out as a guest</span><a class="link note" href="/account/?next=/cart/">Sign in</a>`;
@@ -164,7 +164,7 @@ form.addEventListener('submit', async (e) => {
   const who = readForm();
   if (!who) { msg('Please fill in the highlighted fields.'); return; }
   localStorage.setItem(SAVED, JSON.stringify({ name: who.contact.name, phone: who.contact.phone, email: who.contact.email, address: who.address }));
-  if (!SHOP_OPEN) { msg('Ordering opens soon. Your cart is saved on this device.'); return; }
+  if (!SHOP_OPEN || !PAYMENTS_ON) { msg('Ordering opens soon. Your cart is saved on this device.'); return; }
 
   const list = items.slice(); // the exact designs being paid for
   const btn = $('pay'); btn.disabled = true;

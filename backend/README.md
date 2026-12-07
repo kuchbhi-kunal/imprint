@@ -4,7 +4,7 @@ The website (`landing/`) stays static on Netlify. Ordering adds:
 
 | Piece | Where | Cost |
 |---|---|---|
-| Sign-in (Google, phone + password, hidden guest accounts) | Firebase Auth | free |
+| Sign-in (Google, email + password with a mobile number, hidden guest accounts) | Firebase Auth | free |
 | Orders, customers, daily counters | Firestore | free tier |
 | Original print files + previews | Firebase Storage | free up to 5 GB (Blaze plan) |
 | Pricing, Razorpay, marking orders paid | Netlify Functions (`backend/functions`) | free tier |
@@ -41,7 +41,7 @@ The Emulator UI at http://127.0.0.1:4000 shows users, orders and files. `nfc-wri
 
 ### 1. Firebase
 1. Create a project at console.firebase.google.com. Switch it to **Blaze** and add a **budget alert** (e.g. ₹100) under Billing → Budgets. Alerts only email you; they don't stop charges.
-2. **Build → Authentication → Sign-in method:** enable **Email/Password** (phone + password logins use it behind the scenes) and **Google**. Under Settings → Authorized domains, add `imprint.3ambuilds.com`.
+2. **Build → Authentication → Sign-in method:** enable **Email/Password** (sign-in plus free "forgot password" emails; the mobile number is saved on the profile), **Google**, and **Anonymous** (guest checkout). Under Settings → Authorized domains, add `imprint.3ambuilds.com`.
 3. **Firestore:** create the database (production mode). `asia-south1` (Mumbai) is closest to customers.
 4. **Storage:** create the default bucket. The free 5 GB applies to US buckets (`us-central1`, `us-east1`, `us-west1`), so pick one of those to stay at ₹0.
 5. **Project settings → Your apps → Web app:** copy `firebaseConfig` into `LIVE_FIREBASE` in `landing/js/config.js`. These values are public; the rules protect the data.
@@ -73,11 +73,11 @@ Never set `PAYMENTS_MODE` on Netlify. Mock payments also need the emulators, so 
 3. To accept real payments, finish KYC. Razorpay checks the site has Terms, Privacy, Refund, Shipping and Contact pages.
 
 ### 4. Make yourself admin
-Sign in on the site (Google or phone), open `/admin`, and it shows your user id. In Firestore, create collection `admins` → document with that id (any field, e.g. `label: "me"`).
+Sign in on the site (Google or email), open `/admin`, and it shows your user id. In Firestore, create collection `admins` → document with that id (any field, e.g. `label: "me"`).
 
 ### 5. Optional
 - `GA_ID` in `landing/js/config.js` for Google Analytics (traffic sources, devices).
-- `SUPPORT_EMAIL` in `landing/js/config.js`, shown for password resets and order questions.
+- `SUPPORT_EMAIL` in `landing/js/config.js`, shown on order pages for questions.
 
 ## Deploy
 From `nfc-writer/` (uses `netlify.toml`: publishes `landing/`, bundles `backend/functions`):

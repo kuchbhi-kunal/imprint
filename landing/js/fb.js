@@ -4,8 +4,9 @@ import {
   getAuth, connectAuthEmulator, onAuthStateChanged, signInAnonymously, signOut as fbSignOut,
   createUserWithEmailAndPassword, signInWithEmailAndPassword, linkWithCredential, EmailAuthProvider,
   GoogleAuthProvider, signInWithPopup, linkWithPopup, signInWithCredential, updateProfile, updatePassword,
+  sendPasswordResetEmail,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { getFirestore, connectFirestoreEmulator } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { getStorage, connectStorageEmulator } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js';
 import { FIREBASE, LOCAL, SHOP_OPEN } from './config.js';
 
@@ -43,22 +44,34 @@ export async function api(name, body) {
   return data;
 }
 
-/* ---------- phone + password ----------
-   Firebase has no phone + password sign-in, so the phone number becomes the login behind the scenes
-   (91XXXXXXXXXX@phone.imprint.3ambuilds.com). No email is ever sent there. */
+/* ---------- email + password, with a mobile number on the profile ----------
+   The login is the email (so "forgot password" can send a reset link for free). The mobile number lives on
+   users/{uid} and fills in checkout. Google sign-ins add their number once, on the account page. */
 export const cleanPhone = (p) => String(p || '').replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
 export const validPhone = (p) => /^[6-9]\d{9}$/.test(cleanPhone(p));
-const phoneLogin = (p) => '91' + cleanPhone(p) + '@phone.imprint.3ambuilds.com';
-export const phoneOf = (u) => (u && u.email && u.email.endsWith('@phone.imprint.3ambuilds.com') ? '+' + u.email.split('@')[0] : '');
+export const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e || '').trim());
+export const hasPassword = (u) => !!u && u.providerData.some((p) => p.providerId === 'password');
+
+// Saved profile (name, phone, email, address). Empty object if none yet.
+export async function profileOf(u) {
+  if (!u) return {};
+  try { const s = await getDoc(doc(db, 'users', u.uid)); return s.exists() ? s.data() : {}; } catch (_) { return {}; }
+}
+export async function savePhone(phone) {
+  if (!validPhone(phone)) throw new Error('Enter a 10-digit mobile number.');
+  const u = auth.currentUser;
+  await setDoc(doc(db, 'users', u.uid), { phone: cleanPhone(phone), name: u.displayName || '', email: u.email || '', updatedAt: serverTimestamp() }, { merge: true });
+}
 
 const authError = (e) => {
   const c = e && e.code;
   const m = {
-    'auth/email-already-in-use': 'An account with this number already exists. Sign in instead.',
-    'auth/credential-already-in-use': 'An account with this number already exists. Sign in instead.',
-    'auth/invalid-credential': 'That number and password don’t match.',
-    'auth/wrong-password': 'That number and password don’t match.',
-    'auth/user-not-found': 'No account with this number yet. Create one instead.',
+    'auth/email-already-in-use': 'An account with this email already exists. Sign in instead.',
+    'auth/credential-already-in-use': 'An account with this email already exists. Sign in instead.',
+    'auth/invalid-credential': 'That email and password don’t match.',
+    'auth/wrong-password': 'That email and password don’t match.',
+    'auth/user-not-found': 'That email and password don’t match.',
+    'auth/invalid-email': 'Enter a valid email address.',
     'auth/weak-password': 'Use at least 8 characters for your password.',
     'auth/too-many-requests': 'Too many tries. Please wait a minute and try again.',
     'auth/popup-closed-by-user': '',
@@ -75,30 +88,41 @@ async function claimGuestOrders(guestToken) {
 }
 const guestTokenNow = async () => (auth.currentUser && auth.currentUser.isAnonymous ? auth.currentUser.getIdToken() : null);
 
-export async function signUpWithPhone(name, phone, password) {
+export async function signUp(name, email, phone, password) {
+  if (String(name).trim().length < 2) throw new Error('Enter your name.');
+  if (!validEmail(email)) throw new Error('Enter a valid email address.');
   if (!validPhone(phone)) throw new Error('Enter a 10-digit mobile number.');
   if (String(password).length < 8) throw new Error('Use at least 8 characters for your password.');
+  email = String(email).trim().toLowerCase();
   await ready;
   try {
     const u = auth.currentUser;
     const cred = u && u.isAnonymous // keep the guest's orders by upgrading the same account
-      ? await linkWithCredential(u, EmailAuthProvider.credential(phoneLogin(phone), password))
-      : await createUserWithEmailAndPassword(auth, phoneLogin(phone), password);
+      ? await linkWithCredential(u, EmailAuthProvider.credential(email, password))
+      : await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(cred.user, { displayName: String(name).trim().slice(0, 80) });
     await cred.user.getIdToken(true);
+    await savePhone(phone);
+    return cred.user;
+  } catch (e) { throw e.code ? authError(e) : e; }
+}
+
+export async function signIn(email, password) {
+  if (!validEmail(email)) throw new Error('Enter a valid email address.');
+  await ready;
+  const guest = await guestTokenNow();
+  try {
+    const cred = await signInWithEmailAndPassword(auth, String(email).trim().toLowerCase(), password);
+    await claimGuestOrders(guest);
     return cred.user;
   } catch (e) { throw authError(e); }
 }
 
-export async function signInWithPhone(phone, password) {
-  if (!validPhone(phone)) throw new Error('Enter a 10-digit mobile number.');
-  await ready;
-  const guest = await guestTokenNow();
-  try {
-    const cred = await signInWithEmailAndPassword(auth, phoneLogin(phone), password);
-    await claimGuestOrders(guest);
-    return cred.user;
-  } catch (e) { throw authError(e); }
+// Always says the same thing, so nobody can probe which emails have accounts.
+export async function resetPassword(email) {
+  if (!validEmail(email)) throw new Error('Enter your email address first.');
+  try { await sendPasswordResetEmail(auth, String(email).trim().toLowerCase()); }
+  catch (e) { if (['auth/too-many-requests', 'auth/network-request-failed'].includes(e.code)) throw authError(e); }
 }
 
 export async function signInWithGoogle() {

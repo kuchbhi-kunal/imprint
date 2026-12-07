@@ -1,6 +1,6 @@
 // imprint admin: orders (with original print files), customers and analytics.
 // Access: the signed-in user must have a document in Firestore "admins" (rules enforce this server-side too).
-import { SHOP_OPEN, ready, onUser, isMember, phoneOf, signInWithPhone, signInWithGoogle, signOut, db } from '/js/fb.js';
+import { SHOP_OPEN, ready, onUser, isMember, signIn, signInWithGoogle, signOut, db } from '/js/fb.js';
 import { GA_ID } from '/js/config.js';
 import { money } from '/js/pricing.js';
 import {
@@ -24,14 +24,14 @@ function screen(name) {
 const siMsg = (t) => { $('si-msg').textContent = t || ''; $('si-msg').hidden = !t; };
 $('si-form').addEventListener('submit', async (e) => {
   e.preventDefault(); siMsg('');
-  try { await signInWithPhone(e.target.elements.phone.value, e.target.elements.password.value); } catch (err) { siMsg(err.message); }
+  try { await signIn(e.target.elements.email.value, e.target.elements.password.value); } catch (err) { siMsg(err.message); }
 });
 $('si-google').addEventListener('click', async () => { siMsg(''); try { await signInWithGoogle(); } catch (err) { siMsg(err.message); } });
 $('signout').addEventListener('click', async () => { if (unsub) unsub(); await signOut(); location.reload(); });
 
 onUser(async (u) => {
   if (!SHOP_OPEN) { screen('noaccess'); $('noaccess').querySelector('p').textContent = 'Firebase isn’t set up yet (landing/js/config.js).'; return; }
-  $('who').textContent = isMember(u) ? (u.displayName || phoneOf(u) || u.email) : '';
+  $('who').textContent = isMember(u) ? (u.displayName || u.email) : '';
   $('signout').hidden = !isMember(u);
   if (!isMember(u)) { screen('signin'); return; }
   const admin = await getDoc(doc(db, 'admins', u.uid)).then((s) => s.exists()).catch(() => false);
