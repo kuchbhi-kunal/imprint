@@ -1067,7 +1067,6 @@
         rows = rows.concat([
           [state.qty > 1 ? state.qty + ' cards' : '1 card', priceText()],
           ['Shipping', shipText()],
-          ['Delivery', 'by ' + window.ImprintDelivery.text()],
           ['Total', totalText(), true],
         ]);
         $('summary').innerHTML = rows.map(function (r) { return '<div class="row' + (r[2] ? ' total' : '') + '"><span>' + r[0] + '</span><span class="muted">' + esc(r[1]) + '</span></div>'; }).join('');
