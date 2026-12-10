@@ -64,6 +64,9 @@ Site settings → Environment variables:
 | `CASHFREE_ENV` | `sandbox` with test keys, `production` with live keys |
 | `RESEND_API_KEY` | resend.com → API keys |
 | `ADMIN_EMAIL` | where new-order emails go (with Resend's test sender it must be your Resend login email) |
+| `EMAIL_FROM` | sender for all emails, e.g. `imprint <orders@3ambuilds.com>` (domain verified in Resend) |
+| `SUPPORT_EMAIL` | where customer replies go |
+| `ORDER_LINK_SECRET` | optional. Signs the private order links in customer emails. Without it they're signed with the service-account key; changing either one breaks links already sent |
 
 Never set `PAYMENTS_MODE` on Netlify. Mock payments also need the emulators, so they can't switch on live anyway.
 

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { db, bucket, FieldValue, today } from './firebase.mjs';
-import { emailNewOrder } from './notify.mjs';
+import { emailNewOrder, emailCustomer } from './notify.mjs';
 
 // Must match the builder's options (landing/js/card-render.js).
 const TEMPLATES = ['mono', 'ridge', 'paper', 'line'];
@@ -160,6 +160,8 @@ export async function markPaid(orderId, payment) {
     const missing = await missingFiles(result.order).catch(() => []);
     if (missing.length) await ref.update({ filesMissing: missing });
     await emailNewOrder(orderId, result.order).catch((e) => console.error('[notify]', e));
+    const sent = await emailCustomer('confirmed', orderId, result.order).catch((e) => { console.error('[notify]', e); return false; });
+    if (sent) await ref.update({ 'emails.confirmed': new Date().toISOString() }).catch(() => {});
   }
   return result;
 }

@@ -75,10 +75,16 @@ $('google').addEventListener('click', async () => {
 $('signout').addEventListener('click', async () => { await signOut(); location.href = '/'; });
 $('guest-create').addEventListener('click', () => { forceAuth = true; setTab('up'); show(window.__user); });
 
+$('pw-toggle').addEventListener('click', () => {
+  const f = $('pw-form'); f.hidden = !f.hidden;
+  $('pw-toggle').setAttribute('aria-expanded', String(!f.hidden));
+  $('pw-msg').hidden = true;
+  if (!f.hidden) f.elements.pw.focus();
+});
 $('pw-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const m = $('pw-msg');
-  try { await changePassword(e.target.elements.pw.value); e.target.reset(); m.className = 'ok note'; m.textContent = 'Password updated.'; }
+  try { await changePassword(e.target.elements.pw.value); e.target.reset(); m.className = 'ok note'; m.textContent = 'Password updated.'; setTimeout(() => { $('pw-form').hidden = true; $('pw-toggle').setAttribute('aria-expanded', 'false'); m.hidden = true; }, 1800); }
   catch (err) { m.className = 'err'; m.textContent = err.message; }
   m.hidden = false;
 });
@@ -97,7 +103,7 @@ async function loadOrders(u) {
       a.className = 'order'; a.href = '/order/?id=' + encodeURIComponent(o.id);
       a.innerHTML = `<div class="thumb"></div>
         <div><h3>${C.esc(o.id)}</h3><p class="note">${fmtDate(o.createdAt)} · ${cards} card${cards > 1 ? 's' : ''}</p>
-        ${o.tracking?.number || o.tracking?.carrier ? `<p class="note">Tracking: ${C.esc([o.tracking.carrier, o.tracking.number].filter(Boolean).join(' '))}</p>` : ''}</div>
+        ${o.tracking?.number || o.tracking?.carrier ? `<p class="note">Tracking: <b style="color:var(--text)">${C.esc([o.tracking.carrier, o.tracking.number].filter(Boolean).join(' · '))}</b></p>` : ''}</div>
         <div class="order-right"><span class="pill ${o.status}">${STATUS[o.status] || o.status}</span><span>${money(o.amounts.total)}</span></div>`;
       orderThumb(o).then((t) => a.querySelector('.thumb').appendChild(t));
       box.appendChild(a);
@@ -127,7 +133,7 @@ async function show(u) {
   }
   $('acct-name').textContent = member ? (u.displayName || 'Your account') : 'Guest orders';
   $('acct-id').textContent = member ? [u.email, fmtPhone(profile.phone)].filter(Boolean).join(' · ') : 'Orders placed on this device';
-  $('pw-panel').hidden = !hasPassword(u);
+  $('pw-toggle').hidden = !hasPassword(u);
   $('signout').hidden = !member;
   const list = await loadOrders(u);
   $('guest-box').hidden = member || !list.length;

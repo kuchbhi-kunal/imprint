@@ -22,10 +22,17 @@
     .step i { display: block; height: 4px; border-radius: 2px; background: var(--surface-2); margin-bottom: 8px; }
     .step.on { color: var(--text); }
     .step.on i { background: #fff; }
+    .track { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--surface-2); display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; }
+    .track dl { display: flex; gap: 12px 32px; flex-wrap: wrap; margin: 0; }
+    .track dt { font-size: 13px; color: var(--secondary); margin-bottom: 4px; }
+    .track dd { margin: 0; font-size: 17px; font-weight: 600; color: var(--text); word-break: break-all; }
     .o-item { display: grid; grid-template-columns: 150px 1fr; gap: 16px; padding: 16px 0; }
     .o-item + .o-item { border-top: 0.5px solid var(--separator); }
     .o-item .note { margin-top: 3px; }
     .o-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+    .find { max-width: 400px; margin: 0 auto; padding: 48px 0 60px; text-align: center; }
+    .find .muted { margin: 10px 0 24px; }
+    .find form { text-align: left; }
     @media (max-width: 760px) { .order-grid { grid-template-columns: 1fr; } }
     @media (max-width: 480px) { .o-item { grid-template-columns: 1fr; } .o-item .mini-card { max-width: 260px; } }
   </style>
@@ -45,10 +52,16 @@
 
   <main class="wrap">
     <p class="muted" id="loading" style="text-align:center;padding:60px 0">Loading your order…</p>
-    <div id="nope" hidden style="text-align:center;padding:60px 0">
-      <h1>Order not found</h1>
-      <p class="muted" style="margin:10px 0 24px">Sign in with the account you ordered with to see it.</p>
-      <a class="ghost" href="/account/">Your account</a>
+    <div id="nope" class="find" hidden>
+      <h1 id="nope-title">Order not found</h1>
+      <p class="muted" id="nope-sub">Sign in with the account you ordered with, or get a private link to your order by email.</p>
+      <form id="find-form" class="stack" novalidate>
+        <input class="input" name="orderId" placeholder="Order number, e.g. IMP-AB12-CD34" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="20" />
+        <input class="input" name="email" type="email" placeholder="Email used at checkout" autocomplete="email" inputmode="email" maxlength="120" />
+        <p class="err" id="find-msg" role="alert" hidden></p>
+        <button class="primary" type="submit" id="find-go">Email me the link</button>
+      </form>
+      <p class="note" style="margin-top:18px">Have an account? <a class="link" href="/account/">Sign in</a></p>
     </div>
 
     <div id="view" hidden>
@@ -68,7 +81,7 @@
           <span class="pill" id="o-status"></span>
         </div>
         <div class="steps" id="steps"></div>
-        <p class="note" id="o-track" style="margin-top:14px" hidden></p>
+        <div class="track" id="o-track" hidden></div>
       </div>
 
       <div class="order-grid">
@@ -81,7 +94,7 @@
           </div>
           <div class="panel" id="o-guest" hidden>
             <h3>Keep track of this order</h3>
-            <p class="note" style="margin:6px 0 12px">You checked out as a guest. Create an account to see this order on any device.</p>
+            <p class="note" style="margin:6px 0 12px">You checked out as a guest. Your confirmation email has a private link to this order, or create an account to see it on any device.</p>
             <a class="ghost" href="/account/">Create account</a>
           </div>
           <p class="note" id="o-help"></p>

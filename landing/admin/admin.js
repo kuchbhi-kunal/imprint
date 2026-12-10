@@ -1,6 +1,6 @@
 // imprint admin: orders (with original print files), customers and analytics.
 // Access: the signed-in user must have a document in Firestore "admins" (rules enforce this server-side too).
-import { SHOP_OPEN, ready, onUser, isMember, signIn, signOut, db } from '/js/fb.js';
+import { SHOP_OPEN, ready, onUser, isMember, signIn, signOut, db, api } from '/js/fb.js';
 import { GA_ID } from '/js/config.js';
 import { money } from '/js/pricing.js';
 import {
@@ -222,6 +222,20 @@ function showFlash() {
   if (!m || !flash || flash.id !== openId || Date.now() > flash.until) return;
   m.className = flash.cls; m.textContent = flash.text; m.hidden = false;
 }
+// Which emails the customer has been sent (the server records each one after Resend accepts it).
+// Exact copies of every email are in the Resend dashboard → Emails.
+function emailsPanel(o) {
+  if (o.status === 'pending_payment') return '';
+  const e = o.emails || {};
+  const due = { confirmed: true, shipped: ['shipped', 'delivered'].includes(o.status), delivered: o.status === 'delivered' };
+  const rows = [['confirmed', 'Order confirmed'], ['shipped', 'Shipped'], ['delivered', 'Delivered'], ['link', 'Order link (Find your order)']]
+    .filter(([k]) => e[k] || due[k])
+    .map(([k, label]) => `<dt>${label}</dt><dd>${e[k] ? `<span class="ok">✓</span> ${fmtDate(e[k], true)}` : '<span class="err">Not sent</span>'}</dd>`);
+  return `<div class="panel d-sec"><h3>Emails to customer</h3>
+    <dl class="kv">${rows.join('')}</dl>
+    <p class="note" style="margin-top:10px">Sent to ${esc(o.contact?.email || '—')}. See the exact emails in Resend → Emails.</p></div>`;
+}
+
 async function openOrder(id, refresh) {
   const o = orders.find((x) => x.id === id);
   if (!o) return;
@@ -268,6 +282,7 @@ async function openOrder(id, refresh) {
       <dt>Shipping</dt><dd>${o.amounts.shipping ? money(o.amounts.shipping) : 'Free'}</dd><dt>Total</dt><dd><b>${money(o.amounts.total)}</b></dd>
       <dt>${o.payment.provider === 'razorpay' ? 'Razorpay' : 'Cashfree'}</dt><dd class="note">${esc(o.payment.paymentId || o.payment.razorpayPaymentId || '—')}${o.payment.method ? ' · ' + esc(o.payment.method) : ''}${o.payment.mock ? ' · test' : o.payment.mode === 'sandbox' ? ' · sandbox' : ''}</dd></dl>
     </div>
+    ${emailsPanel(o)}
     <div class="panel d-sec"><h3>History</h3><ul class="timeline">${(o.statusHistory || []).slice().reverse().map((h) => `<li><b>${STATUS[h.status] || h.status}</b> · ${fmtDate(h.at, true)}</li>`).join('')}</ul></div>`;
 
   showFlash();
@@ -283,7 +298,12 @@ async function openOrder(id, refresh) {
       adminNote: f.note.value.trim(), updatedAt: serverTimestamp(),
     };
     if (f.status.value !== o.status) { patch.status = f.status.value; patch.statusHistory = arrayUnion({ status: f.status.value, at: new Date().toISOString() }); }
-    try { document.activeElement.blur(); await updateDoc(doc(db, 'orders', id), patch); say('ok note', 'Saved.'); }
+    try {
+      document.activeElement.blur(); await updateDoc(doc(db, 'orders', id), patch);
+      // Shipped / Delivered: the server emails the customer (once per status).
+      const r = ['shipped', 'delivered'].includes(f.status.value) ? await api('notify-status', { orderId: id }).catch(() => null) : null;
+      say('ok note', r && r.sent ? 'Saved. Customer emailed.' : 'Saved.');
+    }
     catch (err) { console.error(err); say('err', 'Couldn’t save: ' + err.message); }
   };
 

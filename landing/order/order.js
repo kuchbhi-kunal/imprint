@@ -9,11 +9,17 @@ const C = window.ImprintCard;
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const id = params.get('id') || '';
+const key = params.get('key') || '';
+const ORDER_ID = /^IMP-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 
 async function main() {
   const u = await ready;
-  let o = null;
-  if (u && /^IMP-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(id)) {
+  let o = null, viaLink = false;
+  // A private link (from an email) opens the order on any device, signed in or not.
+  if (key && ORDER_ID.test(id)) {
+    try { o = (await api('order-view', { orderId: id, key })).order; viaLink = true; } catch (_) { /* bad or old link */ }
+  }
+  if (!o && u && ORDER_ID.test(id)) {
     try { const s = await getDoc(doc(db, 'orders', id)); if (s.exists()) o = s.data(); } catch (_) { /* not theirs */ }
   }
   // Back from a payment redirect (e.g. inside an in-app browser): confirm with the server, then clear the cart.
@@ -23,10 +29,10 @@ async function main() {
   }
   if (o && o.status !== 'pending_payment' && params.get('new') === '1') import('/js/cart.js').then((c) => c.clear()).catch(() => {});
   $('loading').hidden = true;
-  if (!o) { $('nope').hidden = false; return; }
+  if (!o) { showFind(); return; }
   $('view').hidden = false;
   $('thanks').hidden = params.get('new') !== '1' || o.status === 'pending_payment';
-  if (params.get('new') === '1') history.replaceState(null, '', '/order/?id=' + encodeURIComponent(id));
+  if (params.get('new') === '1') history.replaceState(null, '', '/order/?id=' + encodeURIComponent(id) + (viaLink ? '&key=' + encodeURIComponent(key) : ''));
 
   $('o-id').textContent = id;
   $('o-date').textContent = 'Placed ' + fmtDate(o.paidAt || o.createdAt, true);
@@ -37,12 +43,12 @@ async function main() {
   const t = o.tracking || {};
   const url = t.url && /^https:\/\//.test(t.url) ? t.url : '';
   if (t.carrier || t.number || url) { // show whatever has been filled in
-    const parts = [];
-    if (t.carrier) parts.push(`Courier: <b>${C.esc(t.carrier)}</b>`);
-    if (t.number) parts.push(`Tracking number: <b>${C.esc(t.number)}</b>`);
-    if (url) parts.push(`<a class="link" href="${C.esc(url)}" target="_blank" rel="noopener">Track parcel</a>`);
+    const rows = [];
+    if (t.carrier) rows.push(`<div><dt>Courier</dt><dd>${C.esc(t.carrier)}</dd></div>`);
+    if (t.number) rows.push(`<div><dt>Tracking number</dt><dd>${C.esc(t.number)}</dd></div>`);
     $('o-track').hidden = false;
-    $('o-track').innerHTML = parts.join(' · ');
+    $('o-track').innerHTML = (rows.length ? `<dl>${rows.join('')}</dl>` : '')
+      + (url ? `<a class="ghost" href="${C.esc(url)}" target="_blank" rel="noopener">Track parcel ↗</a>` : '');
   }
 
   const box = $('o-items');
@@ -52,7 +58,7 @@ async function main() {
     if (it.design.mode === 'custom' && !it.files.back) files.push('Back · blank');
     const row = document.createElement('div'); row.className = 'o-item';
     row.innerHTML = `<div class="slot"></div><div><h3>${C.esc(d.title)} × ${it.qty}</h3>${d.lines.concat(files).map((l) => `<p class="note">${C.esc(l)}</p>`).join('')}</div>`;
-    itemImages(it).then((imgs) => row.querySelector('.slot').appendChild(C.flipCard(it.design, imgs)));
+    (viaLink ? linkImages(it) : itemImages(it)).then((imgs) => row.querySelector('.slot').appendChild(C.flipCard(it.design, imgs)));
     box.appendChild(row);
   }
 
@@ -64,7 +70,38 @@ async function main() {
   ].map((r) => `<div class="row${r[2] ? ' total' : ''}"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
   const ad = o.address;
   $('o-addr').innerHTML = [o.contact.name, ad.line1, ad.line2, `${ad.city}, ${ad.state} ${ad.pincode}`, fmtPhone(o.contact.phone)].filter(Boolean).map(C.esc).join('<br>');
-  $('o-guest').hidden = !u.isAnonymous;
+  $('o-guest').hidden = viaLink || !u || !u.isAnonymous;
   $('o-help').innerHTML = SUPPORT_EMAIL ? `Questions? Email <a class="link" href="mailto:${C.esc(SUPPORT_EMAIL)}?subject=${encodeURIComponent('Order ' + id)}">${C.esc(SUPPORT_EMAIL)}</a> with your order number.` : '';
 }
+// Images on a private-link view come with ready-made URLs from the server.
+async function linkImages(it) {
+  const out = {};
+  for (const [k, f] of Object.entries(it.files || {})) out[k] = f.previewUrl || null;
+  return out;
+}
+
+// "Order not found" doubles as "Find my order": order number + email → the private link, by email.
+function showFind() {
+  $('nope').hidden = false;
+  const f = $('find-form');
+  if (!id || params.get('find') === '1') {
+    $('nope-title').textContent = 'Find your order';
+    $('nope-sub').textContent = 'Enter your order number and the email you used at checkout. We’ll email you a private link to it.';
+  }
+  if (ORDER_ID.test(id)) f.elements.orderId.value = id;
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const m = $('find-msg'), go = $('find-go');
+    const orderId = f.elements.orderId.value.trim().toUpperCase().replace(/\s+/g, '');
+    const email = f.elements.email.value.trim();
+    m.hidden = true;
+    if (!ORDER_ID.test(orderId)) { m.className = 'err'; m.textContent = 'Order numbers look like IMP-AB12-CD34. It’s in your confirmation email.'; m.hidden = false; return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { m.className = 'err'; m.textContent = 'Enter the email you used at checkout.'; m.hidden = false; return; }
+    go.disabled = true;
+    try { const r = await api('find-order', { orderId, email }); m.className = 'ok note'; m.textContent = r.message; }
+    catch (err) { m.className = 'err'; m.textContent = err.message; }
+    finally { go.disabled = false; m.hidden = false; }
+  });
+}
+
 main();
