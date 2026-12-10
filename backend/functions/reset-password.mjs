@@ -24,8 +24,9 @@ export default async (req) => {
   try { link = await auth().generatePasswordResetLink(email, { url: SITE + '/account/' }); }
   catch (e) { if (e.code !== 'auth/user-not-found' && e.code !== 'auth/email-not-found') console.error('[reset]', e.code || e.message); return json(200, OK); }
 
-  // Open the reset page on our own domain (netlify _redirects passes /__/auth/* through to Firebase).
-  if (!usingEmulators) link = link.replace(/^https:\/\/[^/]+\/__\/auth\//, SITE + '/__/auth/');
+  // Our own styled page (landing/reset/) handles the code.
+  const oob = new URL(link).searchParams.get('oobCode');
+  link = (usingEmulators ? 'http://localhost:8888' : SITE) + '/reset/?oobCode=' + encodeURIComponent(oob);
   await emailPasswordReset(email, link);
   return json(200, OK);
 };
