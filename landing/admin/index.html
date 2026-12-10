@@ -76,8 +76,9 @@
     <section id="tab-orders" hidden>
       <div class="bar-top">
         <h1>Orders</h1>
-        <input class="input search" id="search" placeholder="Search order, name, phone, city" />
+        <input class="input search" id="search" type="search" name="order-search" autocomplete="off" placeholder="Search order, name, phone, city" />
       </div>
+      <p class="cust-chip" id="cust-chip" hidden><span id="cust-chip-text"></span><button class="ghost sm" type="button" id="cust-chip-x">Show all orders</button></p>
       <div class="seg filter" id="filter">
         <button type="button" data-f="todo" aria-pressed="true">To do</button>
         <button type="button" data-f="shipped" aria-pressed="false">Shipped</button>
@@ -97,7 +98,7 @@
 
     <!-- ===== customers ===== -->
     <section id="tab-customers" hidden>
-      <div class="bar-top"><h1>Customers</h1><input class="input search" id="csearch" placeholder="Search name, phone, city" /></div>
+      <div class="bar-top"><h1>Customers</h1><input class="input search" id="csearch" type="search" name="customer-search" autocomplete="off" placeholder="Search name, phone, city" /></div>
       <div class="table-wrap">
         <table class="table" id="cust-table">
           <thead><tr><th>Name</th><th>Phone</th><th>City</th><th class="r">Orders</th><th class="r">Cards</th><th class="r">Spent</th><th>Last order</th></tr></thead>

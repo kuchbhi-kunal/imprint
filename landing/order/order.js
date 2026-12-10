@@ -1,5 +1,6 @@
 // One order: status, designs, totals and address. Readable by the person who placed it (and admins).
 import { ready, db, api } from '/js/fb.js';
+import { spin } from '/js/spin.js';
 import { SUPPORT_EMAIL } from '/js/config.js';
 import { money } from '/js/pricing.js';
 import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
@@ -31,6 +32,11 @@ async function main() {
   $('loading').hidden = true;
   if (!o) { showFind(); return; }
   $('view').hidden = false;
+  // Back: to wherever they came from on this site, else their orders (or the shop, for private-link visitors).
+  const back = $('back');
+  const ref = (() => { try { const r = new URL(document.referrer); return r.origin === location.origin ? r : null; } catch { return null; } })();
+  if (viaLink && !ref) { back.href = '/'; $('back-label').textContent = 'Shop'; }
+  back.addEventListener('click', (e) => { if (ref && !/^\/(cart|reset)\//.test(ref.pathname) && history.length > 1) { e.preventDefault(); history.back(); } });
   $('thanks').hidden = params.get('new') !== '1' || o.status === 'pending_payment';
   if (params.get('new') === '1') history.replaceState(null, '', '/order/?id=' + encodeURIComponent(id) + (viaLink ? '&key=' + encodeURIComponent(key) : ''));
 
@@ -102,10 +108,11 @@ function showFind() {
     m.hidden = true;
     if (!ORDER_ID.test(orderId)) { m.className = 'err'; m.textContent = 'Order numbers look like IMP-AB12-CD34. It’s in your confirmation email.'; m.hidden = false; return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { m.className = 'err'; m.textContent = 'Enter the email you used at checkout.'; m.hidden = false; return; }
-    go.disabled = true;
-    try { const r = await api('find-order', { orderId, email }); m.className = 'ok note'; m.textContent = r.message; }
-    catch (err) { m.className = 'err'; m.textContent = err.message; }
-    finally { go.disabled = false; m.hidden = false; }
+    await spin(go, async () => {
+      try { const r = await api('find-order', { orderId, email }); m.className = 'ok note'; m.textContent = r.message; }
+      catch (err) { m.className = 'err'; m.textContent = err.message; }
+    });
+    m.hidden = false;
   });
 }
 

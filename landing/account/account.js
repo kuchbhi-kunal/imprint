@@ -1,4 +1,5 @@
 // Account: sign in / create account (email + password + mobile, or Google), then your orders.
+import { spin } from '/js/spin.js';
 import {
   SHOP_OPEN, auth, onUser, isMember, signUp, signIn, signInWithGoogle, signOut, changePassword, resetPassword,
   profileOf, savePhone, hasPassword, db,
@@ -41,38 +42,46 @@ async function done() {
 $('auth-form').addEventListener('submit', async (e) => {
   e.preventDefault(); authMsg('');
   if (!SHOP_OPEN) { authMsg('Accounts open soon.'); return; }
-  const f = e.target, btn = $('auth-go');
-  btn.disabled = true; busy = true;
-  try {
-    if (tab === 'up') await signUp(f.elements.name.value, f.elements.email.value, f.elements.phone.value, f.elements.password.value);
-    else await signIn(f.elements.email.value, f.elements.password.value);
-    await done();
-  } catch (err) { authMsg(err.message); } finally { btn.disabled = false; busy = false; }
+  const f = e.target;
+  busy = true;
+  await spin($('auth-go'), async () => {
+    try {
+      if (tab === 'up') await signUp(f.elements.name.value, f.elements.email.value, f.elements.phone.value, f.elements.password.value);
+      else await signIn(f.elements.email.value, f.elements.password.value);
+      await done();
+    } catch (err) { authMsg(err.message); }
+  });
+  busy = false;
 });
 
 $('forgot').addEventListener('click', async () => {
   authMsg('');
   if (!SHOP_OPEN) { authMsg('Accounts open soon.'); return; }
   const email = $('auth-form').elements.email.value;
-  try { await resetPassword(email); authMsg('If ' + email.trim() + ' has an account, a reset link is on its way. Check your inbox and spam.', true); }
-  catch (err) { authMsg(err.message); }
+  await spin($('forgot'), async () => {
+    try { await resetPassword(email); authMsg('If ' + email.trim() + ' has an account, a reset link is on its way. Check your inbox and spam.', true); }
+    catch (err) { authMsg(err.message); }
+  });
 });
 
 $('phone-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const m = $('phone-msg'); m.hidden = true;
-  try { await savePhone(e.target.elements.phone.value); await done(); }
-  catch (err) { m.textContent = err.message; m.hidden = false; }
+  await spin(e.target.querySelector('[type=submit]'), async () => {
+    try { await savePhone(e.target.elements.phone.value); await done(); }
+    catch (err) { m.textContent = err.message; m.hidden = false; }
+  });
 });
 
 $('google').addEventListener('click', async () => {
   authMsg('');
   if (!SHOP_OPEN) { authMsg('Accounts open soon.'); return; }
   busy = true;
-  try { await signInWithGoogle(); await done(); } catch (err) { authMsg(err.message); } finally { busy = false; }
+  await spin($('google'), async () => { try { await signInWithGoogle(); await done(); } catch (err) { authMsg(err.message); } });
+  busy = false;
 });
 
-$('signout').addEventListener('click', async () => { await signOut(); location.href = '/'; });
+$('signout').addEventListener('click', () => spin($('signout'), async () => { await signOut(); location.href = '/'; }));
 $('guest-create').addEventListener('click', () => { forceAuth = true; setTab('up'); show(window.__user); });
 
 $('pw-toggle').addEventListener('click', () => {
@@ -84,8 +93,8 @@ $('pw-toggle').addEventListener('click', () => {
 $('pw-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const m = $('pw-msg');
-  try { await changePassword(e.target.elements.pw.value); e.target.reset(); m.className = 'ok note'; m.textContent = 'Password updated.'; setTimeout(() => { $('pw-form').hidden = true; $('pw-toggle').setAttribute('aria-expanded', 'false'); m.hidden = true; }, 1800); }
-  catch (err) { m.className = 'err'; m.textContent = err.message; }
+  await spin(e.target.querySelector('[type=submit]'), async () => { try { await changePassword(e.target.elements.pw.value); e.target.reset(); m.className = 'ok note'; m.textContent = 'Password updated.'; setTimeout(() => { $('pw-form').hidden = true; $('pw-toggle').setAttribute('aria-expanded', 'false'); m.hidden = true; }, 1800); }
+  catch (err) { m.className = 'err'; m.textContent = err.message; } });
   m.hidden = false;
 });
 

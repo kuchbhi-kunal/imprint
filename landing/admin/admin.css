@@ -87,3 +87,8 @@ nav.top .wrap { gap: 20px; }
 .pf-grid img { display: block; width: 100%; aspect-ratio: 85.6 / 54; background: #fff; border-radius: 6px; }
 .pf-grid figcaption { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; color: var(--secondary); text-transform: capitalize; }
 .pf-dl { margin-top: 14px; width: 100%; height: 46px; display: flex; align-items: center; justify-content: center; text-decoration: none; }
+
+/* "Orders from <customer>" chip, shown after clicking a customer */
+.cust-chip { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; color: var(--secondary); }
+.cust-chip b { color: var(--text); }
+.cust-names { display: block; font-size: 13px; color: var(--secondary); margin-top: 2px; }

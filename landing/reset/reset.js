@@ -1,5 +1,6 @@
 // Our own "choose a new password" page. The reset email links here with ?oobCode=…
 import { auth } from '/js/fb.js';
+import { spin } from '/js/spin.js';
 import { verifyPasswordResetCode, confirmPasswordReset } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,10 +29,11 @@ form.addEventListener('submit', async (e) => {
   $('msg').textContent = '';
   if (pw.length < 8) { $('msg').textContent = 'Use at least 8 characters for your password.'; return; }
   if (pw !== again) { $('msg').textContent = 'The two passwords don’t match.'; return; }
-  const btn = $('save'); btn.disabled = true; btn.textContent = 'Saving…';
-  try { await confirmPasswordReset(auth, code, pw); show('done-box'); }
-  catch (err) {
-    if (['auth/expired-action-code', 'auth/invalid-action-code'].includes(err.code)) show('bad-box');
-    else $('msg').textContent = err.code === 'auth/weak-password' ? 'Pick a stronger password.' : 'Couldn’t save it. Please try again.';
-  } finally { btn.disabled = false; btn.textContent = 'Save new password'; }
+  await spin($('save'), async () => {
+    try { await confirmPasswordReset(auth, code, pw); show('done-box'); }
+    catch (err) {
+      if (['auth/expired-action-code', 'auth/invalid-action-code'].includes(err.code)) show('bad-box');
+      else $('msg').textContent = err.code === 'auth/weak-password' ? 'Pick a stronger password.' : 'Couldn’t save it. Please try again.';
+    }
+  });
 });

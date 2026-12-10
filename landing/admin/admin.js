@@ -1,6 +1,7 @@
 // imprint admin: orders (with original print files), customers and analytics.
 // Access: the signed-in user must have a document in Firestore "admins" (rules enforce this server-side too).
 import { SHOP_OPEN, ready, onUser, isMember, signIn, signOut, db, api } from '/js/fb.js';
+import { spin } from '/js/spin.js';
 import { GA_ID } from '/js/config.js';
 import { money } from '/js/pricing.js';
 import {
@@ -25,10 +26,12 @@ function screen(name) {
 const siMsg = (t) => { $('si-msg').textContent = t || ''; $('si-msg').hidden = !t; };
 $('si-form').addEventListener('submit', async (e) => {
   e.preventDefault(); siMsg('');
-  try { await signIn(e.target.elements.login.value, e.target.elements.password.value); }
-  catch (err) { siMsg(err.code === 'auth/too-many-requests' ? err.message : 'Wrong credentials.'); } // never hint at what kind of login is used
+  await spin(e.target.querySelector('[type=submit]'), async () => {
+    try { await signIn(e.target.elements.login.value, e.target.elements.password.value); }
+    catch (err) { siMsg(err.code === 'auth/too-many-requests' ? err.message : 'Wrong credentials.'); } // never hint at what kind of login is used
+  });
 });
-$('signout').addEventListener('click', async () => { if (unsub) unsub(); await signOut(); location.reload(); });
+$('signout').addEventListener('click', () => spin($('signout'), async () => { if (unsub) unsub(); await signOut(); location.reload(); }));
 
 onUser(async (u) => {
   if (!SHOP_OPEN) { screen('noaccess'); $('noaccess').querySelector('p').textContent = 'Firebase isn’t set up yet (landing/js/config.js).'; return; }
@@ -189,9 +192,15 @@ function setFilter(f) {
 }
 $('filter').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setFilter(b.dataset.f); });
 $('search').addEventListener('input', paintOrders);
+// Phone numbers are stored as 10 digits: "+91 93260 07088" or "09326007088" should still match.
+function searchText(v) {
+  const q = String(v || '').trim().toLowerCase();
+  const digits = q.replace(/[\s()+-]/g, '');
+  return /^\d{10,13}$/.test(digits) ? digits.slice(-10) : q;
+}
 
 function paintOrders() {
-  const q = $('search').value.trim().toLowerCase();
+  const q = searchText($('search').value);
   const list = orders.filter((o) => {
     const okF = filter === 'all' ? o.status !== 'pending_payment' : filter === 'todo' ? ['paid', 'printing'].includes(o.status) : o.status === filter;
     if (!okF) return false;
@@ -299,13 +308,14 @@ async function openOrder(id, refresh) {
       adminNote: f.note.value.trim(), updatedAt: serverTimestamp(),
     };
     if (f.status.value !== o.status) { patch.status = f.status.value; patch.statusHistory = arrayUnion({ status: f.status.value, at: new Date().toISOString() }); }
-    try {
+    const saveBtn = e.target.querySelector('[type=submit]');
+    await spin(saveBtn, async () => { try {
       document.activeElement.blur(); await updateDoc(doc(db, 'orders', id), patch);
       // Shipped / Delivered: the server emails the customer (once per status).
       const r = ['shipped', 'delivered'].includes(f.status.value) ? await api('notify-status', { orderId: id }).catch(() => null) : null;
       say('ok note', r && r.sent ? 'Saved. Customer emailed.' : 'Saved.');
     }
-    catch (err) { console.error(err); say('err', 'Couldn’t save: ' + err.message); }
+    catch (err) { console.error(err); say('err', 'Couldn’t save: ' + err.message); } });
   };
 
   showPrint(o);
@@ -368,20 +378,25 @@ function paintCustomers() {
   const m = new Map();
   orders.filter(paid).forEach((o) => {
     const k = o.contact.phone;
-    const c = m.get(k) || { name: o.contact.name, phone: k, city: o.address.city, orders: 0, cards: 0, spent: 0, last: null };
-    c.orders += 1; c.cards += cardsIn(o); c.spent += o.amounts.total;
+    const c = m.get(k) || { name: o.contact.name, phone: k, city: o.address.city, orders: 0, cards: 0, spent: 0, last: null, names: new Set() };
+    c.names.add(o.contact.name); c.orders += 1; c.cards += cardsIn(o); c.spent += o.amounts.total;
     const d = toDate(o.createdAt); if (!c.last || d > c.last) { c.last = d; c.name = o.contact.name; c.city = o.address.city; }
     m.set(k, c);
   });
-  const q = $('csearch').value.trim().toLowerCase();
-  const list = [...m.values()].filter((c) => !q || [c.name, c.phone, c.city].join(' ').toLowerCase().includes(q)).sort((a, b) => b.spent - a.spent);
-  $('cust-table').querySelector('tbody').innerHTML = list.map((c) => `<tr data-phone="${esc(c.phone)}"><td>${esc(c.name)}</td><td>${esc(fmtPhone(c.phone))}</td><td>${esc(c.city)}</td>
+  const q = searchText($('csearch').value);
+  const list = [...m.values()].filter((c) => !q || [...c.names, c.phone, c.city].join(' ').toLowerCase().includes(q)).sort((a, b) => b.spent - a.spent);
+  $('cust-table').querySelector('tbody').innerHTML = list.map((c) => `<tr data-phone="${esc(c.phone)}" data-name="${esc(c.name)}" title="Show this customer’s orders"><td>${esc(c.name)}${c.names.size > 1 ? `<span class="cust-names">also ordered as ${esc([...c.names].filter((n) => n !== c.name).join(', '))}</span>` : ''}</td><td>${esc(fmtPhone(c.phone))}</td><td>${esc(c.city)}</td>
     <td class="r">${c.orders}${c.orders > 1 ? ' ↺' : ''}</td><td class="r">${c.cards}</td><td class="r">${money(c.spent)}</td><td>${fmtDate(c.last)}</td></tr>`).join('');
   $('cust-empty').hidden = list.length > 0;
 }
 $('cust-table').addEventListener('click', (e) => {
   const tr = e.target.closest('tr[data-phone]'); if (!tr) return;
-  setTab('orders'); setFilter('all'); $('search').value = tr.dataset.phone; paintOrders();
+  // Customers are grouped by phone number, so this shows every order placed with that number.
+  setTab('orders'); setFilter('all'); $('search').value = tr.dataset.phone;
+  $('cust-chip-text').innerHTML = `Orders from <b>${esc(tr.dataset.name)}</b> · ${esc(fmtPhone(tr.dataset.phone))}`;
+  $('cust-chip').hidden = false; paintOrders();
 });
+$('cust-chip-x').addEventListener('click', () => { $('search').value = ''; $('cust-chip').hidden = true; paintOrders(); });
+$('search').addEventListener('input', () => { $('cust-chip').hidden = true; });
 
 ready.then((u) => { if (!u) screen('signin'); });
