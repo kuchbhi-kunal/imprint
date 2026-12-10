@@ -360,6 +360,9 @@
     .note-link:hover { opacity: 0.75; }
     footer a { color: var(--secondary); text-decoration: none; }
     footer a:hover { color: var(--text); }
+    footer .legal-links { margin-top: 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 0; }
+    footer .legal-links a { color: var(--tertiary); margin: 0 8px; font-size: 12px; }
+    footer .legal-links a:hover { color: var(--text); }
 
     /* ---------- sheet ---------- */
     .sheet-bg { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: none; align-items: flex-end; justify-content: center; z-index: 50; }
@@ -734,7 +737,8 @@
     </div>
   </section>
 
-  <footer>by <a href="https://3ambuilds.com">3AM Builds</a></footer>
+  <footer>by <a href="https://3ambuilds.com">3AM Builds</a>
+    <div class="legal-links"><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/refunds/">Refunds</a><a href="/shipping/">Shipping</a></div></footer>
 
   <!-- order sheet -->
   <div class="sheet-bg" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
