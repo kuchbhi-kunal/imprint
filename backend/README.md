@@ -89,3 +89,18 @@ From `nfc-writer/` (uses `netlify.toml`: publishes `landing/`, bundles `backend/
 ```bash
 npx netlify-cli@17 deploy --prod --site ffa4574c-b053-40a2-9060-29ca3f160639
 ```
+
+### Promo codes
+Firestore → collection `promos` → document id = the code in capitals (e.g. `DIWALI10`). Fields:
+
+| Field | Example | Meaning |
+|---|---|---|
+| `kind` | `percent` / `flat` / `each` | % off the cards, ₹ off the cards, or a fixed ₹ price per card |
+| `value` | `10` | the number for `kind` |
+| `freeShipping` | `true` | optional |
+| `active` | `true` | set `false` to switch a code off |
+| `adminOnly` | `true` | only admin accounts can use it (for test codes) |
+| `maxUses` | `100` | optional limit; `uses` counts paid orders |
+| `expiresAt` | timestamp | optional |
+
+The cart checks codes with `check-promo`; `create-order` checks again before charging. The total never goes below ₹1.

@@ -19,7 +19,7 @@ export const SHOP_OPEN = !!FIREBASE.apiKey; // until Firebase is set up, the car
 // Payments switch. Flip to true once a payment gateway is connected (keys in Netlify).
 // While false, the live site's checkout says "Ordering opens soon" and the cart stays saved.
 // On localhost it's always on, using the mock payment screen.
-const PAYMENTS_LIVE = false;
+const PAYMENTS_LIVE = true;
 // Admins can test checkout before launch: open /cart/?testpay=1 once on a device (turn off with ?testpay=0).
 // The server only lets admins pay while Cashfree is on test keys, so this can't be used by anyone else.
 const TEST_PAY = (() => {

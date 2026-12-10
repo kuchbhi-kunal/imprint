@@ -279,7 +279,8 @@ async function openOrder(id, refresh) {
     <div class="panel d-sec">
       <h3>Payment</h3>
       <dl class="kv"><dt>Cards</dt><dd>${o.amounts.cards} × ${money(o.amounts.each)} = ${money(o.amounts.subtotal)}</dd>
-      <dt>Shipping</dt><dd>${o.amounts.shipping ? money(o.amounts.shipping) : 'Free'}</dd><dt>Total</dt><dd><b>${money(o.amounts.total)}</b></dd>
+      <dt>Shipping</dt><dd>${o.amounts.shipping ? money(o.amounts.shipping) : 'Free'}</dd>
+      ${o.amounts.promo ? `<dt>Promo</dt><dd>${esc(o.amounts.promo)} · −${money(o.amounts.subtotal + o.amounts.shipping - o.amounts.total)}</dd>` : ''}<dt>Total</dt><dd><b>${money(o.amounts.total)}</b></dd>
       <dt>${o.payment.provider === 'razorpay' ? 'Razorpay' : 'Cashfree'}</dt><dd class="note">${esc(o.payment.paymentId || o.payment.razorpayPaymentId || '—')}${o.payment.method ? ' · ' + esc(o.payment.method) : ''}${o.payment.mock ? ' · test' : o.payment.mode === 'sandbox' ? ' · sandbox' : ''}</dd></dl>
     </div>
     ${emailsPanel(o)}

@@ -54,6 +54,7 @@ const summary = (o) => {
   return `
     <table style="width:100%;border-collapse:collapse;margin:18px 0 8px;border-top:1px solid #eee">${rows}
       <tr><td style="padding:6px 0;color:#555">Shipping</td><td style="padding:6px 0;text-align:right;color:#555">${o.amounts.shipping ? inr(o.amounts.shipping) : 'Free'}</td></tr>
+      ${o.amounts.promo ? `<tr><td style="padding:6px 0;color:#555">Promo · ${esc(o.amounts.promo)}</td><td style="padding:6px 0;text-align:right;color:#555">−${inr(o.amounts.subtotal + o.amounts.shipping - o.amounts.total)}</td></tr>` : ''}
       <tr><td style="padding:8px 0;border-top:1px solid #eee;font-weight:600">Total paid</td><td style="padding:8px 0;border-top:1px solid #eee;text-align:right;font-weight:600">${inr(o.amounts.total)}</td></tr>
     </table>
     <p style="margin:14px 0 0;color:#555;font-size:14px"><b style="color:#111">Delivering to</b><br>${esc(o.contact.name)}<br>${esc([a.line1, a.line2].filter(Boolean).join(', '))}<br>${esc([a.city, a.state, a.pincode].filter(Boolean).join(', '))}<br>${esc(phone(o.contact.phone))}</p>`;

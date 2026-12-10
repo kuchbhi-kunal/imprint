@@ -151,6 +151,9 @@ export async function markPaid(orderId, payment) {
       'payment.via': payment.via,
       statusHistory: FieldValue.arrayUnion({ status: 'paid', at: new Date().toISOString() }),
     });
+    if (o.amounts?.promo) { // count the use of a promo code once the order is paid
+      tx.set(db().collection('promos').doc(o.amounts.promo), { uses: FieldValue.increment(1) }, { merge: true });
+    }
     tx.set(db().collection('stats').doc(today()), {
       purchases: FieldValue.increment(1), revenue: FieldValue.increment(o.amounts.total),
     }, { merge: true });

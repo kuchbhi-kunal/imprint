@@ -6,6 +6,7 @@ import { json, fail, readJson } from './lib/http.mjs';
 import { cleanOrder, newOrderId, uploadPlan, Bad } from './lib/order.mjs';
 import { createPayment, cfMode, mockPayments } from './lib/cashfree.mjs';
 import { quote } from '../../landing/js/pricing.js';
+import { findPromo } from './lib/promo.mjs';
 
 export default async (req) => {
   if (req.method !== 'POST') return fail(405, 'POST only');
@@ -18,12 +19,20 @@ export default async (req) => {
     if (!admin.exists) return fail(403, 'Ordering opens soon. Your cart is saved on this device.');
   }
 
+  const body = await readJson(req);
   let order;
-  try { order = cleanOrder(await readJson(req)); }
+  try { order = cleanOrder(body); }
   catch (e) { if (e instanceof Bad) return fail(400, e.message); throw e; }
 
+  // Promo code: checked again here, so the price can't be changed from the browser.
+  let promo = null;
+  if (body?.promoCode) {
+    try { promo = await findPromo(body.promoCode, user); }
+    catch (e) { return fail(400, e.message + ' Remove it to continue.'); }
+  }
+
   const cards = order.items.reduce((n, i) => n + i.qty, 0);
-  const amounts = quote(cards);
+  const amounts = quote(cards, promo);
   const id = newOrderId();
   const uploads = uploadPlan(id, order.items);
 

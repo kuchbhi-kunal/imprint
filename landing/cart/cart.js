@@ -8,6 +8,9 @@ import { SHOP_OPEN, ready, onUser, isMember, ensureUser, api, cleanPhone, validP
 import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { ref, uploadBytesResumable } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js';
 
+const PROMO_KEY = 'imprint-promo';
+let promo = null; // { code, kind, value, freeShipping } once a promo code is applied
+
 const C = window.ImprintCard;
 const $ = (id) => document.getElementById(id);
 const form = $('checkout');
@@ -42,7 +45,9 @@ async function paint() {
     el.querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', () => cart.remove(it.id)));
     box.appendChild(el);
   }
-  const q = quote(cards);
+  const q = quote(cards, promo);
+  $('sum-promo-row').hidden = !promo;
+  if (promo) { $('sum-promo-label').textContent = 'Promo · ' + promo.code; $('sum-promo').textContent = '−' + money(q.subtotal + q.shipping - q.total); }
   $('sum-cards').textContent = cards === 1 ? '1 card' : cards + ' cards';
   $('sum-sub').textContent = money(q.subtotal);
   $('sum-ship').textContent = q.shipping ? money(q.shipping) : 'Free';
@@ -51,6 +56,36 @@ async function paint() {
   $('pay').textContent = 'Pay ' + money(q.total);
 }
 cart.onChange(paint);
+
+/* ---------- promo code ---------- */
+// The server checks the code (check-promo) and checks it again when the order is created.
+function promoMsg(text, ok) {
+  const m = $('promo-msg');
+  m.className = ok ? 'note ok' : 'err';
+  m.innerHTML = text; m.hidden = !text;
+  const rm = m.querySelector('[data-remove-promo]');
+  if (rm) rm.onclick = () => { promo = null; sessionStorage.removeItem(PROMO_KEY); promoMsg(''); $('promo-open').hidden = false; paint(); };
+}
+function setPromo(p, label) {
+  promo = p;
+  sessionStorage.setItem(PROMO_KEY, JSON.stringify({ promo: p, label }));
+  $('promo-form').hidden = true; $('promo-open').hidden = true;
+  promoMsg(`<b>${p.code}</b> applied: ${label}. <button class="link note" type="button" data-remove-promo>Remove</button>`, true);
+  paint();
+}
+$('promo-open').addEventListener('click', () => { $('promo-open').hidden = true; $('promo-form').hidden = false; $('promo-code').focus(); });
+// Not a <form>: it sits inside the checkout form, so Enter here applies the code instead of paying.
+async function applyPromo() {
+  const code = $('promo-code').value.trim();
+  if (!code) return;
+  const b = $('promo-apply'); b.disabled = true;
+  try { await ready; const r = await api('check-promo', { code }); setPromo(r.promo, r.label); $('promo-code').value = ''; }
+  catch (err) { promoMsg(err.message, false); }
+  finally { b.disabled = false; }
+}
+$('promo-apply').addEventListener('click', applyPromo);
+$('promo-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyPromo(); } });
+try { const saved = JSON.parse(sessionStorage.getItem(PROMO_KEY) || 'null'); if (saved?.promo) setPromo(saved.promo, saved.label); } catch (_) {}
 
 /* ---------- who's checking out ---------- */
 const SAVED = 'imprint-checkout';
@@ -162,12 +197,13 @@ form.addEventListener('submit', async (e) => {
 
   const list = items.slice(); // the exact designs being paid for
   const btn = $('pay'); btn.disabled = true;
-  track('checkout', { value: quote(list.reduce((n, i) => n + i.qty, 0)).total, currency: 'INR' });
+  track('checkout', { value: quote(list.reduce((n, i) => n + i.qty, 0), promo).total, currency: 'INR' });
   try {
     busy.show('Placing your order', 'Saving your order…', 5);
     await ensureUser();
     const order = await api('create-order', {
       ...who,
+      promoCode: promo ? promo.code : undefined,
       items: list.map((it) => ({
         qty: it.qty, design: it.design,
         files: Object.fromEntries(Object.entries(it.files).map(([k, f]) => [k, {
@@ -184,6 +220,7 @@ form.addEventListener('submit', async (e) => {
     const v = await api('verify-payment', { orderId: order.orderId, mockPaid: !!res.mockPaid });
     if (v.status !== 'paid') { busy.hide(); msg('Payment wasn’t completed. Your cart is still here, so you can try again.'); return; }
     await cart.clear();
+    sessionStorage.removeItem(PROMO_KEY);
     location.href = '/order/?id=' + encodeURIComponent(order.orderId) + '&new=1';
   } catch (err) {
     console.error(err);

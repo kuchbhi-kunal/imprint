@@ -22,6 +22,11 @@
     .cart-layout .summary h2 { margin-bottom: 4px; }
     .summary .row { padding: 12px 0; }
     .summary .row:last-child { padding-bottom: 0; }
+    .summary .promo { padding-top: 14px; border-top: 0.5px solid var(--separator); margin-top: 12px; }
+    .promo-form { display: flex; gap: 8px; }
+    .promo-form .input { flex: 1; min-width: 0; text-transform: uppercase; }
+    #promo-msg { margin-top: 8px; }
+    #promo-msg button { margin-left: 6px; }
     .items { display: flex; flex-direction: column; gap: 12px; }
     .item { display: grid; grid-template-columns: 132px 1fr; gap: 18px; align-items: center; background: var(--surface); border-radius: 16px; padding: 14px 16px; }
     .item-info { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -140,7 +145,16 @@
           <div class="row"><span id="sum-cards">Cards</span><span id="sum-sub"></span></div>
           <div class="row"><span>Shipping</span><span id="sum-ship"></span></div>
           <div class="row"><span>Delivery</span><span id="sum-eta"></span></div>
+          <div class="row" id="sum-promo-row" hidden><span id="sum-promo-label">Promo</span><span id="sum-promo"></span></div>
           <div class="row total"><span>Total</span><span id="sum-total"></span></div>
+          <div class="promo">
+            <button class="link note" type="button" id="promo-open">Have a promo code?</button>
+            <div id="promo-form" class="promo-form" hidden>
+              <input class="input" id="promo-code" aria-label="Promo code" placeholder="Promo code" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="40" />
+              <button class="ghost" type="button" id="promo-apply">Apply</button>
+            </div>
+            <p class="note" id="promo-msg" role="status" hidden></p>
+          </div>
         </div>
       </div>
       <div class="col-pay">

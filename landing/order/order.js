@@ -70,6 +70,7 @@ async function main() {
   $('o-sum').innerHTML = [
     [a.cards === 1 ? '1 card' : a.cards + ' cards', money(a.subtotal)],
     ['Shipping', a.shipping ? money(a.shipping) : 'Free'],
+    ...(a.promo ? [['Promo · ' + C.esc(a.promo), '−' + money(a.subtotal + a.shipping - a.total)]] : []),
     ['Total paid', money(a.total), true],
   ].map((r) => `<div class="row${r[2] ? ' total' : ''}"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
   const ad = o.address;
