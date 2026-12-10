@@ -11,6 +11,14 @@ const site = () => process.env.URL || 'https://imprint.3ambuilds.com';
 const inr = (n) => '₹' + Number(n).toLocaleString('en-IN');
 const TEMPLATE = { mono: 'Business', ridge: 'Portfolio', paper: 'Menu', line: 'Creator' };
 const itemTitle = (it) => (it.design?.mode === 'template' ? (TEMPLATE[it.design.template] || 'Template') + ' template' : 'Custom design');
+// Expected delivery, same rule as landing/js/delivery.js: 7 working days (Mon–Sat) to print + 7 days to deliver.
+function deliveryBy(from) {
+  const d = new Date((from?.toDate ? from.toDate() : from ? new Date(from) : new Date()).getTime() + 5.5 * 3600e3); // India time
+  d.setUTCHours(12, 0, 0, 0);
+  for (let n = 0; n < 7;) { d.setUTCDate(d.getUTCDate() + 1); if (d.getUTCDay() !== 0) n++; }
+  d.setUTCDate(d.getUTCDate() + 7);
+  return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
 const phone = (p) => { const m = /^(\d{5})(\d{5})$/.exec(p || ''); return m ? '+91 ' + m[1] + ' ' + m[2] : p || ''; };
 
 async function send({ to, subject, html, replyTo }) {
@@ -75,7 +83,8 @@ export async function emailCustomer(kind, id, o) {
     confirmed: {
       subject: `Order confirmed · ${id}`,
       title: 'Thanks, your order is in',
-      body: `<p style="margin:0;color:#555">Hi ${esc(first)}, we’ve received your payment for order <b style="color:#111">${esc(id)}</b>. We’ll print your cards and email you again when they ship.</p>${summary(o)}${button(orderLink(id), 'View your order')}`,
+      body: `<p style="margin:0;color:#555">Hi ${esc(first)}, we’ve received your payment for order <b style="color:#111">${esc(id)}</b>. We’ll print your cards and email you again when they ship.</p>
+        <p style="margin:14px 0 0;padding:12px 16px;background:#f4f4f5;border-radius:12px">Expected delivery: <b>by ${esc(deliveryBy(o.paidAt || o.createdAt))}</b></p>${summary(o)}${button(orderLink(id), 'View your order')}`,
     },
     shipped: {
       subject: `Your imprint cards have shipped · ${id}`,

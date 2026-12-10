@@ -3,7 +3,7 @@ import { ready, db, api } from '/js/fb.js';
 import { SUPPORT_EMAIL } from '/js/config.js';
 import { money } from '/js/pricing.js';
 import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { STATUS, FLOW, FILE_LABEL, fmtSize, fmtDate, fmtPhone, itemImages } from '/js/orders-ui.js';
+import { STATUS, FLOW, FILE_LABEL, fmtSize, fmtDate, fmtPhone, itemImages, toDate } from '/js/orders-ui.js';
 
 const C = window.ImprintCard;
 const $ = (id) => document.getElementById(id);
@@ -36,6 +36,10 @@ async function main() {
 
   $('o-id').textContent = id;
   $('o-date').textContent = 'Placed ' + fmtDate(o.paidAt || o.createdAt, true);
+  if (['paid', 'printing', 'shipped'].includes(o.status)) { // not yet delivered: when to expect it
+    $('o-eta').textContent = 'Expected delivery by ' + window.ImprintDelivery.text(toDate(o.paidAt || o.createdAt));
+    $('o-eta').hidden = false;
+  }
   $('o-status').textContent = STATUS[o.status] || o.status;
   $('o-status').className = 'pill ' + o.status;
   const at = FLOW.indexOf(o.status);

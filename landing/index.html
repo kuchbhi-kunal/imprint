@@ -693,6 +693,7 @@
             </div>
           </div>
           <div class="row price-row"><span>Price</span><span class="price-stack"><span class="muted" id="price"></span><small id="ship-line"></small></span></div>
+          <div class="row"><span>Delivery</span><span id="eta" style="color:var(--text)"></span></div>
         </div>
 
         <div>
@@ -758,6 +759,7 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
   <script src="/js/card-render.js"></script>
+  <script src="/js/delivery.js"></script>
   <script type="module" src="/js/nav.js"></script>
   <script>
     (function () {
@@ -810,6 +812,7 @@
         renderTemplatesList();
         $('qty').textContent = state.qty;
         $('price').textContent = priceText();
+        $('eta').textContent = 'by ' + window.ImprintDelivery.text();
         $('ship-line').innerHTML = shipCost() ? '+ ' + money(SHIPPING) + ' shipping.<br>Free shipping on ' + FREE_FROM + ' or more cards.' : 'Free shipping';
         $('template-controls').style.display = state.mode === 'template' ? 'contents' : 'none';
         $('custom-controls').style.display = state.mode === 'custom' ? 'block' : 'none';
@@ -1064,6 +1067,7 @@
         rows = rows.concat([
           [state.qty > 1 ? state.qty + ' cards' : '1 card', priceText()],
           ['Shipping', shipText()],
+          ['Delivery', 'by ' + window.ImprintDelivery.text()],
           ['Total', totalText(), true],
         ]);
         $('summary').innerHTML = rows.map(function (r) { return '<div class="row' + (r[2] ? ' total' : '') + '"><span>' + r[0] + '</span><span class="muted">' + esc(r[1]) + '</span></div>'; }).join('');

@@ -46,6 +46,7 @@ async function paint() {
   $('sum-cards').textContent = cards === 1 ? '1 card' : cards + ' cards';
   $('sum-sub').textContent = money(q.subtotal);
   $('sum-ship').textContent = q.shipping ? money(q.shipping) : 'Free';
+  $('sum-eta').textContent = 'by ' + window.ImprintDelivery.text();
   $('sum-total').textContent = money(q.total);
   $('pay').textContent = 'Pay ' + money(q.total);
 }
