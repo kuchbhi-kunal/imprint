@@ -45,7 +45,17 @@
     #pay-msg { text-align: center; margin-top: 10px; }
     .busy h3 { text-align: center; margin: 4px 0 6px; }
     .busy p { text-align: center; margin-bottom: 18px; }
-    .busy .progress { margin: 0 8px; }
+    /* progress ring: fills as checkout moves along, then draws a tick when the payment is confirmed */
+    .busy .ring { width: 64px; height: 64px; margin: 6px auto 14px; }
+    .busy .ring svg { width: 100%; height: 100%; display: block; overflow: visible; }
+    .busy .ring circle { fill: none; stroke-width: 4; }
+    .busy .ring .trk { stroke: var(--surface-2); }
+    .busy .ring .arc { stroke: var(--text); stroke-linecap: round; stroke-dasharray: 175.93; stroke-dashoffset: 175.93;
+      transform: rotate(-90deg); transform-origin: 32px 32px; transition: stroke-dashoffset .4s ease, stroke .3s ease; }
+    .busy .ring .tick { fill: none; stroke: var(--success); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round;
+      stroke-dasharray: 34; stroke-dashoffset: 34; transition: stroke-dashoffset .45s ease .25s; }
+    .busy .ring.done .arc { stroke: var(--success); }
+    .busy .ring.done .tick { stroke-dashoffset: 0; }
     .mock-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
     @media (max-width: 860px) { .cart-layout { grid-template-columns: 1fr; grid-template-rows: none; grid-template-areas: "order" "form" "pay"; } }
     @media (max-width: 520px) { .item { grid-template-columns: 112px 1fr; gap: 14px; } }
@@ -171,9 +181,11 @@
 
   <div class="sheet-bg" id="busy" role="dialog" aria-modal="true" aria-labelledby="busy-title">
     <div class="sheet busy">
+      <div class="ring" id="busy-ring" aria-hidden="true">
+        <svg viewBox="0 0 64 64"><circle class="trk" cx="32" cy="32" r="28"/><circle class="arc" id="busy-arc" cx="32" cy="32" r="28"/><path class="tick" d="M21.5 33l7 7 14.5-15"/></svg>
+      </div>
       <h3 id="busy-title">Placing your order</h3>
       <p class="muted" id="busy-text">Saving your order…</p>
-      <div class="progress"><i id="busy-bar"></i></div>
       <div class="mock-actions" id="mock" hidden>
         <p class="note" style="text-align:center">Local test mode: no real payment. This box only appears on your computer.</p>
         <button class="primary" type="button" id="mock-pay">Pay (test)</button>

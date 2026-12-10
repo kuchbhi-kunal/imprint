@@ -132,16 +132,27 @@ function readForm() {
 form.addEventListener('input', (e) => e.target.classList.remove('bad'));
 
 const msg = (t) => { $('pay-msg').textContent = t || ''; $('pay-msg').hidden = !t; };
+const RING = 175.93; // circumference of the progress ring (r = 28)
 const busy = {
-  show(title, text, pct) { $('busy-title').textContent = title; $('busy-text').textContent = text; $('busy-bar').style.width = (pct || 0) + '%'; $('busy').classList.add('open'); },
-  hide() { this.stop(); $('busy').classList.remove('open'); $('mock').hidden = true; },
-  // Slowly move the bar from `from` towards `to` while we wait, so it never looks stuck.
+  pct(p) { $('busy-arc').style.strokeDashoffset = String(RING * (1 - Math.max(0, Math.min(100, p || 0)) / 100)); },
+  show(title, text, pct) {
+    $('busy-ring').classList.remove('done');
+    $('busy-title').textContent = title; $('busy-text').textContent = text; this.pct(pct); $('busy').classList.add('open');
+  },
+  hide() { this.stop(); $('busy').classList.remove('open'); $('busy-ring').classList.remove('done'); $('mock').hidden = true; },
+  // Slowly move the ring from `from` towards `to` while we wait, so it never looks stuck.
   creep(title, text, from, to) {
-    this.stop(); let pct = from;
-    this.show(title, text, pct);
-    this.timer = setInterval(() => { pct += (to - pct) * 0.08; $('busy-bar').style.width = pct + '%'; }, 250);
+    this.stop(); let p = from;
+    this.show(title, text, p);
+    this.timer = setInterval(() => { p += (to - p) * 0.08; this.pct(p); }, 250);
   },
   stop() { clearInterval(this.timer); this.timer = null; },
+  // Payment confirmed: close the ring, draw the tick, then carry on.
+  done(title, text) {
+    this.stop(); this.show(title, text, 100);
+    $('busy-ring').classList.add('done');
+    return new Promise((ok) => setTimeout(ok, 1100));
+  },
 };
 
 function uploadAll(plan, list) {
@@ -239,9 +250,10 @@ form.addEventListener('submit', async (e) => {
     const res = await pay(order);
     $('mock').hidden = true;
     if (res.cancelled) { busy.hide(); msg('Payment cancelled. Your cart is still here.'); return; }
-    busy.show('Confirming payment', 'One moment…', 95);
+    busy.creep('Confirming payment', 'One moment…', 90, 98);
     const v = res.paid ? { status: 'paid' } : await api('verify-payment', { orderId: order.orderId, mockPaid: !!res.mockPaid });
     if (v.status !== 'paid') { busy.hide(); msg('Payment wasn’t completed. Your cart is still here, so you can try again.'); return; }
+    await busy.done('Payment confirmed', 'Taking you to your order…');
     await cart.clear();
     sessionStorage.removeItem(PROMO_KEY);
     location.href = '/order/?id=' + encodeURIComponent(order.orderId) + '&new=1';
