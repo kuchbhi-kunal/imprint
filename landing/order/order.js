@@ -34,10 +34,15 @@ async function main() {
   $('o-status').className = 'pill ' + o.status;
   const at = FLOW.indexOf(o.status);
   $('steps').innerHTML = o.status === 'cancelled' ? '' : FLOW.map((s, i) => `<div class="step ${i <= at ? 'on' : ''}"><i></i>${STATUS[s]}</div>`).join('');
-  if (o.tracking && o.tracking.number) {
+  const t = o.tracking || {};
+  const url = t.url && /^https:\/\//.test(t.url) ? t.url : '';
+  if (t.carrier || t.number || url) { // show whatever has been filled in
+    const parts = [];
+    if (t.carrier) parts.push(`Courier: <b>${C.esc(t.carrier)}</b>`);
+    if (t.number) parts.push(`Tracking number: <b>${C.esc(t.number)}</b>`);
+    if (url) parts.push(`<a class="link" href="${C.esc(url)}" target="_blank" rel="noopener">Track parcel</a>`);
     $('o-track').hidden = false;
-    const link = o.tracking.url && /^https:\/\//.test(o.tracking.url) ? ` · <a class="link" href="${C.esc(o.tracking.url)}" target="_blank" rel="noopener">Track parcel</a>` : '';
-    $('o-track').innerHTML = `Shipped with ${C.esc(o.tracking.carrier || 'courier')} · Tracking number <b>${C.esc(o.tracking.number)}</b>${link}`;
+    $('o-track').innerHTML = parts.join(' · ');
   }
 
   const box = $('o-items');

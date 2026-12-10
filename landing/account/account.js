@@ -97,7 +97,7 @@ async function loadOrders(u) {
       a.className = 'order'; a.href = '/order/?id=' + encodeURIComponent(o.id);
       a.innerHTML = `<div class="thumb"></div>
         <div><h3>${C.esc(o.id)}</h3><p class="note">${fmtDate(o.createdAt)} · ${cards} card${cards > 1 ? 's' : ''}</p>
-        ${o.tracking?.number ? `<p class="note">Tracking: ${C.esc(o.tracking.carrier || '')} ${C.esc(o.tracking.number)}</p>` : ''}</div>
+        ${o.tracking?.number || o.tracking?.carrier ? `<p class="note">Tracking: ${C.esc([o.tracking.carrier, o.tracking.number].filter(Boolean).join(' '))}</p>` : ''}</div>
         <div class="order-right"><span class="pill ${o.status}">${STATUS[o.status] || o.status}</span><span>${money(o.amounts.total)}</span></div>`;
       orderThumb(o).then((t) => a.querySelector('.thumb').appendChild(t));
       box.appendChild(a);
