@@ -43,5 +43,7 @@ export async function setQty(id, qty) {
   changed();
 }
 export async function remove(id) { await tx('readwrite', (s) => s.delete(id)); changed(); }
+// Removes just these designs (after they've been paid for), leaving anything added meanwhile.
+export async function removeMany(ids) { await tx('readwrite', (s) => { ids.forEach((id) => s.delete(id)); }); changed(); }
 export async function clear() { await tx('readwrite', (s) => s.clear()); changed(); }
 export async function count() { return (await list()).reduce((n, i) => n + i.qty, 0); }

@@ -19,20 +19,23 @@ function deliveryBy(from) {
   d.setUTCDate(d.getUTCDate() + 7);
   return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
-const phone = (p) => { const m = /^(\d{5})(\d{5})$/.exec(p || ''); return m ? '+91 ' + m[1] + ' ' + m[2] : p || ''; };
+const phone = (p) => { const m = /^(?:\+?91)?(\d{5})(\d{5})$/.exec(String(p || '').replace(/\s/g, '')); return m ? '+91 ' + m[1] + ' ' + m[2] : p || ''; };
 
 async function send({ to, subject, html, replyTo }) {
   const key = process.env.RESEND_API_KEY;
   if (!key || !to) { console.log('[notify] not sent (set RESEND_API_KEY):', subject); return false; }
-  const res = await fetch('https://api.resend.com/emails', {
+  let res;
+  try { res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+    signal: AbortSignal.timeout(6000), // never let a slow email hold up a payment confirmation
     body: JSON.stringify({
       from: process.env.EMAIL_FROM || 'imprint <onboarding@resend.dev>',
       to: [to], subject, html,
       ...(replyTo ? { reply_to: replyTo } : {}),
     }),
   });
+  } catch (e) { console.error('[notify] email failed', e.message); return false; }
   if (!res.ok) { console.error('[notify] email failed', res.status, await res.text()); return false; }
   return true;
 }
@@ -75,6 +78,18 @@ export async function emailNewOrder(id, o) {
   });
 }
 
+// Money arrived for an order that was already cancelled or expired: refund it or restore the order.
+export async function emailLatePayment(id, o, payment) {
+  return send({
+    to: process.env.ADMIN_EMAIL,
+    subject: `Payment for ${o.status === "expired" ? "an expired" : "a cancelled"} order · ${id} · ${inr(o.amounts.total)}`,
+    html: shell('Payment on a closed order', `
+      <p style="margin:0;color:#555">Cashfree took <b style="color:#111">${inr(o.amounts.total)}</b> for order <b style="color:#111">${esc(id)}</b>, but the order is <b style="color:#111">${esc(o.status)}</b>. Refund it in Cashfree, or set the order back to Order placed in the dashboard.</p>
+      <p style="margin:14px 0 0;color:#555">Payment id: ${esc(payment.paymentId || '—')} · ${esc(o.contact.name)} · ${esc(phone(o.contact.phone))}</p>
+      ${button(`${site()}/admin/#order=${encodeURIComponent(id)}`, 'Open in dashboard')}`, false),
+  });
+}
+
 /* ---------- to the customer ---------- */
 export async function emailCustomer(kind, id, o) {
   const first = String(o.contact.name || '').trim().split(/\s+/)[0] || 'there';
@@ -93,6 +108,13 @@ export async function emailCustomer(kind, id, o) {
       body: `<p style="margin:0;color:#555">Hi ${esc(first)}, order <b style="color:#111">${esc(id)}</b> has shipped.</p>
         ${t.carrier || t.number ? `<p style="margin:16px 0 0;padding:14px 16px;background:#f4f4f5;border-radius:12px">${t.carrier ? `Courier: <b>${esc(t.carrier)}</b><br>` : ''}${t.number ? `Tracking number: <b>${esc(t.number)}</b>` : ''}</p>` : ''}
         ${url ? button(esc(url), 'Track your parcel') + `<p style="margin:10px 0 0;font-size:14px"><a href="${orderLink(id)}" style="color:#111">View your order</a></p>` : button(orderLink(id), 'View your order')}${summary(o)}`,
+    },
+    tracking: {
+      subject: `Tracking for your imprint order · ${id}`,
+      title: 'Your tracking details',
+      body: `<p style="margin:0;color:#555">Hi ${esc(first)}, here are the tracking details for order <b style="color:#111">${esc(id)}</b>.</p>
+        ${t.carrier || t.number ? `<p style="margin:16px 0 0;padding:14px 16px;background:#f4f4f5;border-radius:12px">${t.carrier ? `Courier: <b>${esc(t.carrier)}</b><br>` : ''}${t.number ? `Tracking number: <b>${esc(t.number)}</b>` : ''}</p>` : ''}
+        ${url ? button(esc(url), 'Track your parcel') : button(orderLink(id), 'View your order')}`,
     },
     link: {
       subject: `Your order link · ${id}`,

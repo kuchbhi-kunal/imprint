@@ -2,13 +2,13 @@
 // Checks the cart, prices it on the server, saves the order as "pending_payment",
 // opens a Cashfree payment for it, and says where each design file should be uploaded.
 import { db, userFrom, FieldValue, today } from './lib/firebase.mjs';
-import { json, fail, readJson } from './lib/http.mjs';
-import { cleanOrder, newOrderId, uploadPlan, Bad } from './lib/order.mjs';
+import { json, fail, readJson, allow, clientIp } from './lib/http.mjs';
+import { cleanOrder, newOrderId, uploadPlan, uploadMap, Bad } from './lib/order.mjs';
 import { createPayment, cfMode, mockPayments } from './lib/cashfree.mjs';
 import { quote } from '../../landing/js/pricing.js';
-import { findPromo } from './lib/promo.mjs';
+import { findPromo, reservePromo } from './lib/promo.mjs';
 
-export default async (req) => {
+export default async (req, context) => {
   if (req.method !== 'POST') return fail(405, 'POST only');
   const user = await userFrom(req);
   if (!user) return fail(401, 'Please refresh the page and try again.');
@@ -18,6 +18,10 @@ export default async (req) => {
     const admin = await db().collection('admins').doc(user.uid).get();
     if (!admin.exists) return fail(403, 'Ordering opens soon. Your cart is saved on this device.');
   }
+
+  // Stops scripts from creating piles of unpaid orders (and uploads).
+  if (!(await allow('order:' + user.uid, 10, 3600)) || !(await allow('order-ip:' + clientIp(req, context), 30, 3600)))
+    return fail(429, 'Too many checkout attempts. Please wait a while and try again.');
 
   const body = await readJson(req);
   let order;
@@ -44,7 +48,7 @@ export default async (req) => {
     return fail(502, 'Payments are unavailable right now. Please try again in a minute.');
   }
 
-  const writes = [db().collection('orders').doc(id).set({
+  const orderDoc = {
     uid: user.uid,
     guest: user.firebase?.sign_in_provider === 'anonymous',
     status: 'pending_payment',
@@ -55,7 +59,20 @@ export default async (req) => {
     amounts,
     payment: { provider: 'cashfree', cfOrderId: pay.cfOrderId, mode: pay.mock ? 'mock' : cfMode(), mock: !!pay.mock },
     statusHistory: [{ status: 'pending_payment', at: new Date().toISOString() }],
-  })];
+    uploads: uploadMap(uploads), // the only files storage.rules will accept for this order
+  };
+  // Save the order and reserve the promo use together, so a limited code can't be used twice at once.
+  try {
+    await db().runTransaction(async (tx) => {
+      if (promo) await reservePromo(tx, promo.code, order.contact);
+      tx.set(db().collection('orders').doc(id), orderDoc);
+    });
+  } catch (e) {
+    if (promo && !e.code) return fail(400, e.message + ' Remove it to continue.');
+    throw e;
+  }
+
+  const writes = [];
 
   // Remember contact + address for next time (signed-in, non-guest accounts).
   if (user.firebase?.sign_in_provider !== 'anonymous') {

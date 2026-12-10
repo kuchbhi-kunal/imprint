@@ -12,7 +12,12 @@ service cloud.firestore {
       // Admins move orders along (status, tracking, notes). Nothing else is editable from a browser.
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['status', 'tracking', 'statusHistory', 'updatedAt', 'adminNote']);
+             .hasOnly(['status', 'tracking', 'statusHistory', 'updatedAt', 'adminNote'])
+        // Unpaid or expired orders can't be moved by hand (a payment may still arrive), and nothing can be
+        // set back to unpaid/expired — only the server does those.
+        && (request.resource.data.status == resource.data.status
+            || (!(resource.data.status in ['pending_payment', 'expired'])
+                && !(request.resource.data.status in ['pending_payment', 'expired'])));
       allow create, delete: if false;
     }
 

@@ -26,7 +26,7 @@ export default async (req) => {
   if (!keyOk(orderId, key)) return fail(404, 'Order not found');
   const snap = await db().collection('orders').doc(orderId).get();
   const o = snap.exists ? snap.data() : null;
-  if (!o || o.status === 'pending_payment') return fail(404, 'Order not found');
+  if (!o || ['pending_payment', 'expired'].includes(o.status)) return fail(404, 'Order not found');
 
   const items = await Promise.all(o.items.map(async (it) => {
     const files = {};

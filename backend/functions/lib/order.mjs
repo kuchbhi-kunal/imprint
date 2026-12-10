@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { db, bucket, FieldValue, today } from './firebase.mjs';
-import { emailNewOrder, emailCustomer } from './notify.mjs';
+import { emailNewOrder, emailCustomer, emailLatePayment } from './notify.mjs';
 
 // Must match the builder's options (landing/js/card-render.js).
 const TEMPLATES = ['mono', 'ridge', 'paper', 'line'];
@@ -10,7 +10,7 @@ const BACKS = ['imprint', 'logo', 'qr', 'blank'];
 const FILE_TYPES = {
   'image/png': 'png', 'image/jpeg': 'jpg', 'application/pdf': 'pdf', 'image/svg+xml': 'svg',
 };
-const MAX_FILE = 50 * 1024 * 1024;
+export const MAX_FILE = 10 * 1024 * 1024; // same limit in the designer (landing/index.html) and backend/storage.rules
 const STATES = ['Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh',
   'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir', 'Jharkhand',
   'Karnataka', 'Kerala', 'Ladakh', 'Lakshadweep', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha',
@@ -64,7 +64,8 @@ function cleanItem(raw, i) {
     if (!f) continue;
     need(FILE_TYPES[f.type], 'Unsupported file type');
     need(!(key === 'front' || key === 'back') || f.type !== 'image/svg+xml', 'Artwork must be PNG, JPG or PDF');
-    need(Number.isInteger(f.size) && f.size > 0 && f.size <= MAX_FILE, 'Files must be under 50 MB');
+    need(Number.isInteger(f.size) && f.size > 0, 'One of your files is empty. Upload it again.');
+    need(f.size <= MAX_FILE, 'Files must be 10 MB or smaller');
     files[key] = {
       name: str(f.name, 200, 'File name'), type: f.type, size: f.size,
       info: typeof f.info === 'string' ? f.info.slice(0, 40) : '',
@@ -124,6 +125,8 @@ export function uploadPlan(orderId, items) {
   }
   return plan;
 }
+// The same plan as { 'i1/front-original.png': 'image/png' }: storage.rules only accept these exact files.
+export const uploadMap = (plan) => Object.fromEntries(plan.map((u) => [u.path.split('/').slice(2).join('/'), u.contentType]));
 
 async function missingFiles(o) {
   const missing = [];
@@ -135,12 +138,22 @@ async function missingFiles(o) {
 }
 
 // Pending → paid, exactly once (the checkout callback and the webhook may both arrive).
+// Returns { status, order, fresh } — fresh is true only for the call that actually marked it paid.
+// Money for an order that was already cancelled/expired is recorded as payment.late (and the admin alerted) instead.
 export async function markPaid(orderId, payment) {
   const ref = db().collection('orders').doc(orderId);
   const result = await db().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) return { status: 'missing' };
     const o = snap.data();
+    if (['cancelled', 'expired'].includes(o.status)) {
+      if (o.payment?.late) return { status: o.status, already: true, order: o };
+      tx.update(ref, {
+        'payment.late': { paymentId: payment.paymentId || null, method: payment.method || null, via: payment.via, at: new Date().toISOString() },
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      return { status: o.status, late: true, order: o };
+    }
     if (o.status !== 'pending_payment') return { status: o.status, already: true, order: o };
     tx.update(ref, {
       status: 'paid',
@@ -151,20 +164,45 @@ export async function markPaid(orderId, payment) {
       'payment.via': payment.via,
       statusHistory: FieldValue.arrayUnion({ status: 'paid', at: new Date().toISOString() }),
     });
-    if (o.amounts?.promo) { // count the use of a promo code once the order is paid
-      tx.set(db().collection('promos').doc(o.amounts.promo), { uses: FieldValue.increment(1) }, { merge: true });
-    }
     tx.set(db().collection('stats').doc(today()), {
       purchases: FieldValue.increment(1), revenue: FieldValue.increment(o.amounts.total),
     }, { merge: true });
-    return { status: 'paid', order: o };
+    return { status: 'paid', fresh: true, order: o };
   });
-  if (result.status === 'paid' && !result.already) {
-    const missing = await missingFiles(result.order).catch(() => []);
-    if (missing.length) await ref.update({ filesMissing: missing });
-    await emailNewOrder(orderId, result.order).catch((e) => console.error('[notify]', e));
-    const sent = await emailCustomer('confirmed', orderId, result.order).catch((e) => { console.error('[notify]', e); return false; });
-    if (sent) await ref.update({ 'emails.confirmed': new Date().toISOString() }).catch(() => {});
-  }
   return result;
+}
+
+// Everything that happens after an order is paid. Safe to run late (after the response has been sent).
+export async function afterPaid(orderId, r, payment) {
+  const ref = db().collection('orders').doc(orderId);
+  if (r.late) { await emailLatePayment(orderId, r.order, payment || {}); return; }
+  if (!r.fresh) return;
+  const missing = await missingFiles(r.order).catch(() => []);
+  if (missing.length) await ref.update({ filesMissing: missing }).catch(() => {});
+  await sendConfirmation(orderId, r.order);
+}
+
+export async function sendConfirmation(orderId, o) {
+  const ref = db().collection('orders').doc(orderId);
+  await emailNewOrder(orderId, o).catch((e) => console.error('[notify]', e));
+  const sent = await emailCustomer('confirmed', orderId, o).catch((e) => { console.error('[notify]', e); return false; });
+  if (sent) await ref.update({ 'emails.confirmed': new Date().toISOString() }).catch(() => {});
+}
+
+// Unpaid orders older than a day: closed, their files deleted, any promo use they reserved given back.
+export async function expireOrder(orderId) {
+  const ref = db().collection('orders').doc(orderId);
+  const o = await db().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || snap.data().status !== 'pending_payment') return null;
+    const o = snap.data();
+    tx.update(ref, {
+      status: 'expired', updatedAt: FieldValue.serverTimestamp(),
+      statusHistory: FieldValue.arrayUnion({ status: 'expired', at: new Date().toISOString() }),
+    });
+    if (o.amounts?.promo) tx.set(db().collection('promos').doc(o.amounts.promo), { uses: FieldValue.increment(-1) }, { merge: true });
+    return o;
+  });
+  if (o) await bucket().deleteFiles({ prefix: `orders/${orderId}/` }).catch((e) => console.error('[expire] files', orderId, e.message));
+  return !!o;
 }

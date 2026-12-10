@@ -82,8 +82,14 @@ const authError = (e) => {
 };
 
 // A guest who signs in to an existing account keeps their earlier orders.
+// Retried a few times; if it still fails the account page says so (the orders stay reachable from their email links).
 async function claimGuestOrders(guestToken) {
-  if (guestToken) await api('claim-orders', { guestToken }).catch(() => {});
+  if (!guestToken) return;
+  for (let i = 0; i < 3; i++) {
+    try { await api('claim-orders', { guestToken }); localStorage.removeItem('imprint-claim-failed'); return; }
+    catch (e) { if (/expired/i.test(e.message)) break; await new Promise((ok) => setTimeout(ok, 800 * (i + 1))); }
+  }
+  localStorage.setItem('imprint-claim-failed', '1');
 }
 const guestTokenNow = async () => (auth.currentUser && auth.currentUser.isAnonymous ? auth.currentUser.getIdToken() : null);
 

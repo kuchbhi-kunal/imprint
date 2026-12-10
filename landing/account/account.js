@@ -11,7 +11,7 @@ import { STATUS, orderThumb, fmtDate, fmtPhone } from '/js/orders-ui.js';
 const C = window.ImprintCard;
 const $ = (id) => document.getElementById(id);
 const next = new URLSearchParams(location.search).get('next');
-const safeNext = next && /^\/[a-z0-9/_-]*$/i.test(next) ? next : null;
+const safeNext = next && /^\/(?!\/)[a-z0-9/_-]*$/i.test(next) ? next : null; // same-site paths only (not //other-host)
 let tab = 'in';
 let forceAuth = false; // a guest who tapped "Create account"
 let busy = false; // mid sign-in: done() decides what to show, not the auth listener
@@ -103,7 +103,7 @@ async function loadOrders(u) {
   box.innerHTML = '<p class="muted">Loading orders…</p>';
   try {
     const snap = await getDocs(query(collection(db, 'orders'), where('uid', '==', u.uid), orderBy('createdAt', 'desc')));
-    const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((o) => o.status !== 'pending_payment');
+    const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((o) => !['pending_payment', 'expired'].includes(o.status));
     if (!list.length) { box.innerHTML = '<p class="muted">No orders yet. <a class="link" href="/#design">Design a card</a></p>'; return list; }
     box.innerHTML = '';
     for (const o of list) {
@@ -145,6 +145,11 @@ async function show(u) {
   $('pw-toggle').hidden = !hasPassword(u);
   $('signout').hidden = !member;
   const list = await loadOrders(u);
+  if (member && localStorage.getItem('imprint-claim-failed')) {
+    const n = document.createElement('p'); n.className = 'note'; n.style.marginTop = '12px';
+    n.innerHTML = 'Some orders you placed as a guest couldn’t be moved into this account. They’re still yours: open them from your confirmation email, or use <a class="link" href="/order/?find=1">Find your order</a>.';
+    $('orders').prepend(n);
+  }
   $('guest-box').hidden = member || !list.length;
   if (!member && !list.length) { forceAuth = true; show(u); } // a guest with nothing to show: just offer sign-in
 }

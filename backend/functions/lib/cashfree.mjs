@@ -52,8 +52,12 @@ export async function createPayment({ orderId, amount, uid, contact }) {
 // Asks Cashfree whether the order is paid, and by which payment. Never trusts the browser.
 export async function paymentStatus(orderId) {
   const o = await cf('GET', '/orders/' + encodeURIComponent(orderId));
-  if (o.order_status !== 'PAID') return { paid: false, status: o.order_status };
   const payments = await cf('GET', '/orders/' + encodeURIComponent(orderId) + '/payments').catch(() => []);
+  if (o.order_status !== 'PAID') {
+    // A UPI payment still waiting for the customer's approval: tell the page not to start a new payment.
+    const attempting = (Array.isArray(payments) ? payments : []).some((x) => x.payment_status === 'PENDING');
+    return { paid: false, status: o.order_status, attempting };
+  }
   const p = (Array.isArray(payments) ? payments : []).find((x) => x.payment_status === 'SUCCESS') || {};
   return { paid: true, amount: Number(p.payment_amount ?? o.order_amount), paymentId: p.cf_payment_id ? String(p.cf_payment_id) : null, method: p.payment_group || null };
 }

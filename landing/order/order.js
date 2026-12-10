@@ -28,7 +28,14 @@ async function main() {
     const v = await api('verify-payment', { orderId: id }).catch(() => null);
     if (v && v.status === 'paid') { try { o = (await getDoc(doc(db, 'orders', id))).data(); } catch (_) {} }
   }
-  if (o && o.status !== 'pending_payment' && params.get('new') === '1') import('/js/cart.js').then((c) => c.clear()).catch(() => {});
+  if (o && o.status !== 'pending_payment' && params.get('new') === '1') {
+    // Back from paying: remove just the designs in this order (anything added meanwhile stays).
+    let p = null; try { p = JSON.parse(localStorage.getItem('imprint-pending') || 'null'); } catch { /* ignore */ }
+    if (p && p.orderId === id) {
+      import('/js/cart.js').then((c) => c.removeMany(p.itemIds || [])).catch(() => {});
+      localStorage.removeItem('imprint-pending'); sessionStorage.removeItem('imprint-promo');
+    }
+  }
   $('loading').hidden = true;
   if (!o) { showFind(); return; }
   $('view').hidden = false;
@@ -49,7 +56,7 @@ async function main() {
   $('o-status').textContent = STATUS[o.status] || o.status;
   $('o-status').className = 'pill ' + o.status;
   const at = FLOW.indexOf(o.status);
-  $('steps').innerHTML = o.status === 'cancelled' ? '' : FLOW.map((s, i) => `<div class="step ${i <= at ? 'on' : ''}"><i></i>${STATUS[s]}</div>`).join('');
+  $('steps').innerHTML = ['cancelled', 'expired'].includes(o.status) ? '' : FLOW.map((s, i) => `<div class="step ${i <= at ? 'on' : ''}"><i></i>${STATUS[s]}</div>`).join('');
   const t = o.tracking || {};
   const url = t.url && /^https:\/\//.test(t.url) ? t.url : '';
   if (t.carrier || t.number || url) { // show whatever has been filled in

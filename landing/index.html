@@ -914,7 +914,7 @@
       // First page of a PDF → preview image (transparent where the page is empty).
       async function pdfPreview(file, longSide) {
         var lib = await pdfjs();
-        var doc = await lib.getDocument({ data: await readAs(file, 'readAsArrayBuffer') }).promise;
+        var doc = await lib.getDocument({ data: await readAs(file, 'readAsArrayBuffer'), isEvalSupported: false }).promise;
         var page = await doc.getPage(1), v1 = page.getViewport({ scale: 1 });
         var vp = page.getViewport({ scale: longSide / Math.max(v1.width, v1.height) });
         var c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
@@ -931,8 +931,33 @@
         return c.toDataURL('image/png');
       }
 
-      // kind: 'art' or 'logo'. Resolves { preview, info, warn } or rejects with a message for the visitor.
+      var MAX_UPLOAD = 10 * 1024 * 1024; // same limit on the server and in storage.rules
+      // What the file really is, from its first bytes (a PNG renamed .jpg is still a PNG).
+      async function sniff(file) {
+        var b = new Uint8Array(await file.slice(0, 512).arrayBuffer());
+        if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47) return 'image/png';
+        if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return 'image/jpeg';
+        if (b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46) return 'application/pdf';
+        var head = new TextDecoder().decode(b).toLowerCase();
+        if (head.indexOf('<svg') >= 0) return 'image/svg+xml';
+        return '';
+      }
+      var EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'application/pdf': 'pdf', 'image/svg+xml': 'svg' };
+
+      // kind: 'art' or 'logo'. Resolves { preview, info, warn, file } or rejects with a message for the visitor.
       async function prepare(file, kind) {
+        if (!file.size) throw 'That file is empty. Please choose it again.';
+        if (file.size > MAX_UPLOAD) throw 'That file is ' + (file.size / 1048576).toFixed(1) + ' MB. Files can be up to 10 MB; try exporting a smaller PNG or JPG.';
+        var real = await sniff(file);
+        if (!real) throw kind === 'art' ? 'That doesn’t look like a PNG, JPG or PDF.' : 'That doesn’t look like a PNG, JPG, SVG or PDF.';
+        if (real !== file.type) { // keep the bytes, fix the label and extension
+          file = new File([file], file.name.replace(/\.[a-z0-9]+$/i, '') + '.' + EXT[real], { type: real, lastModified: file.lastModified });
+        }
+        var res = await prepareKnown(file, kind);
+        res.file = file;
+        return res;
+      }
+      async function prepareKnown(file, kind) {
         if (isPdf(file)) {
           var prev = await pdfPreview(file, PREVIEW[kind] * 1.5).catch(function () { throw 'That PDF couldn’t be opened. Please try a PNG instead.'; });
           return { preview: prev, info: 'PDF' };
@@ -965,7 +990,8 @@
           slotMsg(msgId, key, isPdf(file) ? 'Reading PDF…' : '', true);
           try {
             var res = await prepare(file, kind);
-            state.files[key] = { file: file, info: res.info }; // the real file, exactly as chosen
+            file = res.file;
+            state.files[key] = { file: file, info: res.info }; // the real file, exactly as chosen (type corrected if mislabelled)
             slotMsg(msgId, key, res.warn, true);
             var label = $(labelId);
             label.classList.add('has'); label.firstChild.setAttribute('name', 'checkmark-circle');

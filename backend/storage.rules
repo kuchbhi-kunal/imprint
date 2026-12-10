@@ -8,11 +8,17 @@ service firebase.storage {
 
     match /orders/{orderId}/{itemId}/{file} {
       allow read: if isAdmin() || (request.auth != null && order(orderId).uid == request.auth.uid);
-      // The buyer uploads their files once, while the order waits for payment. Up to 50 MB each.
+      // The buyer uploads exactly the files create-order planned (name + type), once, within 2 hours of
+      // ordering, while the order waits for payment. Up to 10 MB each (same limit as the designer and the server).
       allow create: if request.auth != null
+        && resource == null // no overwriting a file once it's uploaded
         && order(orderId).uid == request.auth.uid
         && order(orderId).status == 'pending_payment'
-        && request.resource.size < 50 * 1024 * 1024;
+        && request.time < order(orderId).createdAt + duration.value(2, 'h')
+        && (itemId + '/' + file) in order(orderId).uploads
+        && request.resource.contentType == order(orderId).uploads[itemId + '/' + file]
+        && request.resource.size > 0
+        && request.resource.size <= 10 * 1024 * 1024;
       allow update, delete: if false;
     }
   }

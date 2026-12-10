@@ -233,6 +233,53 @@ function pay(order) {
   });
 }
 
+/* ---------- one order per cart, even if the first payment is still settling ---------- */
+// The order we last opened a payment for, so pressing Pay again continues it instead of charging twice.
+const PENDING = 'imprint-pending';
+const getPending = () => { try { return JSON.parse(localStorage.getItem(PENDING) || 'null'); } catch { return null; } };
+const setPending = (p) => (p ? localStorage.setItem(PENDING, JSON.stringify(p)) : localStorage.removeItem(PENDING));
+const signature = (who, list) => JSON.stringify({
+  who, promo: promo ? promo.code : null,
+  items: list.map((it) => [it.id, it.qty, it.design, Object.entries(it.files).map(([k, f]) => [k, f.name, f.size, f.type])]),
+});
+const verify = (orderId, extra) => api('verify-payment', { orderId, ...(extra || {}) });
+
+async function finish(orderId, itemIds) {
+  await busy.done('Payment confirmed', 'Taking you to your order…');
+  await cart.removeMany(itemIds || []);
+  sessionStorage.removeItem(PROMO_KEY);
+  setPending(null);
+  location.href = '/order/?id=' + encodeURIComponent(orderId) + '&new=1';
+}
+
+// A UPI payment waiting for approval on the customer's phone: keep checking for a few minutes.
+let watching = null;
+function watch(p) {
+  clearInterval(watching);
+  const until = Date.now() + 5 * 60e3;
+  watching = setInterval(async () => {
+    if (Date.now() > until) { clearInterval(watching); return; }
+    const v = await verify(p.orderId).catch(() => null);
+    if (v && v.status === 'paid') { clearInterval(watching); busy.creep('Confirming payment', 'One moment…', 60, 95); await finish(p.orderId, p.itemIds); }
+  }, 5000);
+}
+
+// Coming back to the cart after paying in another tab, or after the page closed mid-payment.
+async function checkPending() {
+  const p = getPending(); if (!p) return;
+  const u = await ready;
+  if (!u || u.uid !== p.uid) return;
+  const v = await verify(p.orderId).catch(() => null);
+  if (!v) return;
+  if (v.status === 'paid') {
+    await cart.removeMany(p.itemIds || []); setPending(null); sessionStorage.removeItem(PROMO_KEY);
+    msg(`Your order ${p.orderId} has been paid. `, true);
+    const a = document.createElement('a'); a.className = 'link'; a.href = '/order/?id=' + encodeURIComponent(p.orderId); a.textContent = 'View order';
+    $('pay-msg').appendChild(a);
+  } else if (v.status !== 'unpaid') setPending(null); // expired / cancelled: start fresh next time
+  else if (v.attempting) { msg('Your last payment is still being confirmed by your bank. Please don’t pay again; this page updates by itself.'); watch(p); }
+}
+
 form.addEventListener('submit', async (e) => {
   e.preventDefault(); msg('');
   if (!items.length) return;
@@ -243,11 +290,25 @@ form.addEventListener('submit', async (e) => {
 
   const list = items.slice(); // the exact designs being paid for
   const btn = $('pay'); btn.disabled = true;
+  clearInterval(watching);
   track('checkout', { value: quote(list.reduce((n, i) => n + i.qty, 0), promo).total, currency: 'INR' });
   try {
     busy.creep('Placing your order', 'Saving your order…', 3, 10);
-    await ensureUser();
-    const order = await api('create-order', {
+    const user = await ensureUser();
+    const sig = signature(who, list);
+
+    // Already opened a payment for this cart? Continue that order (same payment) rather than starting a second one.
+    let order = null;
+    const prev = getPending();
+    if (prev && prev.uid === user.uid) {
+      const v = await verify(prev.orderId).catch(() => null);
+      if (v && v.status === 'paid') { await finish(prev.orderId, prev.itemIds); return; }
+      if (v && v.attempting) { busy.hide(); msg('Your last payment is still being confirmed by your bank. Please don’t pay again; this page updates by itself.'); watch(prev); return; }
+      if (v && v.status === 'unpaid' && prev.sig === sig && Date.now() - prev.at < 50 * 60e3) order = prev.order;
+      else setPending(null);
+    }
+
+    if (!order) order = await api('create-order', {
       ...who,
       promoCode: promo ? promo.code : undefined,
       items: list.map((it) => ({
@@ -257,19 +318,23 @@ form.addEventListener('submit', async (e) => {
         }])),
       })),
     });
-    await uploadAll(order.uploads, list);
+    if (!getPending() || getPending().orderId !== order.orderId) {
+      await uploadAll(order.uploads, list);
+      setPending({ orderId: order.orderId, uid: user.uid, sig, at: Date.now(), itemIds: list.map((i) => i.id),
+        order: { orderId: order.orderId, amounts: order.amounts, payment: order.payment } });
+    }
     await busy.done('Order saved', 'Opening secure payment…', 800);
     busy.reset(); busy.creep('Opening payment', 'One moment…', 0, 30);
     const res = await pay(order);
     $('mock').hidden = true;
     if (res.cancelled) { busy.hide(); msg('Payment cancelled. Your cart is still here.'); return; }
     busy.reset(); busy.creep('Confirming payment', 'One moment…', 10, 95);
-    const v = res.paid ? { status: 'paid' } : await api('verify-payment', { orderId: order.orderId, mockPaid: !!res.mockPaid });
-    if (v.status !== 'paid') { busy.hide(); msg('Payment wasn’t completed. Your cart is still here, so you can try again.'); return; }
-    await busy.done('Payment confirmed', 'Taking you to your order…');
-    await cart.clear();
-    sessionStorage.removeItem(PROMO_KEY);
-    location.href = '/order/?id=' + encodeURIComponent(order.orderId) + '&new=1';
+    const v = res.paid ? { status: 'paid' } : await verify(order.orderId, { mockPaid: !!res.mockPaid });
+    if (v.status === 'paid') { await finish(order.orderId, list.map((i) => i.id)); return; }
+    busy.hide();
+    if (v.late) { setPending(null); msg('This order had already expired, but your payment came through. We’ve been told and will sort it out; please don’t pay again.'); return; }
+    if (v.attempting) { msg('Your payment is still being confirmed by your bank. Please don’t pay again; this page updates by itself.'); watch(getPending()); return; }
+    msg('Payment wasn’t completed. Your cart is still here; pressing Pay again continues the same order.');
   } catch (err) {
     console.error(err);
     busy.hide();
@@ -279,3 +344,4 @@ form.addEventListener('submit', async (e) => {
 
 ready.then(paint);
 paint();
+checkPending();

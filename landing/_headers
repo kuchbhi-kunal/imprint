@@ -1,8 +1,24 @@
+# Security headers for every page.
+/*
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Strict-Transport-Security: max-age=31536000
+
+# Private order links (?key=) and reset codes (?oobCode=) never go out in the Referer header.
+/order/*
+  Referrer-Policy: no-referrer
+/reset/*
+  Referrer-Policy: no-referrer
+
 # Let other websites load the footer, including with import (module scripts need CORS).
 /footer.js
   Access-Control-Allow-Origin: *
   Cache-Control: public, max-age=3600
 
+# The admin dashboard: only our own scripts plus Firebase and the two libraries it uses (no eval, no inline scripts).
 /admin/*
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://www.gstatic.com https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://firebasestorage.googleapis.com http://127.0.0.1:9199; font-src 'self'; connect-src 'self' https://*.googleapis.com https://firebasestorage.googleapis.com https://cdnjs.cloudflare.com http://127.0.0.1:9099 http://127.0.0.1:8080 http://127.0.0.1:9199 ws://127.0.0.1:8080; frame-src 'self' https://imprint-shop-91c6c.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'

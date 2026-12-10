@@ -43,7 +43,7 @@ function pdfjs() {
 }
 async function pdfToDataURL(blob, longSide) {
   const lib = await pdfjs();
-  const doc = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+  const doc = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise; // isEvalSupported off: blocks CVE-2024-4367 (malicious PDFs running script)
   const page = await doc.getPage(1), v1 = page.getViewport({ scale: 1 });
   const vp = page.getViewport({ scale: longSide / Math.max(v1.width, v1.height) });
   const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);

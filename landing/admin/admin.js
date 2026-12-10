@@ -59,7 +59,7 @@ async function start() {
   const m = /#order=([A-Z0-9-]+)/.exec(location.hash);
   if (m) openOrder(m[1]);
 }
-const paid = (o) => !['pending_payment', 'cancelled'].includes(o.status);
+const paid = (o) => !['pending_payment', 'cancelled', 'expired'].includes(o.status);
 const cardsIn = (o) => o.items.reduce((n, i) => n + i.qty, 0);
 const dayKey = (d) => new Date(d.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10); // India date
 function days(n) { // the last n days as keys, oldest first (n = 0 → since first order/stat)
@@ -202,7 +202,8 @@ function searchText(v) {
 function paintOrders() {
   const q = searchText($('search').value);
   const list = orders.filter((o) => {
-    const okF = filter === 'all' ? o.status !== 'pending_payment' : filter === 'todo' ? ['paid', 'printing'].includes(o.status) : o.status === filter;
+    const okF = filter === 'all' ? !['pending_payment', 'expired'].includes(o.status) : filter === 'todo' ? ['paid', 'printing'].includes(o.status)
+      : filter === 'pending_payment' ? ['pending_payment', 'expired'].includes(o.status) : o.status === filter;
     if (!okF) return false;
     if (!q) return true;
     return [o.id, o.contact.name, o.contact.phone, o.contact.email, o.address.city, o.address.pincode].join(' ').toLowerCase().includes(q);
@@ -211,7 +212,7 @@ function paintOrders() {
   if (filter === 'todo') list.reverse();
   $('orders-table').querySelector('tbody').innerHTML = list.map((o) => `<tr data-id="${esc(o.id)}">
       <td class="mono">${esc(o.id)}</td><td>${fmtDate(o.paidAt || o.createdAt, true)}</td><td>${esc(o.contact.name)}</td><td>${esc(o.address.city)}</td>
-      <td class="r">${cardsIn(o)}</td><td class="r">${money(o.amounts.total)}</td><td><span class="pill ${o.status}">${STATUS[o.status]}</span>${o.filesMissing ? ' <span class="pill cancelled">files missing</span>' : ''}</td></tr>`).join('');
+      <td class="r">${cardsIn(o)}</td><td class="r">${money(o.amounts.total)}</td><td><span class="pill ${o.status}">${STATUS[o.status]}</span>${o.filesMissing ? ' <span class="pill cancelled">files missing</span>' : ''}${o.payment?.late ? ' <span class="pill cancelled">paid late: refund</span>' : ''}</td></tr>`).join('');
   $('orders-empty').hidden = list.length > 0;
 }
 $('orders-table').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) openOrder(tr.dataset.id); });
@@ -234,10 +235,10 @@ function showFlash() {
 // Which emails the customer has been sent (the server records each one after Resend accepts it).
 // Exact copies of every email are in the Resend dashboard → Emails.
 function emailsPanel(o) {
-  if (o.status === 'pending_payment') return '';
+  if (['pending_payment', 'expired'].includes(o.status)) return '';
   const e = o.emails || {};
   const due = { confirmed: true, shipped: ['shipped', 'delivered'].includes(o.status), delivered: o.status === 'delivered' };
-  const rows = [['confirmed', 'Order confirmed'], ['shipped', 'Shipped'], ['delivered', 'Delivered'], ['link', 'Order link (Find your order)']]
+  const rows = [['confirmed', 'Order confirmed'], ['shipped', 'Shipped'], ['tracking', 'Tracking update'], ['delivered', 'Delivered'], ['link', 'Order link (Find your order)']]
     .filter(([k]) => e[k] || due[k])
     .map(([k, label]) => `<dt>${label}</dt><dd>${e[k] ? `<span class="ok">✓</span> ${fmtDate(e[k], true)}` : '<span class="err">Not sent</span>'}</dd>`);
   return `<div class="panel d-sec"><h3>Emails to customer</h3>
@@ -259,11 +260,15 @@ async function openOrder(id, refresh) {
   const wa = 'https://wa.me/' + c.phone.replace(/\D/g, '');
   $('d-body').innerHTML = `
     ${o.filesMissing ? `<div class="warn-box">Some files didn’t finish uploading: ${esc(o.filesMissing.join(', '))}. Contact the customer for them.</div>` : ''}
-    ${o.status === 'pending_payment' ? '<div class="warn-box">Not paid. The customer left before paying, so nothing needs to be done.</div>' : ''}
+    ${o.payment?.late ? `<div class="warn-box">Payment received after this order was ${esc(o.status)} (Cashfree payment ${esc(o.payment.late.paymentId || '—')}, ${fmtDate(o.payment.late.at, true)}). Refund it in Cashfree${o.status === 'cancelled' ? ', or set the status back to Order placed to fulfil it' : ''}.</div>` : ''}
+    ${o.status === 'pending_payment' ? '<div class="warn-box">Not paid yet. If the customer doesn’t pay, it expires by itself after a day; nothing to do.</div>' : ''}
+    ${o.status === 'expired' ? '<div class="warn-box">Expired: never paid, files deleted. Nothing to do.</div>' : ''}
     <div class="panel d-sec">
       <h3>Status</h3>
       <form id="st-form" class="stack">
-        <select class="input" name="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`).join('')}</select>
+        ${['pending_payment', 'expired'].includes(o.status)
+          ? `<input type="hidden" name="status" value="${o.status}"><p class="note">Status: <b style="color:var(--text)">${STATUS[o.status]}</b>. It changes by itself when payment arrives.</p>`
+          : `<select class="input" name="status">${Object.entries(STATUS).filter(([k]) => !['pending_payment', 'expired'].includes(k)).map(([k, v]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`).join('')}</select>`}
         <div class="grid2">
           <input class="input" name="carrier" placeholder="Courier (e.g. Delhivery)" value="${esc(o.tracking?.carrier || '')}" maxlength="40" />
           <input class="input" name="number" placeholder="Tracking number" value="${esc(o.tracking?.number || '')}" maxlength="60" />
@@ -303,6 +308,7 @@ async function openOrder(id, refresh) {
     const say = (cls, text) => { flash = { id, cls, text, until: Date.now() + 4000 }; showFlash(); }; // survives the live redraws that follow a save
     const url = f.url.value.trim();
     if (url && !/^https:\/\//.test(url)) { say('err', 'Tracking link must start with https://'); return; }
+    if (f.status.value === 'shipped' && !f.number.value.trim()) { say('err', 'Add the tracking number before marking it Shipped.'); return; }
     const patch = {
       tracking: { carrier: f.carrier.value.trim(), number: f.number.value.trim(), url },
       adminNote: f.note.value.trim(), updatedAt: serverTimestamp(),
@@ -313,7 +319,7 @@ async function openOrder(id, refresh) {
       document.activeElement.blur(); await updateDoc(doc(db, 'orders', id), patch);
       // Shipped / Delivered: the server emails the customer (once per status).
       const r = ['shipped', 'delivered'].includes(f.status.value) ? await api('notify-status', { orderId: id }).catch(() => null) : null;
-      say('ok note', r && r.sent ? 'Saved. Customer emailed.' : 'Saved.');
+      say('ok note', r && r.sent ? (r.kind === 'tracking' ? 'Saved. New tracking emailed to the customer.' : 'Saved. Customer emailed.') : 'Saved.');
     }
     catch (err) { console.error(err); say('err', 'Couldn’t save: ' + err.message); } });
   };

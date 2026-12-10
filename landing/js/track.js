@@ -11,7 +11,11 @@ if (GA_ID && !LOCAL) {
   document.head.appendChild(s);
   window.dataLayer = window.dataLayer || [];
   window.gtag = function () { window.dataLayer.push(arguments); };
-  window.gtag('js', new Date()); window.gtag('config', GA_ID);
+  window.gtag('js', new Date());
+  // Never send private bits of the address (order link keys, password-reset codes) to Analytics.
+  const clean = new URL(location.href);
+  for (const k of ['key', 'oobCode', 'apiKey', 'mode', 'continueUrl']) clean.searchParams.delete(k);
+  window.gtag('config', GA_ID, { page_location: clean.href, page_referrer: document.referrer ? new URL(document.referrer).origin + '/' : '' });
 }
 
 // One visit per browser session.

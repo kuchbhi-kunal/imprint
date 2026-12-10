@@ -3,7 +3,7 @@ import { storage } from './fb.js';
 import { ref, getDownloadURL } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js';
 
 export const STATUS = {
-  pending_payment: 'Awaiting payment', paid: 'Order placed', printing: 'Printing', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled',
+  pending_payment: 'Awaiting payment', paid: 'Order placed', printing: 'Printing', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled', expired: 'Expired (not paid)',
 };
 export const FLOW = ['paid', 'printing', 'shipped', 'delivered'];
 export const FILE_LABEL = { front: 'Front artwork', back: 'Back artwork', logo: 'Front logo', blogo: 'Back logo' };
