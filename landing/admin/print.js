@@ -2,6 +2,7 @@
 // at 2× print size (85.6 × 54 mm at 600 dpi = 2022 × 1276 px), square corners, pure white stock.
 // Gives PNGs per side and one PDF (a page per side, exact card size), all made in the browser.
 import { originalUrl, itemImages } from '/js/orders-ui.js';
+import { pdfToDataURL } from '/js/pdf.js';
 
 const C = window.ImprintCard;
 export const MM = { w: 85.6, h: 54 };
@@ -30,27 +31,6 @@ function printCss() {
 }
 
 /* ---------- the customer's files, at full quality ---------- */
-let pdfjsReady;
-function pdfjs() {
-  pdfjsReady = pdfjsReady || new Promise((ok, no) => {
-    const s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-    s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; ok(window.pdfjsLib); };
-    s.onerror = () => { pdfjsReady = null; no(new Error('pdf.js')); };
-    document.head.appendChild(s);
-  });
-  return pdfjsReady;
-}
-async function pdfToDataURL(blob, longSide) {
-  const lib = await pdfjs();
-  const doc = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise; // isEvalSupported off: blocks CVE-2024-4367 (malicious PDFs running script)
-  const page = await doc.getPage(1), v1 = page.getViewport({ scale: 1 });
-  const vp = page.getViewport({ scale: longSide / Math.max(v1.width, v1.height) });
-  const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
-  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-  await page.render({ canvasContext: g, viewport: vp }).promise;
-  return c.toDataURL('image/png');
-}
 // Originals for print (PDFs drawn at full size). Falls back to the preview if an original can't be read.
 async function printImages(item) {
   const out = {}, previews = await itemImages(item);
@@ -58,7 +38,7 @@ async function printImages(item) {
     try {
       const u = await originalUrl(f); if (!u) throw new Error('missing');
       const blob = await fetchBlob(u);
-      out[k] = f.type === 'application/pdf' ? await pdfToDataURL(blob, k === 'front' || k === 'back' ? PX.w * 1.25 : 1400) : await blobToDataURL(blob);
+      out[k] = f.type === 'application/pdf' ? await pdfToDataURL(new Uint8Array(await blob.arrayBuffer()), k === 'front' || k === 'back' ? PX.w * 1.25 : 1400, '#fff') : await blobToDataURL(blob);
     } catch (e) {
       console.warn('print: using preview for', k, e);
       if (previews[k]) out[k] = await blobToDataURL(await fetchBlob(previews[k])).catch(() => null);
