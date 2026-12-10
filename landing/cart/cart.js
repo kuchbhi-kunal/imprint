@@ -73,15 +73,21 @@ function setPromo(p, label) {
   promoMsg(`<b>${p.code}</b> applied: ${label}. <button class="link note" type="button" data-remove-promo>Remove</button>`, true);
   paint();
 }
-$('promo-open').addEventListener('click', () => { $('promo-open').hidden = true; $('promo-form').hidden = false; $('promo-code').focus(); });
+let warmed = false;
+$('promo-open').addEventListener('click', () => {
+  $('promo-open').hidden = true; $('promo-form').hidden = false; $('promo-code').focus();
+  if (!warmed) { warmed = true; fetch('/.netlify/functions/check-promo', { method: 'POST', body: '{"warm":true}' }).catch(() => {}); }
+});
 // Not a <form>: it sits inside the checkout form, so Enter here applies the code instead of paying.
 async function applyPromo() {
   const code = $('promo-code').value.trim();
   if (!code) return;
-  const b = $('promo-apply'); b.disabled = true;
+  const b = $('promo-apply');
+  if (b.disabled) return;
+  b.disabled = true; b.classList.add('loading'); b.setAttribute('aria-busy', 'true'); promoMsg('');
   try { await ready; const r = await api('check-promo', { code }); setPromo(r.promo, r.label); $('promo-code').value = ''; }
   catch (err) { promoMsg(err.message, false); }
-  finally { b.disabled = false; }
+  finally { b.disabled = false; b.classList.remove('loading'); b.removeAttribute('aria-busy'); }
 }
 $('promo-apply').addEventListener('click', applyPromo);
 $('promo-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyPromo(); } });
@@ -147,11 +153,17 @@ const busy = {
     this.timer = setInterval(() => { p += (to - p) * 0.08; this.pct(p); }, 250);
   },
   stop() { clearInterval(this.timer); this.timer = null; },
-  // Payment confirmed: close the ring, draw the tick, then carry on.
-  done(title, text) {
+  // A step finished: close the ring, draw the tick, then carry on.
+  done(title, text, ms = 1100) {
     this.stop(); this.show(title, text, 100);
     $('busy-ring').classList.add('done');
-    return new Promise((ok) => setTimeout(ok, 1100));
+    return new Promise((ok) => setTimeout(ok, ms));
+  },
+  // Start an empty ring for the next step, without animating backwards.
+  reset() {
+    const arc = $('busy-arc'); arc.style.transition = 'none';
+    $('busy-ring').classList.remove('done'); this.pct(0);
+    void arc.getBoundingClientRect(); arc.style.transition = '';
   },
 };
 
@@ -246,11 +258,12 @@ form.addEventListener('submit', async (e) => {
       })),
     });
     await uploadAll(order.uploads, list);
-    busy.show('Almost there', 'Opening payment…', 88);
+    await busy.done('Order saved', 'Opening secure payment…', 800);
+    busy.reset(); busy.creep('Opening payment', 'One moment…', 0, 30);
     const res = await pay(order);
     $('mock').hidden = true;
     if (res.cancelled) { busy.hide(); msg('Payment cancelled. Your cart is still here.'); return; }
-    busy.creep('Confirming payment', 'One moment…', 90, 98);
+    busy.reset(); busy.creep('Confirming payment', 'One moment…', 10, 95);
     const v = res.paid ? { status: 'paid' } : await api('verify-payment', { orderId: order.orderId, mockPaid: !!res.mockPaid });
     if (v.status !== 'paid') { busy.hide(); msg('Payment wasn’t completed. Your cart is still here, so you can try again.'); return; }
     await busy.done('Payment confirmed', 'Taking you to your order…');
