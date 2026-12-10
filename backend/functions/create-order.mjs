@@ -44,7 +44,7 @@ export default async (req) => {
     return fail(502, 'Payments are unavailable right now. Please try again in a minute.');
   }
 
-  await db().collection('orders').doc(id).set({
+  const writes = [db().collection('orders').doc(id).set({
     uid: user.uid,
     guest: user.firebase?.sign_in_provider === 'anonymous',
     status: 'pending_payment',
@@ -55,15 +55,16 @@ export default async (req) => {
     amounts,
     payment: { provider: 'cashfree', cfOrderId: pay.cfOrderId, mode: pay.mock ? 'mock' : cfMode(), mock: !!pay.mock },
     statusHistory: [{ status: 'pending_payment', at: new Date().toISOString() }],
-  });
+  })];
 
   // Remember contact + address for next time (signed-in, non-guest accounts).
   if (user.firebase?.sign_in_provider !== 'anonymous') {
-    await db().collection('users').doc(user.uid).set({
+    writes.push(db().collection('users').doc(user.uid).set({
       name: order.contact.name, phone: order.contact.phone, email: order.contact.email,
       address: order.address, updatedAt: FieldValue.serverTimestamp(),
-    }, { merge: true });
+    }, { merge: true }));
   }
+  await Promise.all(writes); // order + saved profile at the same time
 
   return json(200, {
     orderId: id,

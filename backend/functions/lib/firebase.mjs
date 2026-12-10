@@ -24,7 +24,12 @@ function app() {
 }
 
 export const auth = () => getAuth(app());
-export const db = () => getFirestore(app());
+// REST instead of gRPC: functions start cold often, and gRPC's connection setup costs ~1s each time.
+let firestore;
+export const db = () => {
+  if (!firestore) { firestore = getFirestore(app()); if (!usingEmulators) firestore.settings({ preferRest: true }); } // the emulator needs gRPC
+  return firestore;
+};
 export const bucket = () => getStorage(app()).bucket();
 export { FieldValue };
 

@@ -134,7 +134,14 @@ form.addEventListener('input', (e) => e.target.classList.remove('bad'));
 const msg = (t) => { $('pay-msg').textContent = t || ''; $('pay-msg').hidden = !t; };
 const busy = {
   show(title, text, pct) { $('busy-title').textContent = title; $('busy-text').textContent = text; $('busy-bar').style.width = (pct || 0) + '%'; $('busy').classList.add('open'); },
-  hide() { $('busy').classList.remove('open'); $('mock').hidden = true; },
+  hide() { this.stop(); $('busy').classList.remove('open'); $('mock').hidden = true; },
+  // Slowly move the bar from `from` towards `to` while we wait, so it never looks stuck.
+  creep(title, text, from, to) {
+    this.stop(); let pct = from;
+    this.show(title, text, pct);
+    this.timer = setInterval(() => { pct += (to - pct) * 0.08; $('busy-bar').style.width = pct + '%'; }, 250);
+  },
+  stop() { clearInterval(this.timer); this.timer = null; },
 };
 
 function uploadAll(plan, list) {
@@ -154,6 +161,7 @@ function uploadAll(plan, list) {
     task.on('state_changed', (s) => {
       done[i] = s.bytesTransferred;
       const pct = done.reduce((a, b) => a + b, 0) / total;
+      busy.stop();
       busy.show('Uploading your designs', `${Math.round(pct * 100)}% · original files, full quality`, 10 + pct * 75);
     }, no, ok);
   })));
@@ -182,8 +190,23 @@ function pay(order) {
   return loadCashfree().then(async () => {
     busy.hide();
     const cashfree = window.Cashfree({ mode: p.mode === 'production' ? 'production' : 'sandbox' });
-    const r = (await cashfree.checkout({ paymentSessionId: p.sessionId, redirectTarget: '_modal' })) || {};
-    return { message: r.error && r.error.message };
+    // UPI by QR code: the customer pays on their phone and Cashfree's window may not notice.
+    // So while it's open, check with the server every few seconds and continue as soon as the payment lands.
+    let open = true;
+    const paidWhileOpen = new Promise((ok) => {
+      const tick = async () => {
+        if (!open) return;
+        const v = await api('verify-payment', { orderId: order.orderId }).catch(() => null);
+        if (v && v.status === 'paid') { open = false; ok({ paid: true }); return; }
+        setTimeout(tick, 3000);
+      };
+      setTimeout(tick, 4000);
+    });
+    const closed = cashfree.checkout({ paymentSessionId: p.sessionId, redirectTarget: '_modal' })
+      .then((r) => ({ message: r && r.error && r.error.message }));
+    const res = await Promise.race([paidWhileOpen, closed]);
+    open = false;
+    return res;
   });
 }
 
@@ -199,7 +222,7 @@ form.addEventListener('submit', async (e) => {
   const btn = $('pay'); btn.disabled = true;
   track('checkout', { value: quote(list.reduce((n, i) => n + i.qty, 0), promo).total, currency: 'INR' });
   try {
-    busy.show('Placing your order', 'Saving your order…', 5);
+    busy.creep('Placing your order', 'Saving your order…', 3, 10);
     await ensureUser();
     const order = await api('create-order', {
       ...who,
@@ -217,7 +240,7 @@ form.addEventListener('submit', async (e) => {
     $('mock').hidden = true;
     if (res.cancelled) { busy.hide(); msg('Payment cancelled. Your cart is still here.'); return; }
     busy.show('Confirming payment', 'One moment…', 95);
-    const v = await api('verify-payment', { orderId: order.orderId, mockPaid: !!res.mockPaid });
+    const v = res.paid ? { status: 'paid' } : await api('verify-payment', { orderId: order.orderId, mockPaid: !!res.mockPaid });
     if (v.status !== 'paid') { busy.hide(); msg('Payment wasn’t completed. Your cart is still here, so you can try again.'); return; }
     await cart.clear();
     sessionStorage.removeItem(PROMO_KEY);

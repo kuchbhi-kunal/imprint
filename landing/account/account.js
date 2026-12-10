@@ -140,6 +140,14 @@ async function show(u) {
   if (!member && !list.length) { forceAuth = true; show(u); } // a guest with nothing to show: just offer sign-in
 }
 
-setTab('in');
+// /account/?create=1 (e.g. "Create account" on a guest's order page) opens straight on the sign-up form.
+const wantsCreate = new URLSearchParams(location.search).get('create') === '1';
+setTab(wantsCreate ? 'up' : 'in');
+if (wantsCreate) forceAuth = true;
 if (!SHOP_OPEN) show(null);
-onUser((u) => { if (busy) return; if (!forceAuth || isMember(u)) { if (isMember(u)) forceAuth = false; show(u); } });
+let shown = false;
+onUser((u) => {
+  if (busy) return;
+  if (isMember(u)) forceAuth = false;
+  if (!forceAuth || isMember(u) || !shown) { shown = true; show(u); }
+});
