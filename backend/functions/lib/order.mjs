@@ -142,12 +142,11 @@ export async function markPaid(orderId, payment) {
     if (!snap.exists) return { status: 'missing' };
     const o = snap.data();
     if (o.status !== 'pending_payment') return { status: o.status, already: true, order: o };
-    if (payment.razorpayOrderId && o.payment?.razorpayOrderId !== payment.razorpayOrderId) return { status: 'mismatch' };
     tx.update(ref, {
       status: 'paid',
       paidAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
-      'payment.razorpayPaymentId': payment.razorpayPaymentId || null,
+      'payment.paymentId': payment.paymentId || null,
       'payment.method': payment.method || null,
       'payment.via': payment.via,
       statusHistory: FieldValue.arrayUnion({ status: 'paid', at: new Date().toISOString() }),

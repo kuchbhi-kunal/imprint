@@ -1,5 +1,5 @@
 // One order: status, designs, totals and address. Readable by the person who placed it (and admins).
-import { ready, db } from '/js/fb.js';
+import { ready, db, api } from '/js/fb.js';
 import { SUPPORT_EMAIL } from '/js/config.js';
 import { money } from '/js/pricing.js';
 import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
@@ -16,10 +16,16 @@ async function main() {
   if (u && /^IMP-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(id)) {
     try { const s = await getDoc(doc(db, 'orders', id)); if (s.exists()) o = s.data(); } catch (_) { /* not theirs */ }
   }
+  // Back from a payment redirect (e.g. inside an in-app browser): confirm with the server, then clear the cart.
+  if (o && o.status === 'pending_payment') {
+    const v = await api('verify-payment', { orderId: id }).catch(() => null);
+    if (v && v.status === 'paid') { try { o = (await getDoc(doc(db, 'orders', id))).data(); } catch (_) {} }
+  }
+  if (o && o.status !== 'pending_payment' && params.get('new') === '1') import('/js/cart.js').then((c) => c.clear()).catch(() => {});
   $('loading').hidden = true;
   if (!o) { $('nope').hidden = false; return; }
   $('view').hidden = false;
-  $('thanks').hidden = params.get('new') !== '1';
+  $('thanks').hidden = params.get('new') !== '1' || o.status === 'pending_payment';
   if (params.get('new') === '1') history.replaceState(null, '', '/order/?id=' + encodeURIComponent(id));
 
   $('o-id').textContent = id;

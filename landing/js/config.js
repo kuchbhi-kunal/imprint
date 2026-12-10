@@ -20,7 +20,17 @@ export const SHOP_OPEN = !!FIREBASE.apiKey; // until Firebase is set up, the car
 // While false, the live site's checkout says "Ordering opens soon" and the cart stays saved.
 // On localhost it's always on, using the mock payment screen.
 const PAYMENTS_LIVE = false;
-export const PAYMENTS_ON = LOCAL || PAYMENTS_LIVE;
+// Admins can test checkout before launch: open /cart/?testpay=1 once on a device (turn off with ?testpay=0).
+// The server only lets admins pay while Cashfree is on test keys, so this can't be used by anyone else.
+const TEST_PAY = (() => {
+  try {
+    const t = new URLSearchParams(location.search).get('testpay');
+    if (t === '1') localStorage.setItem('imprint-testpay', '1');
+    if (t === '0') localStorage.removeItem('imprint-testpay');
+    return localStorage.getItem('imprint-testpay') === '1';
+  } catch (_) { return false; }
+})();
+export const PAYMENTS_ON = LOCAL || PAYMENTS_LIVE || TEST_PAY;
 
 // Google Analytics 4 measurement id (G-XXXXXXX), optional. Leave empty to skip.
 export const GA_ID = 'G-X3V9PF3Q63';

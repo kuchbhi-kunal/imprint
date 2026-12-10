@@ -7,8 +7,8 @@ The website (`landing/`) stays static on Netlify. Ordering adds:
 | Sign-in (Google, email + password with a mobile number, hidden guest accounts) | Firebase Auth | free |
 | Orders, customers, daily counters | Firestore | free tier |
 | Original print files + previews | Firebase Storage | free up to 5 GB (Blaze plan) |
-| Pricing, Razorpay, marking orders paid | Netlify Functions (`backend/functions`) | free tier |
-| Payments | Razorpay | ~2% per payment |
+| Pricing, payments, marking orders paid | Netlify Functions (`backend/functions`) | free tier |
+| Payments | Cashfree | ~2% per payment (0% on the new-merchant offer) |
 | New-order email to you | Resend | free (3,000/month) |
 
 Prices live in `landing/js/pricing.js`. The server charges from that file, so a browser can't change the amount.
@@ -16,9 +16,9 @@ Prices live in `landing/js/pricing.js`. The server charges from that file, so a 
 ## How an order flows
 
 1. **Builder → cart.** The design settings and the customer's *original* files are kept in the browser (IndexedDB) until checkout.
-2. **Checkout.** The browser signs in as a guest if needed, and `create-order` checks the cart, prices it and saves the order as `pending_payment`. It then opens a Razorpay order.
+2. **Checkout.** The browser signs in as a guest if needed, and `create-order` checks the cart, prices it and saves the order as `pending_payment`. It then opens a Cashfree order.
 3. **Upload.** The browser uploads each original file (never resized) plus a preview to `orders/{orderId}/{item}/…`. Only that buyer can upload, and only while the order is unpaid.
-4. **Pay.** Razorpay Checkout. `verify-payment` checks the signature and marks the order `paid`. The `razorpay-webhook` does the same if the buyer closes the tab. Either way the order is marked paid exactly once, and you get an email.
+4. **Pay.** Cashfree's checkout popup. `verify-payment` asks Cashfree whether the order is paid (and for how much) and marks it `paid`. The signed `cashfree-webhook` does the same if the buyer closes the tab. Either way the order is marked paid exactly once, and you get an email.
 5. **You.** `/admin` → Orders → open the order → **Download** each original file. Set the status (Printing → Shipped with tracking → Delivered); the customer sees it on their order page.
 
 ## Run it locally (no accounts needed)
@@ -60,17 +60,19 @@ Site settings → Environment variables:
 | `FIREBASE_CLIENT_EMAIL` | `client_email` from the key file |
 | `FIREBASE_PRIVATE_KEY` | `private_key` from the key file (the whole `-----BEGIN…` block) |
 | `FIREBASE_STORAGE_BUCKET` | e.g. `your-project.firebasestorage.app` |
-| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Razorpay → Settings → API keys (start with test keys) |
-| `RAZORPAY_WEBHOOK_SECRET` | the secret you type when creating the webhook |
+| `CASHFREE_APP_ID` / `CASHFREE_SECRET_KEY` | Cashfree → Developers → API keys (start with test keys) |
+| `CASHFREE_ENV` | `sandbox` with test keys, `production` with live keys |
 | `RESEND_API_KEY` | resend.com → API keys |
 | `ADMIN_EMAIL` | where new-order emails go (with Resend's test sender it must be your Resend login email) |
 
 Never set `PAYMENTS_MODE` on Netlify. Mock payments also need the emulators, so they can't switch on live anyway.
 
-### 3. Razorpay
-1. Sign up and get **test** keys first. Place an order on the live site with a test card or UPI to check the whole flow.
-2. Settings → Webhooks → add `https://imprint.3ambuilds.com/.netlify/functions/razorpay-webhook`, events `payment.captured` and `order.paid`, with a secret (→ `RAZORPAY_WEBHOOK_SECRET`).
-3. To accept real payments, finish KYC. Razorpay checks the site has Terms, Privacy, Refund, Shipping and Contact pages.
+### 3. Cashfree
+1. Get **test** keys first (`CASHFREE_ENV=sandbox`). Place an order on the live site with a test card or UPI to check the whole flow.
+2. Each order tells Cashfree where to send its webhook (`/.netlify/functions/cashfree-webhook`), signed with your secret key, so no webhook secret is needed. You can also add that URL under Developers → Webhooks.
+3. Whitelist `imprint.3ambuilds.com` in Cashfree (Developers → Whitelisting) or the checkout won't open on live.
+4. To accept real payments, finish KYC, switch to live keys and set `CASHFREE_ENV=production`. Cashfree checks the site has Terms, Privacy, Refund, Shipping and Contact pages.
+5. Then set `PAYMENTS_LIVE = true` in `landing/js/config.js`.
 
 ### 4. Make yourself admin
 Sign in on the site (Google or email), open `/admin`, and it shows your user id. In Firestore, create collection `admins` → document with that id (any field, e.g. `label: "me"`).

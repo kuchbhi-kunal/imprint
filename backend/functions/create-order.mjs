@@ -1,16 +1,22 @@
 // POST /.netlify/functions/create-order
 // Checks the cart, prices it on the server, saves the order as "pending_payment",
-// opens a Razorpay order, and says where each design file should be uploaded.
+// opens a Cashfree payment for it, and says where each design file should be uploaded.
 import { db, userFrom, FieldValue, today } from './lib/firebase.mjs';
 import { json, fail, readJson } from './lib/http.mjs';
 import { cleanOrder, newOrderId, uploadPlan, Bad } from './lib/order.mjs';
-import { createRazorpayOrder, publicKeyId, mockPayments } from './lib/razorpay.mjs';
+import { createPayment, cfMode, mockPayments } from './lib/cashfree.mjs';
 import { quote } from '../../landing/js/pricing.js';
 
 export default async (req) => {
   if (req.method !== 'POST') return fail(405, 'POST only');
   const user = await userFrom(req);
   if (!user) return fail(401, 'Please refresh the page and try again.');
+
+  // With test (sandbox) keys, only admins can check out, so nobody can place a free order with a test card.
+  if (cfMode() === 'sandbox' && !mockPayments) {
+    const admin = await db().collection('admins').doc(user.uid).get();
+    if (!admin.exists) return fail(403, 'Ordering opens soon. Your cart is saved on this device.');
+  }
 
   let order;
   try { order = cleanOrder(await readJson(req)); }
@@ -21,9 +27,9 @@ export default async (req) => {
   const id = newOrderId();
   const uploads = uploadPlan(id, order.items);
 
-  let rp;
+  let pay;
   try {
-    rp = await createRazorpayOrder({ amountPaise: amounts.total * 100, receipt: id, notes: { orderId: id } });
+    pay = await createPayment({ orderId: id, amount: amounts.total, uid: user.uid, contact: order.contact });
   } catch (e) {
     console.error(e);
     return fail(502, 'Payments are unavailable right now. Please try again in a minute.');
@@ -38,7 +44,7 @@ export default async (req) => {
     day: today(),
     ...order,
     amounts,
-    payment: { provider: 'razorpay', razorpayOrderId: rp.id, mock: !!rp.mock },
+    payment: { provider: 'cashfree', cfOrderId: pay.cfOrderId, mode: pay.mock ? 'mock' : cfMode(), mock: !!pay.mock },
     statusHistory: [{ status: 'pending_payment', at: new Date().toISOString() }],
   });
 
@@ -54,6 +60,6 @@ export default async (req) => {
     orderId: id,
     amounts,
     uploads,
-    payment: { keyId: publicKeyId(), razorpayOrderId: rp.id, amountPaise: amounts.total * 100, mock: mockPayments },
+    payment: { sessionId: pay.sessionId, mode: cfMode(), mock: !!pay.mock },
   });
 };

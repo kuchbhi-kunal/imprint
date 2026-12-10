@@ -1,5 +1,5 @@
 // Cart + checkout: list the designs, take contact and address, then
-// create the order on the server → upload the original files → pay with Razorpay → confirm.
+// create the order on the server → upload the original files → pay with Cashfree → confirm on the server.
 import * as cart from '/js/cart.js';
 import { quote, money } from '/js/pricing.js';
 import { track } from '/js/track.js';
@@ -123,39 +123,32 @@ function uploadAll(plan, list) {
   })));
 }
 
-function loadRazorpay() {
-  if (window.Razorpay) return Promise.resolve();
+function loadCashfree() {
+  if (window.Cashfree) return Promise.resolve();
   return new Promise((ok, no) => {
-    const s = document.createElement('script'); s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    const s = document.createElement('script'); s.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
     s.onload = ok; s.onerror = () => no(new Error('Couldn’t load the payment window. Check your connection and try again.'));
     document.head.appendChild(s);
   });
 }
 
-// Resolves with Razorpay's success fields, or null if the buyer closed the window.
-function pay(order, contact) {
+// Opens the payment window. Resolves when it closes (paid or not); the server then asks Cashfree what happened.
+function pay(order) {
   const p = order.payment;
   if (p.mock) {
     return new Promise((ok) => {
       busy.show('Test payment', `${money(order.amounts.total)} for order ${order.orderId}`, 90);
       $('mock').hidden = false;
-      $('mock-pay').onclick = () => ok({ razorpay_order_id: p.razorpayOrderId, razorpay_payment_id: 'pay_mock_' + Date.now(), razorpay_signature: 'mock' });
-      $('mock-cancel').onclick = () => ok(null);
+      $('mock-pay').onclick = () => ok({ mockPaid: true });
+      $('mock-cancel').onclick = () => ok({ cancelled: true });
     });
   }
-  return loadRazorpay().then(() => new Promise((ok) => {
+  return loadCashfree().then(async () => {
     busy.hide();
-    const rzp = new window.Razorpay({
-      key: p.keyId, order_id: p.razorpayOrderId, amount: p.amountPaise, currency: 'INR',
-      name: 'imprint', description: 'Order ' + order.orderId,
-      prefill: { name: contact.name, contact: '+91' + contact.phone, email: contact.email },
-      notes: { orderId: order.orderId }, theme: { color: '#111111' },
-      handler: ok,
-      modal: { ondismiss: () => ok(null), confirm_close: true },
-    });
-    rzp.on('payment.failed', (r) => msg((r.error && r.error.description) || 'Payment failed. Please try again.'));
-    rzp.open();
-  }));
+    const cashfree = window.Cashfree({ mode: p.mode === 'production' ? 'production' : 'sandbox' });
+    const r = (await cashfree.checkout({ paymentSessionId: p.sessionId, redirectTarget: '_modal' })) || {};
+    return { message: r.error && r.error.message };
+  });
 }
 
 form.addEventListener('submit', async (e) => {
@@ -183,11 +176,12 @@ form.addEventListener('submit', async (e) => {
     });
     await uploadAll(order.uploads, list);
     busy.show('Almost there', 'Opening payment…', 88);
-    const res = await pay(order, who.contact);
-    if (!res) { busy.hide(); msg('Payment cancelled. Your cart is still here.'); return; }
-    busy.show('Confirming payment', 'One moment…', 95);
+    const res = await pay(order);
     $('mock').hidden = true;
-    await api('verify-payment', { orderId: order.orderId, ...res });
+    if (res.cancelled) { busy.hide(); msg('Payment cancelled. Your cart is still here.'); return; }
+    busy.show('Confirming payment', 'One moment…', 95);
+    const v = await api('verify-payment', { orderId: order.orderId, mockPaid: !!res.mockPaid });
+    if (v.status !== 'paid') { busy.hide(); msg('Payment wasn’t completed. Your cart is still here, so you can try again.'); return; }
     await cart.clear();
     location.href = '/order/?id=' + encodeURIComponent(order.orderId) + '&new=1';
   } catch (err) {

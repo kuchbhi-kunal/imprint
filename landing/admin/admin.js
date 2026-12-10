@@ -266,7 +266,7 @@ async function openOrder(id, refresh) {
       <h3>Payment</h3>
       <dl class="kv"><dt>Cards</dt><dd>${o.amounts.cards} × ${money(o.amounts.each)} = ${money(o.amounts.subtotal)}</dd>
       <dt>Shipping</dt><dd>${o.amounts.shipping ? money(o.amounts.shipping) : 'Free'}</dd><dt>Total</dt><dd><b>${money(o.amounts.total)}</b></dd>
-      <dt>Razorpay</dt><dd class="note">${esc(o.payment.razorpayPaymentId || '—')} · ${esc(o.payment.razorpayOrderId)}${o.payment.mock ? ' · test' : ''}</dd></dl>
+      <dt>${o.payment.provider === 'razorpay' ? 'Razorpay' : 'Cashfree'}</dt><dd class="note">${esc(o.payment.paymentId || o.payment.razorpayPaymentId || '—')}${o.payment.method ? ' · ' + esc(o.payment.method) : ''}${o.payment.mock ? ' · test' : o.payment.mode === 'sandbox' ? ' · sandbox' : ''}</dd></dl>
     </div>
     <div class="panel d-sec"><h3>History</h3><ul class="timeline">${(o.statusHistory || []).slice().reverse().map((h) => `<li><b>${STATUS[h.status] || h.status}</b> · ${fmtDate(h.at, true)}</li>`).join('')}</ul></div>`;
 
