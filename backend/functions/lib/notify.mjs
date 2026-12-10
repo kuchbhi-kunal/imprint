@@ -110,3 +110,14 @@ export async function emailCustomer(kind, id, o) {
   if (!msg) return false;
   return send({ to: o.contact.email, subject: msg.subject, html: shell(msg.title, msg.body), replyTo: process.env.SUPPORT_EMAIL || undefined });
 }
+
+/* ---------- password reset (sent by us, from the verified domain, so it doesn't land in spam) ---------- */
+export async function emailPasswordReset(to, link) {
+  return send({
+    to, replyTo: process.env.SUPPORT_EMAIL, subject: 'Reset your imprint password',
+    html: shell('Reset your password', `
+      <p style="margin:0;color:#555">Someone (hopefully you) asked to reset the password for your imprint account, ${esc(to)}.</p>
+      ${button(esc(link), 'Choose a new password')}
+      <p style="margin:16px 0 0;color:#888;font-size:13px">The link works once and expires in an hour. If you didn't ask for this, you can ignore this email; your password stays the same.</p>`),
+  });
+}

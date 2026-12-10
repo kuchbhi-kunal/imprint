@@ -5,7 +5,7 @@ export const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 // the security rules (backend/firestore.rules, backend/storage.rules) are what protect the data.
 const LIVE_FIREBASE = {
   apiKey: 'AIzaSyAlmOFlbRhNi1oSRhQQZ9jHUJlo6bAFj8w',
-  authDomain: 'imprint-shop-91c6c.firebaseapp.com',
+  authDomain: location.hostname === 'imprint.3ambuilds.com' ? 'imprint.3ambuilds.com' : 'imprint-shop-91c6c.firebaseapp.com',
   projectId: 'imprint-shop-91c6c',
   storageBucket: 'imprint-shop-91c6c.firebasestorage.app',
   messagingSenderId: '556076807737',

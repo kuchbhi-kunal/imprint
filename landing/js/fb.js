@@ -4,7 +4,6 @@ import {
   getAuth, connectAuthEmulator, onAuthStateChanged, signInAnonymously, signOut as fbSignOut,
   createUserWithEmailAndPassword, signInWithEmailAndPassword, linkWithCredential, EmailAuthProvider,
   GoogleAuthProvider, signInWithPopup, linkWithPopup, signInWithCredential, updateProfile, updatePassword,
-  sendPasswordResetEmail,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import { getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { getStorage, connectStorageEmulator } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js';
@@ -121,8 +120,7 @@ export async function signIn(email, password) {
 // Always says the same thing, so nobody can probe which emails have accounts.
 export async function resetPassword(email) {
   if (!validEmail(email)) throw new Error('Enter your email address first.');
-  try { await sendPasswordResetEmail(auth, String(email).trim().toLowerCase()); }
-  catch (e) { if (['auth/too-many-requests', 'auth/network-request-failed'].includes(e.code)) throw authError(e); }
+  await api('reset-password', { email: String(email).trim().toLowerCase() }); // sent by us from 3ambuilds.com
 }
 
 export async function signInWithGoogle() {

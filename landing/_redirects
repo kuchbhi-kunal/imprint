@@ -1,2 +1,6 @@
 /shop    /    301
 /shop/*  /    301
+# Google sign-in runs on our own domain: Firebase's sign-in helper pages are served
+# from here, so Google shows imprint.3ambuilds.com instead of the firebaseapp.com address.
+/__/auth/*  https://imprint-shop-91c6c.firebaseapp.com/__/auth/:splat  200!
+/__/firebase/*  https://imprint-shop-91c6c.firebaseapp.com/__/firebase/:splat  200!
