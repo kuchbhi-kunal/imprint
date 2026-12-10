@@ -36,4 +36,4 @@ export const PAYMENTS_ON = LOCAL || PAYMENTS_LIVE || TEST_PAY;
 export const GA_ID = 'G-X3V9PF3Q63';
 
 // Where customers reach you (password resets, order questions). Shown on the account and order pages.
-export const SUPPORT_EMAIL = 'support@3ambuilds.com';
+export const SUPPORT_EMAIL = 'contact@3ambuilds.com';
