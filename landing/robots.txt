@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /cart/
+Disallow: /order/
+Disallow: /account/
+Disallow: /reset/
+
+Sitemap: https://imprint.3ambuilds.com/sitemap.xml
