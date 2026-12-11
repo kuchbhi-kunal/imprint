@@ -65,8 +65,14 @@
 
     <section class="auth" id="bad-box" hidden style="text-align:center">
       <h1>This link has expired</h1>
-      <p class="muted">Reset links work once and last an hour. Ask for a new one from the sign-in page.</p>
-      <a class="primary" href="/account/">Back to sign in</a>
+      <p class="muted">Reset links work once and last an hour. Enter your email and we’ll send a new one.</p>
+      <form id="again-form" class="stack" novalidate style="margin-top:20px;text-align:left">
+        <input class="input" name="email" type="email" aria-label="Email" placeholder="Email" autocomplete="email" inputmode="email" maxlength="120" required />
+        <p class="err" id="again-msg" role="alert" hidden></p>
+        <button class="primary" type="submit" id="again-go">Send a new link</button>
+      </form>
+      <p class="ok" id="again-ok" role="status" hidden style="margin-top:20px"></p>
+      <a class="link note" href="/account/" style="display:inline-block;margin-top:18px">Back to sign in</a>
     </section>
   </main>
 

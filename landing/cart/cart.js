@@ -32,7 +32,7 @@ async function paint() {
     const el = document.createElement('article');
     el.className = 'item';
     el.innerHTML = `
-      <div><div class="card-slot"></div><p class="flip-hint">Tap to flip</p></div>
+      <div><div class="card-slot"></div><button type="button" class="flip-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>Flip card</button></div>
       <div class="item-info">
         <div class="item-foot">
           <div class="stepper">${it.qty > 1 ? '<button type="button" data-q="-1" aria-label="Fewer">−</button>' : '<button type="button" data-remove aria-label="Remove from cart" class="trash"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5L18 7"/><path d="M9 7V4.5h6V7"/></svg></button>'}<output>${it.qty}</output><button type="button" data-q="1" aria-label="More">+</button></div>
@@ -40,7 +40,9 @@ async function paint() {
         </div>
         <button type="button" class="link note" data-remove>Remove</button>
       </div>`;
-    el.querySelector('.card-slot').appendChild(C.flipCard(it.design, imgs));
+    const mini = C.flipCard(it.design, imgs);
+    el.querySelector('.card-slot').appendChild(mini);
+    el.querySelector('.flip-hint').addEventListener('click', () => mini.classList.toggle('flipped'));
     el.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => cart.setQty(it.id, it.qty + Number(b.dataset.q))));
     el.querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', () => cart.remove(it.id)));
     box.appendChild(el);

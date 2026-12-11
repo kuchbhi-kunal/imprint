@@ -1,5 +1,5 @@
 // Our own "choose a new password" page. The reset email links here with ?oobCode=…
-import { auth } from '/js/fb.js';
+import { auth, resetPassword } from '/js/fb.js';
 import { spin } from '/js/spin.js';
 import { verifyPasswordResetCode, confirmPasswordReset } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 
@@ -34,6 +34,24 @@ form.addEventListener('submit', async (e) => {
     catch (err) {
       if (['auth/expired-action-code', 'auth/invalid-action-code'].includes(err.code)) show('bad-box');
       else $('msg').textContent = err.code === 'auth/weak-password' ? 'Pick a stronger password.' : 'Couldn’t save it. Please try again.';
+    }
+  });
+});
+
+// Expired link: send a fresh one without going back to the sign-in page.
+// Same reply whether or not the email has an account (nobody can probe for accounts).
+$('again-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target, err = $('again-msg');
+  err.hidden = true;
+  await spin($('again-go'), async () => {
+    try {
+      await resetPassword(f.elements.email.value);
+      f.hidden = true;
+      $('again-ok').textContent = 'If that email has an account, a new link is on its way. Check your inbox (and spam) in a minute.';
+      $('again-ok').hidden = false;
+    } catch (x) {
+      err.textContent = x.message || 'Couldn’t send it. Please try again.'; err.hidden = false;
     }
   });
 });

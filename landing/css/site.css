@@ -140,6 +140,15 @@ main.legal { max-width: 720px; }
 .legal li + li { margin-top: 6px; }
 .legal .contact-box { margin-top: 16px; display: grid; gap: 14px; }
 .legal .contact-box p { margin: 0; color: var(--text); display: flex; flex-direction: column; gap: 2px; }
+/* Contact page: three ways to reach us, each a big tappable row */
+.contact-page .lead { margin: 10px 0 28px; font-size: 17px; color: var(--secondary); line-height: 1.5; }
+.reach { display: grid; gap: 10px; }
+.reach-item { display: flex; align-items: center; gap: 14px; padding: 16px 18px; min-height: 64px; border-radius: 16px; background: var(--surface); color: var(--text); text-decoration: none; transition: background 0.15s; }
+.reach-item:hover { background: var(--surface-2); }
+.reach-item b { display: block; font-weight: 600; font-size: 16px; }
+.reach-item .note { display: block; margin-top: 2px; }
+.reach-icon { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); }
+.reach-icon svg { width: 20px; height: 20px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 /* Buttons waiting on the network: the label hides and a small ring spins in its place. */
@@ -152,3 +161,13 @@ button.loading::after, a.loading::after { content: ''; position: absolute; inset
 .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--secondary); text-decoration: none; font-size: 15px; margin: 0 0 16px; }
 .back-link:hover { color: var(--text); }
 .back-link svg { width: 16px; height: 16px; }
+
+/* Phones: links and icon buttons big enough to tap (about 44 px) */
+@media (max-width: 640px) {
+  footer.site a { display: inline-block; padding: 14px 6px; margin: 0 2px; }
+  .legal-links { margin-top: 4px; gap: 0; }
+  .legal-links a { padding: 14px 8px; margin: 0; font-size: 13px; }
+  .nav-right .nav-text { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 22px; }
+  .link.note, button.link { display: inline-block; padding: 8px 0; }
+}

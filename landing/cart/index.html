@@ -34,7 +34,9 @@
     .item-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .item-foot .price { font-weight: 600; font-variant-numeric: tabular-nums; }
     .item-info .link { align-self: flex-start; color: var(--secondary); }
-    .item .flip-hint { font-size: 11px; color: var(--tertiary); text-align: center; margin-top: 8px; }
+    .item .flip-hint { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; white-space: nowrap; min-height: 32px; margin-top: 4px; padding: 0; border: 0; background: none; font-size: 13px; color: var(--secondary); cursor: pointer; }
+    .item .flip-hint:hover { color: var(--text); }
+    .item .flip-hint svg { width: 13px; height: 13px; flex: none; }
     .stepper .trash { display: inline-flex; align-items: center; justify-content: center; color: var(--secondary); }
     .stepper .trash:hover { color: var(--danger); }
     .who { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
