@@ -117,25 +117,74 @@ onUser(async (u) => {
 });
 
 /* ---------- checkout ---------- */
+// Each field's problem, shown right under it.
+const CHECKS = {
+  name: (v) => v.length > 1 || 'Enter your full name',
+  phone: (v) => validPhone(v) || 'Enter a 10-digit mobile number',
+  email: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || 'Enter a valid email address, like name@example.com',
+  line1: (v) => v.length > 3 || 'Enter your house or flat number and street',
+  pincode: (v) => /^[1-9]\d{5}$/.test(v) || 'Enter a 6-digit pincode',
+  city: (v) => v.length > 1 || 'Enter your city',
+  state: (v) => !!v || 'Choose your state',
+};
+function fieldError(n, text) {
+  const el = form.elements[n], e = $('e-' + n);
+  el.classList.toggle('bad', !!text);
+  el.setAttribute('aria-invalid', text ? 'true' : 'false');
+  if (e) { e.textContent = text || ''; e.hidden = !text; }
+}
+function checkField(n) {
+  const r = CHECKS[n](String(form.elements[n].value || '').trim());
+  fieldError(n, r === true ? '' : r);
+  return r === true;
+}
 function readForm() {
   const f = Object.fromEntries(new FormData(form).entries());
-  const bad = [];
-  const need = (n, ok) => { form.elements[n].classList.toggle('bad', !ok); if (!ok) bad.push(n); };
-  need('name', f.name.trim().length > 1);
-  need('phone', validPhone(f.phone));
-  need('email', /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim()));
-  need('line1', f.line1.trim().length > 3);
-  need('line2', f.line2.trim().length > 1);
-  need('city', f.city.trim().length > 1);
-  need('pincode', /^[1-9]\d{5}$/.test(f.pincode.trim()));
-  need('state', !!f.state);
+  const bad = Object.keys(CHECKS).filter((n) => !checkField(n));
   if (bad.length) { form.elements[bad[0]].focus(); return null; }
   return {
     contact: { name: f.name.trim(), phone: cleanPhone(f.phone), email: f.email.trim() },
     address: { line1: f.line1.trim(), line2: f.line2.trim(), city: f.city.trim(), state: f.state, pincode: f.pincode.trim() },
   };
 }
-form.addEventListener('input', (e) => e.target.classList.remove('bad'));
+// Errors clear as soon as the field is fixed; a field is checked when you leave it, once you've typed in it.
+const FIX_MSG = 'Please check the details marked in red.';
+// Once nothing is marked red any more, the note under Pay goes too.
+const clearFixMsg = () => { if (!form.querySelector('.bad') && $('pay-msg').textContent === FIX_MSG) { $('pay-msg').textContent = ''; $('pay-msg').hidden = true; } };
+form.addEventListener('input', (e) => { const n = e.target.name; if (CHECKS[n] && e.target.classList.contains('bad')) { checkField(n); clearFixMsg(); } });
+form.addEventListener('focusout', (e) => { const n = e.target.name; if (CHECKS[n] && String(e.target.value || '').trim()) checkField(n); });
+
+/* ---------- pincode → city and state ---------- */
+// India Post's public lookup. Fills city/state only when they're empty or were filled by us,
+// so it never overwrites what the customer typed. Any failure is silent: they can type it.
+const STATES = [...form.elements.state.options].map((o) => o.value).filter(Boolean);
+const pinCache = new Map();
+let pinSeq = 0;
+async function lookupPin(pin) {
+  if (pinCache.has(pin)) return pinCache.get(pin);
+  const r = await fetch('https://api.postalpincode.in/pincode/' + pin, { signal: AbortSignal.timeout(6000) });
+  const j = await r.json();
+  const po = (j && j[0] && j[0].Status === 'Success' && j[0].PostOffice) || [];
+  const res = po.length ? { city: po[0].District, state: po[0].State } : null;
+  pinCache.set(pin, res);
+  return res;
+}
+form.elements.pincode.addEventListener('input', async (e) => {
+  const pin = e.target.value.replace(/\D/g, '');
+  if (pin !== e.target.value) e.target.value = pin;
+  if (!/^[1-9]\d{5}$/.test(pin)) return;
+  const seq = ++pinSeq;
+  let res = null;
+  try { res = await lookupPin(pin); } catch (_) { return; }
+  if (seq !== pinSeq || !res) return;
+  const city = form.elements.city, st = form.elements.state;
+  if (!city.value.trim() || city.dataset.auto === '1') { city.value = res.city; city.dataset.auto = '1'; fieldError('city', ''); }
+  const match = STATES.find((x) => x.toLowerCase() === String(res.state || '').toLowerCase());
+  if (match && (!st.value || st.dataset.auto === '1')) { st.value = match; st.dataset.auto = '1'; fieldError('state', ''); }
+  clearFixMsg();
+});
+form.elements.city.addEventListener('input', (e) => { delete e.target.dataset.auto; });
+form.elements.state.addEventListener('change', (e) => { if (e.isTrusted) delete e.target.dataset.auto; if (e.target.classList.contains('bad')) { checkField('state'); clearFixMsg(); } });
 
 const msg = (t) => { $('pay-msg').textContent = t || ''; $('pay-msg').hidden = !t; };
 const RING = 175.93; // circumference of the progress ring (r = 28)
@@ -284,7 +333,7 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault(); msg('');
   if (!items.length) return;
   const who = readForm();
-  if (!who) { msg('Please fill in the highlighted fields.'); return; }
+  if (!who) { msg(FIX_MSG); return; }
   localStorage.setItem(SAVED, JSON.stringify({ name: who.contact.name, phone: who.contact.phone, email: who.contact.email, address: who.address }));
   if (!SHOP_OPEN || !PAYMENTS_ON) { msg('Ordering opens soon. Your cart is saved on this device.'); return; }
 
@@ -293,7 +342,7 @@ form.addEventListener('submit', async (e) => {
   clearInterval(watching);
   track('checkout', { value: quote(list.reduce((n, i) => n + i.qty, 0), promo).total, currency: 'INR' });
   try {
-    busy.creep('Placing your order', 'Saving your order…', 3, 10);
+    busy.creep('Uploading your designs', '0% · original files, full quality', 3, 10);
     const user = await ensureUser();
     const sig = signature(who, list);
 
@@ -323,7 +372,7 @@ form.addEventListener('submit', async (e) => {
       setPending({ orderId: order.orderId, uid: user.uid, sig, at: Date.now(), itemIds: list.map((i) => i.id),
         order: { orderId: order.orderId, amounts: order.amounts, payment: order.payment } });
     }
-    await busy.done('Order saved', 'Opening secure payment…', 800);
+    await busy.done('Designs uploaded', 'Opening secure payment…', 800);
     busy.reset(); busy.creep('Opening payment', 'One moment…', 0, 30);
     const res = await pay(order);
     $('mock').hidden = true;

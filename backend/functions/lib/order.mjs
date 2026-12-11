@@ -92,7 +92,7 @@ export function cleanOrder(body) {
     items,
     contact: { name: str(c.name, 80, 'Name'), phone: '+91' + phone, email },
     address: {
-      line1: str(a.line1, 120, 'Address'), line2: str(a.line2, 120, 'Area, landmark'),
+      line1: str(a.line1, 120, 'Address'), line2: str(a.line2, 120, 'Area, landmark', true),
       city: str(a.city, 60, 'City'), state: a.state, pincode,
     },
   };

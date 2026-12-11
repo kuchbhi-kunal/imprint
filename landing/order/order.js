@@ -57,6 +57,10 @@ async function main() {
   $('o-status').className = 'pill ' + o.status;
   const at = FLOW.indexOf(o.status);
   $('steps').innerHTML = ['cancelled', 'expired'].includes(o.status) ? '' : FLOW.map((s, i) => `<div class="step ${i <= at ? 'on' : ''}"><i></i>${STATUS[s]}</div>`).join('');
+  // What happens next: printing → shipping → setting up the card, with the current step highlighted.
+  const nextAt = { paid: 0, printing: 0, shipped: 1, delivered: 2 }[o.status];
+  $('o-next').hidden = nextAt === undefined;
+  if (nextAt !== undefined) $('o-next').querySelectorAll('li').forEach((li, i) => { li.className = i < nextAt ? 'done' : i === nextAt ? 'now' : ''; });
   const t = o.tracking || {};
   const url = t.url && /^https:\/\//.test(t.url) ? t.url : '';
   if (t.carrier || t.number || url) { // show whatever has been filled in

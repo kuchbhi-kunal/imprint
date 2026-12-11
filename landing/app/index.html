@@ -108,7 +108,7 @@
     .qr { display: none; flex-direction: column; align-items: center; margin-top: 36px; }
     .is-desktop .qr { display: flex; }
     .qr-box { background: #fff; padding: 12px; border-radius: 16px; }
-    .qr-box img, .qr-box canvas { display: block; width: 136px; height: 136px; }
+    .qr-box img, .qr-box canvas, .qr-box svg { display: block; width: 136px; height: 136px; }
     .qr p { margin-top: 12px; font-size: 13px; color: var(--secondary); }
 
     footer { margin-top: 48px; font-size: 13px; color: var(--tertiary); text-align: center; }
@@ -175,7 +175,7 @@
     <div class="legal-links"><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/refunds/">Refunds</a><a href="/shipping/">Shipping</a></div></footer>
   </main>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="/vendor/qrcode/qrcode.js"></script>
   <script>
     (function () {
       var ua = navigator.userAgent || '';
@@ -186,11 +186,11 @@
       if (!ios && !android) {
         root.classList.add('is-desktop');
         // QR only makes sense once the page is hosted at a real address.
-        if (/^https?:/.test(location.protocol) && window.QRCode) {
-          new QRCode(document.getElementById('qr'), {
-            text: location.href.split('#')[0], width: 272, height: 272,
-            colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M
-          });
+        if (/^https?:/.test(location.protocol) && window.qrcode) {
+          var q = qrcode(0, 'M'); q.addData(location.href.split('#')[0]); q.make();
+          var box = document.getElementById('qr'); // sharp at any size: SVG, no margin (the white box pads it)
+          box.innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+          box.setAttribute('role', 'img'); box.setAttribute('aria-label', 'QR code for this page');
         } else {
           root.classList.remove('is-desktop');
         }
