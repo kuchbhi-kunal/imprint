@@ -300,6 +300,26 @@
     .howto-link:hover { color: var(--text); }
     .howto-link svg { width: 16px; height: 16px; flex: none; }
     .howto h3 { margin-bottom: 18px; }
+    /* "See how it works" video guide */
+    .watch-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 6px 0; border: 0; background: none; color: var(--secondary); font: inherit; font-size: 15px; cursor: pointer; }
+    .watch-link:hover { color: var(--text); }
+    .hero-watch { display: flex; margin: 14px auto 0; }
+    @media (max-width: 640px) { .hero .hero-watch { order: 2; margin-top: 12px; } }
+    .watch-link svg { width: 22px; height: 22px; flex: none; color: var(--text); }
+    .sheet.watch { max-width: 560px; }
+    .watch h3 { margin-bottom: 14px; }
+    .watch-video { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 60vh; border-radius: 14px; overflow: hidden; background: #000; }
+    .watch-video video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
+    .watch-soon { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--secondary); font-size: 14px; background: var(--surface-2, #1c1c1e); }
+    .watch-soon svg { width: 40px; height: 40px; color: var(--text); opacity: 0.8; }
+    .watch-video.missing video { display: none; }
+    .watch-video.missing .watch-soon { display: flex; }
+    .watch ol { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; counter-reset: s; }
+    .watch li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; counter-increment: s; }
+    .watch li::before { content: counter(s); width: 26px; height: 26px; border-radius: 50%; background: var(--surface-2, #2c2c2e); color: var(--text); font-size: 13px; font-weight: 600; display: grid; place-items: center; }
+    .watch li b { display: block; font-weight: 600; font-size: 15px; }
+    .watch li span { color: var(--secondary); font-size: 14px; line-height: 1.45; }
+    .watch .primary { margin-top: 20px; }
     .howto dl { margin: 0; display: grid; gap: 14px; }
     .howto dt { font-weight: 600; font-size: 15px; }
     .howto dd { margin: 3px 0 0; color: var(--secondary); font-size: 14px; line-height: 1.5; }
@@ -470,6 +490,7 @@
     <h1>Say less. Tap more.</h1>
     <p class="lead">Custom NFC cards that open anything.</p>
     <a class="primary hero-cta" href="#design">Get your card</a>
+    <button class="watch-link hero-watch" type="button" id="watch-open" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 8.6v6.8l5.6-3.4z" fill="currentColor"/></svg>See how it works, from box to first tap</button>
     <div class="scene-wrap" id="scene-wrap" aria-hidden="true">
       <div class="scene">
         <div class="sp" id="s-card"><div class="card white" id="s-card-face"></div></div>
@@ -707,7 +728,7 @@
         <div>
           <p class="note upl-msg" id="order-msg" role="alert" hidden></p>
           <button class="primary" id="order" type="button">Place an order</button>
-          <p class="note">Every card arrives activated, ready to write with the <a class="note-link" href="/app/">imprint app</a>.</p>
+          <p class="note"><a class="note-link" href="/refunds/">Return and refund policy</a></p>
         </div>
       </div>
     </div>
@@ -747,7 +768,7 @@
   </section>
 
   <footer>by <a href="https://3ambuilds.com">3AM Builds</a>
-    <div class="legal-links"><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/refunds/">Refunds</a><a href="/shipping/">Shipping</a></div></footer>
+    <div class="legal-links"><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/refunds/">Returns &amp; refunds</a><a href="/shipping/">Shipping</a></div></footer>
 
   <!-- order sheet -->
   <div class="sheet-bg" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
@@ -777,6 +798,27 @@
         <div><dt>Keep it clear of the edges</dt><dd>Leave a few millimetres around text and logos so nothing important gets trimmed.</dd></div>
       </dl>
       <button class="primary" type="button" id="howto-ok">Got it</button>
+    </div>
+  </div>
+
+  <div class="sheet-bg" id="watch" role="dialog" aria-modal="true" aria-labelledby="watch-title">
+    <div class="sheet watch">
+      <div class="grabber"></div>
+      <button class="sheet-x" id="watch-x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <h3 id="watch-title">How your imprint card works</h3>
+      <div class="watch-video" id="watch-box">
+        <video id="watch-video" controls playsinline preload="none">
+          <source src="/video/how-it-works.mp4" type="video/mp4">
+        </video>
+        <div class="watch-soon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 8.6v6.8l5.6-3.4z" fill="currentColor"/></svg>Video coming soon</div>
+      </div>
+      <ol>
+        <li><div><b>Your cards arrive</b><span>Packed with setup instructions in the box.</span></div></li>
+        <li><div><b>Get the imprint app</b><span>On an Android phone.</span></div></li>
+        <li><div><b>Write your card</b><span>Add a link, number or SMS in the app, then hold the card to the back of the phone.</span></div></li>
+        <li><div><b>Tap to share</b><span>Anyone with an NFC phone taps your card to open it.</span></div></li>
+      </ol>
+      <button class="primary" type="button" id="watch-ok">Got it</button>
     </div>
   </div>
 
@@ -1158,6 +1200,18 @@
       $('howto-ok').addEventListener('click', closeHowto);
       $('howto').addEventListener('click', function (e) { if (e.target === $('howto')) closeHowto(); });
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('howto').classList.contains('open')) closeHowto(); });
+
+      /* ---------- "See how it works" video ---------- */
+      var wv = $('watch-video');
+      wv.querySelector('source').addEventListener('error', function () { $('watch-box').classList.add('missing'); });
+      wv.addEventListener('loadedmetadata', function () { if (wv.videoWidth && wv.videoHeight) $('watch-box').style.aspectRatio = wv.videoWidth + ' / ' + wv.videoHeight; });
+      function openWatch() { document.documentElement.classList.add('sheet-open'); $('watch').classList.add('open'); if (wv.preload === 'none') { wv.preload = 'metadata'; wv.load(); } $('watch-ok').focus(); }
+      function closeWatch() { wv.pause(); document.documentElement.classList.remove('sheet-open'); $('watch').classList.remove('open'); $('watch-open').focus(); }
+      $('watch-open').addEventListener('click', openWatch);
+      $('watch-x').addEventListener('click', closeWatch);
+      $('watch-ok').addEventListener('click', closeWatch);
+      $('watch').addEventListener('click', function (e) { if (e.target === $('watch')) closeWatch(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('watch').classList.contains('open')) closeWatch(); });
 
       if (location.hash === '#custom') state.mode = 'custom';
       render();

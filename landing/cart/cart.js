@@ -218,6 +218,17 @@ const busy = {
   },
 };
 
+// Uploads every file. The ring keeps moving even when the connection stalls:
+// it creeps a little ahead of the real progress (never past 85%) and never goes backwards.
+// After 12 s it says the connection is slow; after 45 s with no bytes moving it gives up
+// with a clear message (pressing Pay again reuses the same order).
+const SLOW_AFTER = 12000, STALL_AFTER = 45000;
+function uploadError(err) {
+  const code = err?.code || '';
+  if (code === 'storage/unauthorized') return new Error('The upload was refused. Refresh the page and press Pay again.');
+  if (code === 'storage/quota-exceeded') return new Error('We couldn’t take your files right now. Please try again in a few minutes.');
+  return new Error('Upload didn’t finish. Your connection looks slow or offline. Check it and press Pay again.');
+}
 function uploadAll(plan, list) {
   const blobs = plan.map((p) => {
     const it = list[Number(p.itemId.slice(1)) - 1];
@@ -225,6 +236,20 @@ function uploadAll(plan, list) {
   });
   const total = blobs.reduce((n, b) => n + b.size, 0) || 1;
   const done = new Array(plan.length).fill(0);
+  const tasks = [];
+  const started = Date.now();
+  let last = Date.now(), real = 0, shown = 10, slow = false, stalled = false;
+  const text = () => (slow ? 'Slow connection, still uploading. Please keep this page open.' : 'Original files, full quality');
+  busy.stop();
+  busy.show('Uploading your designs', text(), shown);
+  const tick = setInterval(() => {
+    const floor = 10 + real * 75;
+    const cap = Math.min(85, floor + 15);
+    shown = Math.max(floor, shown + (cap - shown) * 0.04);
+    busy.pct(shown);
+    if (!slow && Date.now() - started > SLOW_AFTER) { slow = true; $('busy-text').textContent = text(); }
+    if (Date.now() - last > STALL_AFTER) { stalled = true; tasks.forEach((t) => t.cancel()); }
+  }, 200);
   return Promise.all(plan.map((p, i) => new Promise((ok, no) => {
     const meta = { contentType: p.contentType };
     if (p.kind === 'original') { // downloads from the dashboard get a clear name, e.g. IMP-7KQ2-9XHD_i1_front_logo.pdf
@@ -232,13 +257,14 @@ function uploadAll(plan, list) {
       meta.contentDisposition = 'attachment; filename="' + nice + '"';
     }
     const task = uploadBytesResumable(ref(storage, p.path), blobs[i], meta);
+    tasks.push(task);
     task.on('state_changed', (s) => {
+      if (s.bytesTransferred > done[i]) last = Date.now();
       done[i] = s.bytesTransferred;
-      const pct = done.reduce((a, b) => a + b, 0) / total;
-      busy.stop();
-      busy.show('Uploading your designs', `${Math.round(pct * 100)}% · original files, full quality`, 10 + pct * 75);
-    }, no, ok);
-  })));
+      real = done.reduce((a, b) => a + b, 0) / total;
+    }, (err) => no(stalled ? uploadError({}) : uploadError(err)), ok);
+  }))).catch((err) => { tasks.forEach((t) => { try { t.cancel(); } catch (_) {} }); throw err; })
+    .finally(() => clearInterval(tick));
 }
 
 function loadCashfree() {
@@ -344,7 +370,7 @@ form.addEventListener('submit', async (e) => {
   clearInterval(watching);
   track('checkout', { value: quote(list.reduce((n, i) => n + i.qty, 0), promo).total, currency: 'INR' });
   try {
-    busy.creep('Uploading your designs', '0% · original files, full quality', 3, 10);
+    busy.creep('Uploading your designs', 'Original files, full quality', 3, 10);
     const user = await ensureUser();
     const sig = signature(who, list);
 
