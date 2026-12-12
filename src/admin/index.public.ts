@@ -9,6 +9,7 @@ const unavailable = (): never => {
   throw new Error('Not available in this app');
 };
 export const activateCard = async (): Promise<ActivationResult> => unavailable();
+export const activateAndWrite = async (_records: unknown[], _password: string): Promise<ActivationResult & { bytes?: number }> => unavailable();
 export const AdminGuide = (): null => null;
 export const countToday = (_list: LogEntry[]): number => 0;
 export const exportCsv = async (_list: LogEntry[]): Promise<void> => unavailable();

@@ -1,7 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NfcAvailability, NfcCancelled, cancelScan, friendlyError, initNfc, openNfcSettings, readTag } from './src/nfc';
 import { CardDiagnostics, eraseImprint, removeImprintPassword, writeImprint } from './src/ntag';
@@ -11,6 +11,7 @@ import {
   AdminGuide,
   IS_ADMIN,
   LogEntry,
+  activateAndWrite,
   activateCard,
   countToday,
   exportCsv,
@@ -91,6 +92,8 @@ function Main() {
   // Admin bulk mode: keep the typed details after each write (in memory only, so it resets when the app closes).
   const [bulk, setBulk] = useState(false);
   const [bulkCount, setBulkCount] = useState(0);
+  // Admin: activate blank cards in the same tap as writing (in memory only).
+  const [activateOnWrite, setActivateOnWrite] = useState(true);
   const [askRemove, setAskRemove] = useState(false);
   const [sheet, setSheet] = useState<SheetState>(null);
   const [busy, setBusy] = useState(false);
@@ -129,6 +132,8 @@ function Main() {
   }
 
   async function run<T>(op: () => Promise<T>, previewValue: T): Promise<T | undefined> {
+    // Unfocus the field first: on Android, closing the scan sheet would otherwise refocus it and reopen the keyboard.
+    Keyboard.dismiss();
     setBusy(true);
     if (useOwnSheet) setSheet('scanning');
     try {
@@ -182,7 +187,23 @@ function Main() {
 
   async function onWrite() {
     const records = () => buildRecords(kind, values, { instantOpen });
-    const written = await run(() => writeImprint(records(), protect ? password : ''), { bytes: 0 });
+    const pw = protect ? password : '';
+    let written: unknown;
+    if (admin && activateOnWrite) {
+      const res = await run(() => activateAndWrite(records(), pw), {
+        uid: '04:00:00:00:00:00:00', chip: 'NTAG213', alreadyActive: false, nxpGenuine: false, writeProtected: true,
+      });
+      written = res;
+      if (res && !res.alreadyActive && !preview) {
+        if (res.writeProtected === false) {
+          haptic.error();
+          showError('Written, but this chip ignores write protection');
+        }
+        setLog((await recordActivation(res)).list);
+      }
+    } else {
+      written = await run(() => writeImprint(records(), pw), { bytes: 0 });
+    }
     if (!written) return; // failure/cancel: keep what was typed for a retry
     if (bulk) {
       // Bulk mode: keep everything for the next card.
@@ -329,6 +350,12 @@ function Main() {
                 <View style={styles.listSection}>
                   <Group>
                     <Row
+                      icon="shield-checkmark-outline"
+                      title="Activate blank cards"
+                      subtitle="Activate and write in one tap"
+                      right={<MonoSwitch value={activateOnWrite} onValueChange={setActivateOnWrite} />}
+                    />
+                    <Row
                       icon="layers-outline"
                       title="Bulk mode"
                       subtitle={bulk && bulkCount ? `${bulkCount} ${bulkCount === 1 ? 'card' : 'cards'} written` : undefined}
@@ -344,7 +371,7 @@ function Main() {
                     />
                   </Group>
                   <Text style={[type.footnote, styles.groupNote, { color: t.secondary }]}>
-                    Keeps the details and password after each write, so you can tap card after card. Clears when the app closes.
+                    Activate blank cards: a new card is activated and written in one tap, and added to your activated list. Hold it about 2 seconds. Bulk mode keeps the details and password after each write, so you can tap card after card. These settings reset when the app closes.
                   </Text>
                 </View>
               ) : null}

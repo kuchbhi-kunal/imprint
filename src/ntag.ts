@@ -292,4 +292,7 @@ export const internals = {
   authenticate,
   withCard,
   writeNdef,
+  hasPin,
+  pinHash,
+  same,
 };

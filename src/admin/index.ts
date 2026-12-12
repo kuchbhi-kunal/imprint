@@ -4,7 +4,7 @@
  * (see metro.config.js), so none of this code ships to customers.
  */
 export const IS_ADMIN = true;
-export { activateCard } from './activation';
+export { activateAndWrite, activateCard } from './activation';
 export { AdminGuide } from './AdminGuide';
 export { countToday, exportCsv, formatWhen, loadLog, recordActivation } from './activationLog';
 export { fullKeyHex, keyFingerprint } from './key';
