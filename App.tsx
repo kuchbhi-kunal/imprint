@@ -88,6 +88,9 @@ function Main() {
   const [protect, setProtect] = useState(false);
   const [instantOpen, setInstantOpen] = useState(false);
   const [password, setPassword] = useState('');
+  // Admin bulk mode: keep the typed details after each write (in memory only, so it resets when the app closes).
+  const [bulk, setBulk] = useState(false);
+  const [bulkCount, setBulkCount] = useState(0);
   const [askRemove, setAskRemove] = useState(false);
   const [sheet, setSheet] = useState<SheetState>(null);
   const [busy, setBusy] = useState(false);
@@ -180,11 +183,17 @@ function Main() {
   async function onWrite() {
     const records = () => buildRecords(kind, values, { instantOpen });
     const written = await run(() => writeImprint(records(), protect ? password : ''), { bytes: 0 });
-    if (written) {
-      // Success: clear what was typed (keep the type and toggles). On failure/cancel keep it for a retry.
-      setValues({});
-      setPassword('');
+    if (!written) return; // failure/cancel: keep what was typed for a retry
+    if (bulk) {
+      // Bulk mode: keep everything for the next card.
+      const n = bulkCount + 1;
+      setBulkCount(n);
+      setToast({ text: `${n} ${n === 1 ? 'card' : 'cards'} written`, icon: 'checkmark-circle', id: Date.now() });
+      return;
     }
+    // Success: clear what was typed (keep the type and toggles).
+    setValues({});
+    setPassword('');
   }
 
   function onErase() {
@@ -312,6 +321,30 @@ function Main() {
                   </Group>
                   <Text style={[type.footnote, styles.groupNote, { color: t.secondary }]}>
                     Opens the link in Chrome straight away, without a prompt to open the URL. Android only. Recommended for links that need to open in Chrome.
+                  </Text>
+                </View>
+              ) : null}
+
+              {admin ? (
+                <View style={styles.listSection}>
+                  <Group>
+                    <Row
+                      icon="layers-outline"
+                      title="Bulk mode"
+                      subtitle={bulk && bulkCount ? `${bulkCount} ${bulkCount === 1 ? 'card' : 'cards'} written` : undefined}
+                      right={
+                        <MonoSwitch
+                          value={bulk}
+                          onValueChange={(v) => {
+                            setBulk(v);
+                            setBulkCount(0);
+                          }}
+                        />
+                      }
+                    />
+                  </Group>
+                  <Text style={[type.footnote, styles.groupNote, { color: t.secondary }]}>
+                    Keeps the details and password after each write, so you can tap card after card. Clears when the app closes.
                   </Text>
                 </View>
               ) : null}
