@@ -778,8 +778,8 @@
              <img src="/orders/order-1.jpg" alt="Printed imprint cards for ..." loading="lazy">
              <video src="/orders/order-2.mp4" autoplay muted loop playsinline></video> -->
         <div class="gallery" id="gallery">
+          <video class="order-vid" muted loop playsinline preload="none" poster="/video/order-1.jpg" data-src="/video/order-1.mp4" aria-label="A printed imprint card, front and back"></video>
           <div class="gph"><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg>Photo coming soon</div></div>
-          <div class="gph"><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4-2.5z" fill="currentColor"/></svg>Video coming soon</div></div>
           <div class="gph"><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg>Photo coming soon</div></div>
           <div class="gph"><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg>Photo coming soon</div></div>
         </div>
@@ -1449,6 +1449,21 @@
         setTimeout(tick, 60000 - (n.getSeconds() * 1000 + n.getMilliseconds()));
       }
       tick();
+    })();
+  </script>
+  <script>
+    // Order videos: load and play only while on screen.
+    (function () {
+      var vids = document.querySelectorAll('video.order-vid');
+      if (!('IntersectionObserver' in window)) { vids.forEach(function (v) { v.src = v.dataset.src; v.play().catch(function () {}); }); return; }
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          var v = e.target;
+          if (e.isIntersecting) { if (!v.src) v.src = v.dataset.src; v.play().catch(function () {}); }
+          else v.pause();
+        });
+      }, { rootMargin: '200px 0px' });
+      vids.forEach(function (v) { io.observe(v); });
     })();
   </script>
 </body>
