@@ -20,10 +20,12 @@
   <meta name="twitter:title" content="imprint · Custom NFC cards, designed by you" />
   <meta name="twitter:description" content="Design your own printed NFC card online. One tap on any phone opens your link, contact or socials, with nothing to install. Delivered across India." />
   <meta name="twitter:image" content="https://imprint.3ambuilds.com/og.png" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"3AM Builds","url":"https://3ambuilds.com","email":"contact@3ambuilds.com","telephone":"+91-93260-07088","address":{"@type":"PostalAddress","addressLocality":"Mumbai","addressRegion":"Maharashtra","addressCountry":"IN"}},{"@type":"WebSite","name":"imprint","url":"https://imprint.3ambuilds.com/"}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"3AM Builds","url":"https://3ambuilds.com","email":"contact@3ambuilds.com","telephone":"+91-93260-07088","address":{"@type":"PostalAddress","addressLocality":"Mumbai","addressRegion":"Maharashtra","addressCountry":"IN"}},{"@type":"WebSite","name":"imprint","alternateName":["imprint NFC cards","imprint by 3AM Builds"],"url":"https://imprint.3ambuilds.com/"}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is an NFC card?","acceptedAnswer":{"@type":"Answer","text":"An NFC card has a small chip inside. Hold a phone near it and the phone opens what’s saved on the chip: your website, portfolio, Instagram, contact details, a menu or any other link. Many people use one as an NFC business card, but it can open anything. imprint makes custom NFC cards, printed with your own design."}},{"@type":"Question","name":"How do custom NFC cards from imprint work?","acceptedAnswer":{"@type":"Answer","text":"Design your card on this page, from a template or with your own artwork. We print it and deliver it anywhere in India. When it arrives, write your link to it once with the free imprint app. After that, anyone who taps your card with their phone opens your link."}},{"@type":"Question","name":"How much do custom NFC cards cost in India?","acceptedAnswer":{"@type":"Answer","text":"₹437 per card, printed on both sides. Shipping is ₹60 per order, and free when you order 2 or more cards. The imprint app is free."}},{"@type":"Question","name":"How long does delivery take?","acceptedAnswer":{"@type":"Answer","text":"We print your cards within 7 working days of payment and deliver anywhere in India within 7 days of dispatch, so most orders arrive within about two weeks. Your cart shows the expected delivery date before you pay."}},{"@type":"Question","name":"Which phones can read an NFC card?","acceptedAnswer":{"@type":"Answer","text":"iPhone XR and newer, and Android phones with NFC turned on. On iPhone, hold the card near the top of the phone; on Android, hold it to the back."}},{"@type":"Question","name":"Do people need an app to open my card?","acceptedAnswer":{"@type":"Answer","text":"No. Your link opens straight in their phone’s browser. You only need the imprint app to write or change what your card opens."}},{"@type":"Question","name":"Can I change my link later?","acceptedAnswer":{"@type":"Answer","text":"Yes. Rewrite your card with the imprint app whenever you like, without reprinting it. You can also set a password so only you can change it."}},{"@type":"Question","name":"Can I use my own design?","acceptedAnswer":{"@type":"Answer","text":"Yes. Upload a front and, if you want, a back: PNG, JPG or PDF, at least 1016 × 648 px and up to 10 MB, for a standard 85.6 × 54 mm card. Or start from one of our templates."}},{"@type":"Question","name":"What if my cards arrive damaged or misprinted?","acceptedAnswer":{"@type":"Answer","text":"Tell us within 7 days of delivery and we’ll reprint them for free or refund you in full. You don’t need to send them back."}}]}</script>
   <meta name="theme-color" content="#000000" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <link rel="icon" href="/favicon.png" sizes="64x64" />
+  <link rel="icon" href="/favicon-96.png" sizes="96x96" type="image/png" />
+  <link rel="icon" href="/favicon-192.png" sizes="192x192" type="image/png" />
   <link rel="preload" href="/fonts/SuisseIntl-Regular.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/SuisseIntl-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/css/card.css" />
@@ -255,6 +257,16 @@
     .ghost ion-icon { font-size: 19px; }
     .hint { text-align: center; color: var(--text); font-size: 13px; margin-top: 12px; }
 
+    /* FAQ */
+    .faq { display: grid; grid-template-columns: 1fr 1.4fr; gap: 40px; align-items: start; }
+    .faq-list { display: flex; flex-direction: column; gap: 10px; }
+    .faq-item { background: var(--surface); border-radius: 14px; }
+    .faq-item summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; cursor: pointer; font-size: 16px; font-weight: 500; border-radius: 14px; }
+    .faq-item summary::-webkit-details-marker { display: none; }
+    .faq-item summary ion-icon { font-size: 18px; color: var(--secondary); transition: transform 0.25s ease; }
+    .faq-item[open] summary ion-icon { transform: rotate(180deg); }
+    .faq-item p { padding: 0 16px 16px; color: var(--secondary); font-size: 15px; line-height: 1.5; }
+    @media (max-width: 820px) { .faq { grid-template-columns: 1fr; gap: 24px; } }
     .panel { display: flex; flex-direction: column; gap: 24px; }
     /* Front / Back sections (closed until opened) */
     .acc { background: var(--surface); border-radius: 14px; }
@@ -836,6 +848,55 @@
           </div>
           <div class="foot"><svg><use href="#mark" /></svg>imprint</div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== FAQ ===================== -->
+  <section class="wrap" id="faq">
+    <div class="faq">
+      <div>
+        <p class="eyebrow">FAQ</p>
+        <h2>Questions about NFC cards.</h2>
+        <p class="lead">Custom NFC cards, printed and delivered across India. <a class="note-link" href="/refunds/">Return and refund policy</a></p>
+      </div>
+      <div class="faq-list">
+        <details class="faq-item">
+          <summary>What is an NFC card?<ion-icon name="chevron-down" aria-hidden="true"></ion-icon></summary>
+          <p>An NFC card has a small chip inside. Hold a phone near it and the phone opens what’s saved on the chip: your website, portfolio, Instagram, contact details, a menu or any other link. Many people use one as an NFC business card, but it can open anything. imprint makes custom NFC cards, printed with your own design.</p>
+        </details>
+        <details class="faq-item">
+          <summary>How do custom NFC cards from imprint work?<ion-icon name="chevron-down" aria-hidden="true"></ion-icon></summary>
+          <p>Design your card on this page, from a template or with your own artwork. We print it and deliver it anywhere in India. When it arrives, write your link to it once with the free imprint app. After that, anyone who taps your card with their phone opens your link.</p>
+        </details>
+        <details class="faq-item">
+          <summary>How much do custom NFC cards cost in India?<ion-icon name="chevron-down" aria-hidden="true"></ion-icon></summary>
+          <p>₹437 per card, printed on both sides. Shipping is ₹60 per order, and free when you order 2 or more cards. The imprint app is free.</p>
+        </details>
+        <details class="faq-item">
+          <summary>How long does delivery take?<ion-icon name="chevron-down" aria-hidden="true"></ion-icon></summary>
+          <p>We print your cards within 7 working days of payment and deliver anywhere in India within 7 days of dispatch, so most orders arrive within about two weeks. Your cart shows the expected delivery date before you pay.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Which phones can read an NFC card?<ion-icon name="chevron-down" aria-hidden="true"></ion-icon></summary>
+          <p>iPhone XR and newer, and Android phones with NFC turned on. On iPhone, hold the card near the top of the phone; on Android, hold it to the back.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Do people need an app to open my card?<ion-icon name="chevron-down" aria-hidden="true"></ion-icon></summary>
+          <p>No. Your link opens straight in their phone’s browser. You only need the imprint app to write or change what your card opens.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Can I change my link later?<ion-icon name="chevron-down" aria-hidden="true"></ion-icon></summary>
+          <p>Yes. Rewrite your card with the imprint app whenever you like, without reprinting it. You can also set a password so only you can change it.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Can I use my own design?<ion-icon name="chevron-down" aria-hidden="true"></ion-icon></summary>
+          <p>Yes. Upload a front and, if you want, a back: PNG, JPG or PDF, at least 1016 × 648 px and up to 10 MB, for a standard 85.6 × 54 mm card. Or start from one of our templates.</p>
+        </details>
+        <details class="faq-item">
+          <summary>What if my cards arrive damaged or misprinted?<ion-icon name="chevron-down" aria-hidden="true"></ion-icon></summary>
+          <p>Tell us within 7 days of delivery and we’ll reprint them for free or refund you in full. You don’t need to send them back.</p>
+        </details>
       </div>
     </div>
   </section>
