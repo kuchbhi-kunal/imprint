@@ -1,0 +1,25 @@
+# imprint
+
+> imprint makes custom printed NFC cards in India. Design your card online, from a template or with your own artwork; we print it on both sides and deliver it anywhere in India. Tap the card on a phone and it opens your link: a website, portfolio, Instagram, contact details, a menu or anything else. You write and change the link with the free imprint app, without reprinting. imprint is a product of 3AM Builds, a registered sole proprietorship in Mumbai, Maharashtra.
+
+## Key facts
+
+- Product: custom NFC cards, 85.6 × 54 mm (standard card size), printed on both sides with your design
+- Price: ₹437 per card; shipping ₹60 per order, free for 2 or more cards
+- Delivery: printed within 7 working days of payment, delivered anywhere in India within 7 days of dispatch (about two weeks in total)
+- Phones: iPhone XR and newer, and Android phones with NFC turned on; no app needed to open a card
+- Writing and changing the link: the free imprint app; an optional password stops anyone else changing it
+- Design upload: PNG, JPG or PDF, at least 1016 × 648 px, up to 10 MB
+- Returns: no returns on correctly printed cards; misprinted, damaged or faulty cards are reprinted for free or refunded if reported within 7 days of delivery
+- Contact: contact@3ambuilds.com, +91 93260 07088
+
+## Pages
+
+- [Design and order your NFC card](https://imprint.3ambuilds.com/): the designer, how it works, and FAQ
+- [The imprint app](https://imprint.3ambuilds.com/app/): write and update your NFC card
+- [About imprint](https://imprint.3ambuilds.com/about/)
+- [Shipping and delivery](https://imprint.3ambuilds.com/shipping/)
+- [Return, refund and cancellation policy](https://imprint.3ambuilds.com/refunds/)
+- [Contact](https://imprint.3ambuilds.com/contact/)
+- [Terms](https://imprint.3ambuilds.com/terms/)
+- [Privacy](https://imprint.3ambuilds.com/privacy/)
