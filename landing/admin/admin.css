@@ -140,3 +140,13 @@ body.is-member .admin-only { display: none; }
 .cred { display: block; margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); color: var(--text); font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; user-select: all; }
 .added-msg { margin-top: 12px; }
 @media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } .set-row { flex-direction: column; align-items: stretch; } .set-ctl { justify-content: flex-start; } }
+.mono-in.lower { text-transform: none; }
+.all-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
+.all-row b { font-weight: 500; }
+.all-row .note { margin-top: 2px; }
+.act-table td:nth-child(3) { white-space: normal; min-width: 260px; }
+.act-table td.who-m { color: var(--text); }
+.act-table .role { font-size: 11px; color: var(--tertiary); margin-left: 6px; }
+.act-table a.link { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+#act-who { max-width: 220px; }
+body.is-member [data-tab="activity"] { display: none; }

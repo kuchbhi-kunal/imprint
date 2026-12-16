@@ -1,12 +1,15 @@
 // POST /.netlify/functions/admin-members
-// Admins only. Members can open /admin and see only the orders the admin shares with them.
-//   { action: 'add', email, password, name }  creates their login (or reuses an existing account with that email)
-//   { action: 'password', uid, password }     sets a new password for a member
-//   { action: 'remove', uid }                 takes away their access (their login stays, and signs them out)
-import { auth, db, userFrom } from './lib/firebase.mjs';
+// Admins only. Members sign in to /admin with a username and password the admin gives them, and see the orders
+// the admin shares with them (or all orders, if that's switched on in Settings).
+//   { action: 'add', username, password, name }  creates their login
+//   { action: 'password', uid, password }         sets a new password for a member
+//   { action: 'remove', uid }                     takes away their access and deletes their login
+// A username is stored as an internal address, <username>@members.3ambuilds.com. Nothing is ever emailed there.
+import { auth, db, userFrom, FieldValue } from './lib/firebase.mjs';
 import { json, fail, readJson } from './lib/http.mjs';
 
-const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+export const MEMBER_DOMAIN = 'members.3ambuilds.com';
+const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,29}$/;
 
 export default async (req) => {
   if (req.method !== 'POST') return fail(405, 'POST only');
@@ -15,35 +18,41 @@ export default async (req) => {
   if (!(await db().collection('admins').doc(user.uid).get()).exists) return fail(403, 'Admins only');
   const body = (await readJson(req)) || {};
   const members = db().collection('members');
+  const log = (action, text) => db().collection('logs').add({ uid: user.uid, who: String(user.name || user.email || 'Admin').slice(0, 60), role: 'admin', action, orderId: null, text, at: FieldValue.serverTimestamp() });
 
   if (body.action === 'add') {
-    const email = String(body.email || '').trim().toLowerCase();
+    const username = String(body.username || '').trim().toLowerCase();
     const name = String(body.name || '').trim().slice(0, 60);
     const password = String(body.password || '');
-    if (!validEmail(email)) return fail(400, 'Enter a valid email address.');
-    let u = await auth().getUserByEmail(email).catch(() => null);
-    let existing = !!u;
-    if (!u) {
-      if (password.length < 8) return fail(400, 'Use a password of at least 8 characters.');
-      u = await auth().createUser({ email, password, displayName: name || undefined, emailVerified: true });
-    }
-    if (u.uid === user.uid) return fail(400, 'That’s your own account.');
-    if ((await db().collection('admins').doc(u.uid).get()).exists) return fail(400, 'That account is already an admin.');
-    await members.doc(u.uid).set({ email, name: name || u.displayName || '', addedAt: new Date().toISOString() });
-    return json(200, { uid: u.uid, existing });
+    if (!USERNAME_RE.test(username)) return fail(400, 'Username: 3 to 30 letters or numbers (dots, dashes and underscores are fine).');
+    if (password.length < 8) return fail(400, 'Use a password of at least 8 characters.');
+    const email = `${username}@${MEMBER_DOMAIN}`;
+    if (await auth().getUserByEmail(email).catch(() => null)) return fail(400, 'That username is taken.');
+    const u = await auth().createUser({ email, password, displayName: name || username, emailVerified: true });
+    await members.doc(u.uid).set({ username, name: name || '', addedAt: new Date().toISOString() });
+    await log('member_added', `Added member ${name ? name + ' (' + username + ')' : username}`);
+    return json(200, { uid: u.uid, username });
   }
 
   const uid = String(body.uid || '');
-  if (!uid || !(await members.doc(uid).get()).exists) return fail(404, 'Member not found.');
+  const snap = uid ? await members.doc(uid).get() : null;
+  if (!snap?.exists) return fail(404, 'Member not found.');
+  const m = snap.data(), label = m.name ? `${m.name} (${m.username || m.email})` : m.username || m.email;
   if (body.action === 'password') {
     const password = String(body.password || '');
     if (password.length < 8) return fail(400, 'Use a password of at least 8 characters.');
     await auth().updateUser(uid, { password });
+    await auth().revokeRefreshTokens(uid).catch(() => {}); // signs them out everywhere
+    await log('member_password', `Set a new password for ${label}`);
     return json(200, { ok: true });
   }
   if (body.action === 'remove') {
     await members.doc(uid).delete();
-    await auth().revokeRefreshTokens(uid).catch(() => {});
+    // A username login exists only for the dashboard, so it goes too (and the username can be reused).
+    const u = await auth().getUser(uid).catch(() => null);
+    if (u?.email?.endsWith('@' + MEMBER_DOMAIN)) await auth().deleteUser(uid).catch(() => {});
+    else await auth().revokeRefreshTokens(uid).catch(() => {});
+    await log('member_removed', `Removed member ${label}`);
     return json(200, { ok: true });
   }
   return fail(400, 'Unknown action');

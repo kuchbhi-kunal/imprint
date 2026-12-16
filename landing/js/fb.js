@@ -114,6 +114,8 @@ export async function signUp(name, email, phone, password) {
 
 export async function signIn(email, password) {
   if (!validEmail(email)) throw new Error('Enter a valid email address.');
+  // Dashboard member logins (usernames) only work on /admin, not on the shop.
+  if (/@members\.3ambuilds\.com$/i.test(String(email).trim()) && !location.pathname.startsWith('/admin')) throw authError({ code: 'auth/invalid-credential' });
   await ready;
   const guest = await guestTokenNow();
   try {

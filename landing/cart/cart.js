@@ -1,7 +1,7 @@
 // Cart + checkout: list the designs, take contact and address, then
 // create the order on the server → upload the original files → pay with Cashfree → confirm on the server.
 import * as cart from '/js/cart.js';
-import { quote, money } from '/js/pricing.js';
+import { quote, money, promoText } from '/js/pricing.js';
 import { track } from '/js/track.js';
 import { PAYMENTS_ON } from '/js/config.js';
 import { SHOP_OPEN, ready, onUser, isMember, ensureUser, api, cleanPhone, validPhone, db, storage } from '/js/fb.js';
@@ -47,12 +47,18 @@ async function paint() {
     el.querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', () => cart.remove(it.id)));
     box.appendChild(el);
   }
-  const q = quote(cards, promo);
+  const q = quote(cards, promo), base = quote(cards, null);
+  // Shipping shows its normal price and the promo row shows everything the code saves (including shipping it
+  // made free), so the rows add up. If the code saves nothing here (shipping was already free), it says so.
+  const saved = base.total - q.total;
   $('sum-promo-row').hidden = !promo;
-  if (promo) { $('sum-promo-label').textContent = 'Promo · ' + promo.code; $('sum-promo').textContent = '−' + money(q.subtotal + q.shipping - q.total); }
+  if (promo) {
+    $('sum-promo-label').textContent = 'Promo · ' + promo.code;
+    $('sum-promo').textContent = saved > 0 || promo.freeShipping ? promoText(saved, base.shipping - q.shipping) : 'Applied';
+  }
   $('sum-cards').textContent = cards === 1 ? '1 card' : cards + ' cards';
   $('sum-sub').textContent = money(q.subtotal);
-  $('sum-ship').textContent = q.shipping ? money(q.shipping) : 'Free';
+  $('sum-ship').textContent = base.shipping ? money(base.shipping) : 'Free';
   $('sum-eta').textContent = 'by ' + window.ImprintDelivery.text();
   $('sum-total').textContent = money(q.total);
   $('pay').textContent = 'Pay ' + money(q.total);

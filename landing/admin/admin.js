@@ -1,12 +1,12 @@
 // imprint admin: orders (with original print files), customers, analytics and settings (promo codes, members).
 // Access: admins have a document in Firestore "admins". Members (added in Settings) have one in "members" and only
 // see orders the admin has shared with them. The Firestore and Storage rules enforce the same thing server-side.
-import { SHOP_OPEN, ready, onUser, isMember, signIn, signOut, db, api } from '/js/fb.js';
+import { SHOP_OPEN, ready, onUser, isMember, signIn, signOut, db, api, auth } from '/js/fb.js';
 import { spin } from '/js/spin.js';
 import { GA_ID } from '/js/config.js';
-import { money } from '/js/pricing.js';
+import { money, promoSummary } from '/js/pricing.js';
 import {
-  collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, limit, where, updateDoc, setDoc, deleteDoc, arrayUnion, serverTimestamp, Timestamp,
+  collection, doc, getDoc, getDocs, addDoc, onSnapshot, orderBy, query, limit, where, updateDoc, setDoc, deleteDoc, writeBatch, arrayUnion, serverTimestamp, Timestamp,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { renderOrder, pdfBlob, pngBlob, PX } from '/admin/print.js';
 import { STATUS, FILE_LABEL, fmtSize, fmtDate, fmtPhone, toDate, itemImages, originalUrl } from '/js/orders-ui.js';
@@ -19,11 +19,21 @@ let stats = {}; // { 'YYYY-MM-DD': { visits, cart_adds, checkouts, purchases, re
 let range = 30, filter = 'todo', tab = 'overview', openId = null, unsub = null;
 let role = null; // 'admin' | 'member'
 const isAdminRole = () => role === 'admin';
+let team = { allOrders: false }, teamUnsub = null, logUnsub = null, memUnsub = null, firstLoad = true;
+const MEMBER_DOMAIN = 'members.3ambuilds.com'; // member usernames are stored as <username>@members.3ambuilds.com
+
+/* ---------- activity log ---------- */
+// Every change made here is logged as the signed-in person, timestamped by the server. For members the rules
+// refuse an order change that doesn't come with its log entry (see loggedNow in firestore.rules).
+const me = () => auth.currentUser;
+const myName = () => (me()?.displayName || (me()?.email || '').replace('@' + MEMBER_DOMAIN, '')).slice(0, 60);
+const logData = (action, text, orderId) => ({ uid: me().uid, who: myName(), role, action, orderId: orderId || null, text: String(text).slice(0, 300), at: serverTimestamp() });
+const logAct = (action, text, orderId) => addDoc(collection(db, 'logs'), logData(action, text, orderId)).catch((e) => console.error('log', e));
 
 /* ---------- access ---------- */
 function screen(name) {
   ['loading', 'signin', 'noaccess'].forEach((s) => ($(s).hidden = s !== name));
-  ['overview', 'orders', 'customers'].forEach((t) => ($('tab-' + t).hidden = name !== 'app' || t !== tab));
+  ['overview', 'orders', 'customers', 'activity'].forEach((t) => ($('tab-' + t).hidden = name !== 'app' || t !== tab));
   $('tabs').hidden = name !== 'app';
   // Members only get the Orders tab.
   $('tabs').querySelectorAll('button').forEach((b) => (b.hidden = role === 'member' && b.dataset.tab !== 'orders'));
@@ -32,15 +42,17 @@ const siMsg = (t) => { $('si-msg').textContent = t || ''; $('si-msg').hidden = !
 $('si-form').addEventListener('submit', async (e) => {
   e.preventDefault(); siMsg('');
   await spin(e.target.querySelector('[type=submit]'), async () => {
-    try { await signIn(e.target.elements.login.value, e.target.elements.password.value); }
+    // Members sign in with a username: it's stored as <username>@members.3ambuilds.com.
+    const login = e.target.elements.login.value.trim();
+    try { await signIn(login.includes('@') ? login : login.toLowerCase() + '@' + MEMBER_DOMAIN, e.target.elements.password.value); }
     catch (err) { siMsg(err.code === 'auth/too-many-requests' ? err.message : 'Wrong credentials.'); } // never hint at what kind of login is used
   });
 });
-$('signout').addEventListener('click', () => spin($('signout'), async () => { if (unsub) unsub(); await signOut(); location.reload(); }));
+$('signout').addEventListener('click', () => spin($('signout'), async () => { [unsub, teamUnsub, logUnsub, memUnsub, ...(setUnsubs || [])].forEach((f) => f && f()); await signOut(); location.reload(); }));
 
 onUser(async (u) => {
   if (!SHOP_OPEN) { screen('noaccess'); $('noaccess').querySelector('p').textContent = 'Firebase isn’t set up yet (landing/js/config.js).'; return; }
-  $('who').textContent = isMember(u) ? (u.displayName || u.email) : '';
+  $('who').textContent = isMember(u) ? (u.displayName || (u.email || '').replace('@' + MEMBER_DOMAIN, '')) : '';
   $('signout').hidden = !isMember(u);
   $('settings-open').hidden = true;
   if (!isMember(u)) { screen('signin'); return; }
@@ -57,23 +69,40 @@ onUser(async (u) => {
 
 /* ---------- data ---------- */
 async function start() {
-  if (unsub) return;
-  // Live: new orders and status changes appear without a refresh. Members get only the shared ones.
-  const q = isAdminRole() ? query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(2000))
+  if (teamUnsub) return;
+  // "Members see all orders" (settings/team). Members re-subscribe when it changes.
+  teamUnsub = onSnapshot(doc(db, 'settings', 'team'), (snap) => {
+    const all = snap.exists() && snap.data().allOrders === true;
+    const changed = all !== team.allOrders;
+    team = { allOrders: all };
+    paintTeam();
+    if (!unsub || (changed && !isAdminRole())) subscribeOrders();
+    else paintOrders();
+  }, (err) => { console.error(err); if (!unsub) subscribeOrders(); });
+  if (isAdminRole()) {
+    logUnsub = onSnapshot(query(collection(db, 'logs'), orderBy('at', 'desc'), limit(500)), (snap) => {
+      logs = snap.docs.map((d) => ({ id: d.id, ...d.data() })); paintActivity();
+    }, (err) => console.error(err));
+    memUnsub = onSnapshot(collection(db, 'members'), (snap) => {
+      members = snap.docs.map((d) => ({ uid: d.id, ...d.data() })); paintMembers(); paintActivity();
+    }, (err) => console.error(err));
+    const s = await getDocs(collection(db, 'stats'));
+    s.forEach((d) => (stats[d.id] = d.data()));
+    paintAll();
+  }
+}
+// Live: new orders and status changes appear without a refresh. Members get the shared ones, or all of them.
+function subscribeOrders() {
+  if (unsub) unsub();
+  const q = isAdminRole() || team.allOrders ? query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(2000))
     : query(collection(db, 'orders'), where('shared', '==', true));
   unsub = onSnapshot(q, (snap) => {
     orders = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    if (!isAdminRole()) orders.sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
+    orders.sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
     paintAll();
     if (openId) { if (orders.some((o) => o.id === openId)) openOrder(openId, true); else closeOrder(); } // unshared while open
+    if (firstLoad) { firstLoad = false; const m = /#order=([A-Z0-9-]+)/.exec(location.hash); if (m) openOrder(m[1]); }
   }, (err) => console.error(err));
-  if (isAdminRole()) {
-    const s = await getDocs(collection(db, 'stats'));
-    s.forEach((d) => (stats[d.id] = d.data()));
-  }
-  paintAll();
-  const m = /#order=([A-Z0-9-]+)/.exec(location.hash);
-  if (m) openOrder(m[1]);
 }
 const paid = (o) => !['pending_payment', 'cancelled', 'expired'].includes(o.status);
 const cardsIn = (o) => o.items.reduce((n, i) => n + i.qty, 0);
@@ -198,7 +227,7 @@ addEventListener('resize', () => { if (tab === 'overview' && isAdminRole()) pain
 function setTab(t) {
   tab = t;
   $('tabs').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === t));
-  ['overview', 'orders', 'customers'].forEach((x) => ($('tab-' + x).hidden = x !== t));
+  ['overview', 'orders', 'customers', 'activity'].forEach((x) => ($('tab-' + x).hidden = x !== t));
   if (t === 'overview') paintOverview();
 }
 $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setTab(b.dataset.tab); });
@@ -241,14 +270,19 @@ $('orders-table').addEventListener('click', (e) => {
 
 /* ---------- share with members (admin) ---------- */
 // Off by default: an order only reaches members' dashboards once this is switched on.
-const shareSwitch = (o) => `<button class="switch" type="button" role="switch" aria-checked="${o.shared === true}" data-share="${esc(o.id)}" aria-label="Share ${esc(o.id)} with members" title="Share with members"></button>`;
+const shareSwitch = (o) => team.allOrders
+  ? `<button class="switch" type="button" role="switch" aria-checked="true" disabled aria-label="Shared with members" title="Members see all orders (Settings)"></button>`
+  : `<button class="switch" type="button" role="switch" aria-checked="${o.shared === true}" data-share="${esc(o.id)}" aria-label="Share ${esc(o.id)} with members" title="Share with members"></button>`;
 async function toggleShare(sw) {
   if (!isAdminRole() || sw.disabled) return;
   sw.blur(); // so the open order redraws with the new state
   const on = sw.getAttribute('aria-checked') !== 'true';
   document.querySelectorAll(`[data-share="${sw.dataset.share}"]`).forEach((x) => x.setAttribute('aria-checked', on));
   sw.disabled = true;
-  try { await updateDoc(doc(db, 'orders', sw.dataset.share), { shared: on, updatedAt: serverTimestamp() }); }
+  try {
+    await updateDoc(doc(db, 'orders', sw.dataset.share), { shared: on, updatedAt: serverTimestamp() });
+    logAct(on ? 'shared' : 'unshared', on ? 'Shared the order with members' : 'Stopped sharing the order with members', sw.dataset.share);
+  }
   catch (err) {
     console.error(err);
     document.querySelectorAll(`[data-share="${sw.dataset.share}"]`).forEach((x) => x.setAttribute('aria-checked', !on));
@@ -291,6 +325,7 @@ async function openOrder(id, refresh) {
   if (!o) return;
   if (refresh && document.activeElement && $('d-body').contains(document.activeElement)) return; // don't wipe a half-filled form
   openId = id;
+  if (!refresh && !isAdminRole() && !viewed.has(id)) { viewed.add(id); logAct('viewed', 'Opened the order', id); }
   history.replaceState(null, '', '#order=' + id);
   $('drawer').hidden = false; $('drawer-bg').classList.add('open');
   $('d-id').textContent = id;
@@ -303,7 +338,7 @@ async function openOrder(id, refresh) {
     ${o.payment?.late ? `<div class="warn-box">Payment received after this order was ${esc(o.status)} (Cashfree payment ${esc(o.payment.late.paymentId || '—')}, ${fmtDate(o.payment.late.at, true)}). Refund it in Cashfree${o.status === 'cancelled' ? ', or set the status back to Order placed to fulfil it' : ''}.</div>` : ''}
     ${o.status === 'pending_payment' ? '<div class="warn-box">Not paid yet. If the customer doesn’t pay, it expires by itself after a day; nothing to do.</div>' : ''}
     ${o.status === 'expired' ? '<div class="warn-box">Expired: never paid, files deleted. Nothing to do.</div>' : ''}
-    ${isAdminRole() ? `<div class="panel d-sec share-row"><div><h3 style="margin:0">Share with members</h3><p class="note">${o.shared ? 'Members can see and update this order.' : 'Only you can see this order.'}</p></div>${shareSwitch(o)}</div>` : ''}
+    ${isAdminRole() ? `<div class="panel d-sec share-row"><div><h3 style="margin:0">Share with members</h3><p class="note">${team.allOrders ? 'Members see all orders (switch it off in Settings to choose per order).' : o.shared ? 'Members can see and update this order.' : 'Only you can see this order.'}</p></div>${shareSwitch(o)}</div>` : ''}
     <div class="panel d-sec">
       <h3>Status</h3>
       <form id="st-form" class="stack">
@@ -334,8 +369,8 @@ async function openOrder(id, refresh) {
     <div class="panel d-sec">
       <h3>Payment</h3>
       <dl class="kv"><dt>Cards</dt><dd>${o.amounts.cards} × ${money(o.amounts.each)} = ${money(o.amounts.subtotal)}</dd>
-      <dt>Shipping</dt><dd>${o.amounts.shipping ? money(o.amounts.shipping) : 'Free'}</dd>
-      ${o.amounts.promo ? `<dt>Promo</dt><dd>${esc(o.amounts.promo)} · −${money(o.amounts.subtotal + o.amounts.shipping - o.amounts.total)}</dd>` : ''}<dt>Total</dt><dd><b>${money(o.amounts.total)}</b></dd>
+      <dt>Shipping</dt><dd>${promoSummary(o.amounts).shipping ? money(promoSummary(o.amounts).shipping) : 'Free'}</dd>
+      ${o.amounts.promo ? `<dt>Promo</dt><dd>${esc(o.amounts.promo)} · ${promoSummary(o.amounts).promo}</dd>` : ''}<dt>Total</dt><dd><b>${money(o.amounts.total)}</b></dd>
       <dt>${o.payment.provider === 'razorpay' ? 'Razorpay' : 'Cashfree'}</dt><dd class="note">${esc(o.payment.paymentId || o.payment.razorpayPaymentId || '—')}${o.payment.method ? ' · ' + esc(o.payment.method) : ''}${o.payment.mock ? ' · test' : o.payment.mode === 'sandbox' ? ' · sandbox' : ''}</dd></dl>
     </div>
     ${emailsPanel(o)}
@@ -356,9 +391,18 @@ async function openOrder(id, refresh) {
     };
     if (f.note) patch.adminNote = f.note.value.trim(); // members don't have the private note
     if (f.status.value !== o.status) { patch.status = f.status.value; patch.statusHistory = arrayUnion({ status: f.status.value, at: new Date().toISOString() }); }
+    const t0 = o.tracking || {}, t1 = patch.tracking, changes = [];
+    if (patch.status) changes.push(`Status: ${STATUS[o.status]} → ${STATUS[patch.status]}`);
+    if ((t0.carrier || '') !== t1.carrier || (t0.number || '') !== t1.number || (t0.url || '') !== t1.url) changes.push('Tracking: ' + ([t1.carrier, t1.number].filter(Boolean).join(' ') || 'removed') + (t1.url && t1.url !== (t0.url || '') ? ' (link updated)' : ''));
+    if (f.note && patch.adminNote !== (o.adminNote || '')) changes.push('Edited the private note');
     const saveBtn = e.target.querySelector('[type=submit]');
     await spin(saveBtn, async () => { try {
-      document.activeElement.blur(); await updateDoc(doc(db, 'orders', id), patch);
+      document.activeElement.blur();
+      // The order change and its log entry go in one batch (members can't change an order without it).
+      const batch = writeBatch(db), logRef = doc(collection(db, 'logs'));
+      batch.set(logRef, logData('order_update', changes.join(' · ') || 'Saved with no changes', id));
+      batch.update(doc(db, 'orders', id), { ...patch, lastLog: logRef.id });
+      await batch.commit();
       // Shipped / Delivered: the server emails the customer (once per status).
       const r = ['shipped', 'delivered'].includes(f.status.value) ? await api('notify-status', { orderId: id }).catch(() => null) : null;
       say('ok note', r && r.sent ? (r.kind === 'tracking' ? 'Saved. New tracking emailed to the customer.' : 'Saved. Customer emailed.') : 'Saved.');
@@ -387,6 +431,15 @@ async function openOrder(id, refresh) {
     });
   }
 }
+
+// Members: log which files they download.
+const viewed = new Set();
+$('d-body').addEventListener('click', (e) => {
+  if (isAdminRole() || !openId) return;
+  const a = e.target.closest('a[data-path], .pf-dl, .pf-grid a'); if (!a || !a.getAttribute('href')) return;
+  const what = a.dataset.path ? FILE_LABEL[a.dataset.path] + ' (original)' : a.classList.contains('pf-dl') ? 'print PDF' : 'print PNG ' + (a.getAttribute('download') || '');
+  logAct('download', 'Downloaded ' + what, openId);
+});
 
 /* ---------- print file (drawn once per order, kept while the page is open) ---------- */
 const prints = new Map(); // order id → Promise<{ pdf, sides: [{ label, png }] }>
@@ -455,7 +508,6 @@ function openSettings() {
   if (setUnsubs) return;
   setUnsubs = [
     onSnapshot(collection(db, 'promos'), (snap) => { promos = snap.docs.filter((d) => !d.id.startsWith('_')).map((d) => ({ code: d.id, ...d.data() })); paintPromos(); }, (err) => { console.error(err); $('promo-list').innerHTML = `<p class="err">Couldn’t load promo codes: ${esc(err.message)}</p>`; }),
-    onSnapshot(collection(db, 'members'), (snap) => { members = snap.docs.map((d) => ({ uid: d.id, ...d.data() })); paintMembers(); }, (err) => { console.error(err); $('member-list').innerHTML = `<p class="err">Couldn’t load members: ${esc(err.message)}</p>`; }),
   ];
 }
 function closeSettings() { $('settings').hidden = true; $('settings-bg').classList.remove('open'); }
@@ -503,12 +555,15 @@ $('promo-list').addEventListener('click', async (e) => {
   if (b.dataset.pe) return showPromoForm(promos.find((p) => p.code === code));
   if (b.dataset.pd) {
     if (!confirm(`Delete ${code}? Customers won’t be able to use it any more. Orders that used it keep their discount.`)) return;
-    try { await deleteDoc(doc(db, 'promos', code)); } catch (err) { alert('Couldn’t delete: ' + err.message); }
+    try { await deleteDoc(doc(db, 'promos', code)); logAct('promo', `Deleted promo code ${code}`); } catch (err) { alert('Couldn’t delete: ' + err.message); }
     return;
   }
   const on = b.getAttribute('aria-checked') !== 'true';
   b.setAttribute('aria-checked', on); b.disabled = true;
-  try { await updateDoc(doc(db, 'promos', code), { [b.dataset.pv ? 'visible' : 'active']: on, updatedAt: serverTimestamp() }); }
+  try {
+    await updateDoc(doc(db, 'promos', code), { [b.dataset.pv ? 'visible' : 'active']: on, updatedAt: serverTimestamp() });
+    logAct('promo', b.dataset.pv ? `${on ? 'Showed' : 'Hid'} ${code} in the cart` : `Turned ${code} ${on ? 'on' : 'off'}`);
+  }
   catch (err) { b.setAttribute('aria-checked', !on); alert('Couldn’t save: ' + err.message); }
   finally { b.disabled = false; }
 });
@@ -558,7 +613,8 @@ $('promo-form').addEventListener('submit', async (e) => {
       if (!editing) {
         if ((await getDoc(doc(db, 'promos', code))).exists()) return err(`${code} already exists. Edit it from the list instead.`);
         await setDoc(doc(db, 'promos', code), { ...data, uses: 0, createdAt: serverTimestamp() });
-      } else await updateDoc(doc(db, 'promos', code), data);
+        logAct('promo', `Created promo code ${code} (${promoText(data)})`);
+      } else { await updateDoc(doc(db, 'promos', code), data); logAct('promo', `Edited promo code ${code} (${promoText(data)})`); }
       hidePromoForm();
     } catch (x) { console.error(x); err('Couldn’t save: ' + x.message); }
   });
@@ -566,16 +622,17 @@ $('promo-form').addEventListener('submit', async (e) => {
 
 /* members */
 function paintMembers() {
-  const list = members.slice().sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email)));
+  const list = members.slice().sort((a, b) => memberName(a).localeCompare(memberName(b)));
   $('member-list').innerHTML = list.length ? list.map((m) => `<div class="set-row" data-uid="${esc(m.uid)}">
-      <div class="set-main"><div class="set-title"><b>${esc(m.name || m.email)}</b></div><p class="note">${esc(m.email)}${m.addedAt ? ' · added ' + fmtDate(m.addedAt) : ''}</p><p class="note pw-out" hidden></p></div>
+      <div class="set-main"><div class="set-title"><b>${esc(memberName(m))}</b></div><p class="note">Username: <span class="mono">${esc(m.username || m.email)}</span>${m.addedAt ? ' · added ' + fmtDate(m.addedAt) : ''}</p><p class="note pw-out" hidden></p></div>
       <div class="set-ctl"><button class="ghost sm" type="button" data-mp>New password</button><button class="ghost sm danger" type="button" data-mr>Remove</button></div>
     </div>`).join('') : '<p class="note empty-set">No members yet.</p>';
 }
 const genPassword = () => { const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from(crypto.getRandomValues(new Uint32Array(12)), (n) => a[n % a.length]).join(''); };
-const loginText = (email, pw) => `imprint dashboard\n${location.origin}/admin/\nEmail: ${email}\nPassword: ${pw}`;
-function credBox(email, pw) {
-  return `Login ready. Send these to them:<br><span class="cred">${esc(location.origin)}/admin/<br>Email: ${esc(email)}<br>Password: ${esc(pw)}</span><button class="ghost sm" type="button" data-copy="${esc(loginText(email, pw))}">Copy login</button>`;
+const memberName = (m) => String(m.name || m.username || m.email || '');
+const loginText = (user, pw) => `imprint dashboard\n${location.origin}/admin/\nUsername: ${user}\nPassword: ${pw}`;
+function credBox(user, pw) {
+  return `Login ready. Send these to them:<br><span class="cred">${esc(location.origin)}/admin/<br>Username: ${esc(user)}<br>Password: ${esc(pw)}</span><button class="ghost sm" type="button" data-copy="${esc(loginText(user, pw))}">Copy login</button>`;
 }
 document.addEventListener('click', async (e) => {
   const c = e.target.closest('#settings [data-copy]'); if (!c) return;
@@ -585,15 +642,15 @@ $('member-list').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const row = b.closest('[data-uid]'), m = members.find((x) => x.uid === row?.dataset.uid); if (!m) return;
   if (b.hasAttribute('data-mr')) {
-    if (!confirm(`Remove ${m.name || m.email}? They’ll lose access to the dashboard straight away.`)) return;
+    if (!confirm(`Remove ${memberName(m)}? Their login is deleted and they lose access straight away.`)) return;
     await spin(b, async () => { try { await api('admin-members', { action: 'remove', uid: m.uid }); } catch (err) { alert(err.message); } });
   } else if (b.hasAttribute('data-mp')) {
-    if (!confirm(`Set a new password for ${m.name || m.email}? Their old password stops working.`)) return;
+    if (!confirm(`Set a new password for ${memberName(m)}? Their old password stops working and they’re signed out.`)) return;
     const pw = genPassword();
     await spin(b, async () => {
       try {
         await api('admin-members', { action: 'password', uid: m.uid, password: pw });
-        const out = row.querySelector('.pw-out'); out.innerHTML = credBox(m.email, pw); out.hidden = false;
+        const out = row.querySelector('.pw-out'); out.innerHTML = credBox(m.username || m.email, pw); out.hidden = false;
       } catch (err) { alert(err.message); }
     });
   }
@@ -606,18 +663,60 @@ $('member-gen').addEventListener('click', () => ($('member-form').elements.passw
 $('member-cancel').addEventListener('click', () => { $('member-form').hidden = true; $('member-new').hidden = false; });
 $('member-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const el = e.target.elements, email = el.email.value.trim().toLowerCase(), pw = el.password.value;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return formMsg('member-form-msg', 'err', 'Enter a valid email address.');
+  const el = e.target.elements, username = el.username.value.trim().toLowerCase(), pw = el.password.value;
+  if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(username)) return formMsg('member-form-msg', 'err', 'Username: 3 to 30 letters or numbers (dots, dashes and underscores are fine).');
   if (pw.length < 8) return formMsg('member-form-msg', 'err', 'Use a password of at least 8 characters.');
   await spin(e.target.querySelector('[type=submit]'), async () => {
     try {
-      const r = await api('admin-members', { action: 'add', email, password: pw, name: el.name.value.trim() });
+      await api('admin-members', { action: 'add', username, password: pw, name: el.name.value.trim() });
       $('member-form').hidden = true; $('member-new').hidden = false;
       const out = document.createElement('p'); out.className = 'note added-msg';
-      out.innerHTML = r.existing ? `${esc(email)} already had an imprint account, so they’re added and sign in with their own password at ${esc(location.origin)}/admin/.` : credBox(email, pw);
+      out.innerHTML = credBox(username, pw);
       $('member-list').before(out);
     } catch (err) { formMsg('member-form-msg', 'err', esc(err.message)); }
   });
+});
+
+/* members see all orders */
+function paintTeam() {
+  $('all-orders').setAttribute('aria-checked', team.allOrders);
+  $('all-note').textContent = team.allOrders ? 'On: members see every order you see.' : 'Off: members only see orders you switch on one by one (the Members switch on each order).';
+}
+$('all-orders').addEventListener('click', async () => {
+  const sw = $('all-orders'); if (sw.disabled || !isAdminRole()) return;
+  const on = !team.allOrders;
+  if (on && !confirm('Let members see every order, with customer details and print files?')) return;
+  sw.disabled = true; sw.setAttribute('aria-checked', on);
+  try { await setDoc(doc(db, 'settings', 'team'), { allOrders: on, updatedAt: serverTimestamp() }); logAct('all_orders', on ? 'Turned on: members see all orders' : 'Turned off: members only see shared orders'); }
+  catch (err) { sw.setAttribute('aria-checked', !on); alert('Couldn’t save: ' + err.message); }
+  finally { sw.disabled = false; }
+});
+
+/* ---------- activity (admin) ---------- */
+let logs = [];
+function whoOf(l) {
+  if (l.uid === me()?.uid) return ['You', ''];
+  const m = members.find((x) => x.uid === l.uid);
+  if (m) return [memberName(m), 'member'];
+  return [l.who || 'Someone', l.role === 'member' ? 'removed member' : l.role || ''];
+}
+function paintActivity() {
+  const sel = $('act-who'), cur = sel.value;
+  sel.innerHTML = '<option value="">Everyone</option><option value="_members">All members</option>' + members.map((m) => `<option value="${esc(m.uid)}">${esc(memberName(m))}</option>`).join('');
+  sel.value = [...sel.options].some((o) => o.value === cur) ? cur : '';
+  const list = logs.filter((l) => !sel.value || (sel.value === '_members' ? l.role === 'member' : l.uid === sel.value));
+  $('act-table').querySelector('tbody').innerHTML = list.map((l) => {
+    const [who, tag] = whoOf(l);
+    return `<tr><td>${fmtDate(l.at, true)}</td><td class="${l.role === 'member' ? 'who-m' : ''}">${esc(who)}${tag ? `<span class="role">${esc(tag)}</span>` : ''}</td><td>${esc(l.text)}</td>
+      <td>${l.orderId ? `<a class="link" href="#order=${esc(l.orderId)}" data-open="${esc(l.orderId)}">${esc(l.orderId)}</a>` : ''}</td></tr>`;
+  }).join('');
+  $('act-empty').hidden = list.length > 0;
+}
+$('act-who').addEventListener('change', paintActivity);
+$('act-table').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-open]'); if (!a) return;
+  e.preventDefault();
+  if (orders.some((o) => o.id === a.dataset.open)) openOrder(a.dataset.open); else alert('That order isn’t in the list any more.');
 });
 
 ready.then((u) => { if (!u) screen('signin'); });

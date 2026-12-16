@@ -1,7 +1,7 @@
 // POST /.netlify/functions/notify-status  { orderId }
 // Called by the admin page after saving an order. Emails the customer once when it becomes Shipped (only once a
 // tracking number is filled in), again if the tracking number changes after that, and once when it becomes Delivered.
-// Admins can trigger it, and members for orders shared with them.
+// Admins can trigger it, and members for orders they can see.
 import { db, userFrom } from './lib/firebase.mjs';
 import { json, fail, readJson, ORDER_ID_RE } from './lib/http.mjs';
 import { emailCustomer } from './lib/notify.mjs';
@@ -17,7 +17,11 @@ export default async (req) => {
   if (!snap.exists) return fail(404, 'Order not found');
   const o = snap.data();
   const admin = (await db().collection('admins').doc(user.uid).get()).exists;
-  if (!admin && !(o.shared === true && (await db().collection('members').doc(user.uid).get()).exists)) return fail(404, 'Order not found');
+  if (!admin) { // members: only orders they can see (shared, or all while "Members see all orders" is on)
+    const team = (await db().collection('members').doc(user.uid).get()).exists;
+    const all = team && o.shared !== true && (await db().collection('settings').doc('team').get()).data()?.allOrders === true;
+    if (!team || !(o.shared === true || all)) return fail(404, 'Order not found');
+  }
   if (!['shipped', 'delivered'].includes(o.status)) return json(200, { sent: false, reason: 'no email for ' + o.status });
   const number = String(o.tracking?.number || '').trim();
   if (o.status === 'shipped') {

@@ -5,6 +5,7 @@
 // Netlify env: RESEND_API_KEY, ADMIN_EMAIL, EMAIL_FROM (e.g. "imprint <orders@3ambuilds.com>", needs the domain
 // verified in Resend), SUPPORT_EMAIL (where customer replies go). Without RESEND_API_KEY nothing is sent, nothing breaks.
 import { privateOrderLink as orderLink } from './order-link.mjs';
+import { promoSummary } from '../../../landing/js/pricing.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const site = () => process.env.URL || 'https://imprint.3ambuilds.com';
@@ -56,8 +57,8 @@ const summary = (o) => {
   const rows = o.items.map((it) => `<tr><td style="padding:6px 0">${esc(itemTitle(it))}</td><td style="padding:6px 0;text-align:right;color:#555">× ${it.qty}</td></tr>`).join('');
   return `
     <table style="width:100%;border-collapse:collapse;margin:18px 0 8px;border-top:1px solid #eee">${rows}
-      <tr><td style="padding:6px 0;color:#555">Shipping</td><td style="padding:6px 0;text-align:right;color:#555">${o.amounts.shipping ? inr(o.amounts.shipping) : 'Free'}</td></tr>
-      ${o.amounts.promo ? `<tr><td style="padding:6px 0;color:#555">Promo · ${esc(o.amounts.promo)}</td><td style="padding:6px 0;text-align:right;color:#555">−${inr(o.amounts.subtotal + o.amounts.shipping - o.amounts.total)}</td></tr>` : ''}
+      <tr><td style="padding:6px 0;color:#555">Shipping</td><td style="padding:6px 0;text-align:right;color:#555">${promoSummary(o.amounts).shipping ? inr(promoSummary(o.amounts).shipping) : 'Free'}</td></tr>
+      ${o.amounts.promo ? `<tr><td style="padding:6px 0;color:#555">Promo · ${esc(o.amounts.promo)}</td><td style="padding:6px 0;text-align:right;color:#555">${esc(promoSummary(o.amounts).promo)}</td></tr>` : ''}
       <tr><td style="padding:8px 0;border-top:1px solid #eee;font-weight:600">Total paid</td><td style="padding:8px 0;border-top:1px solid #eee;text-align:right;font-weight:600">${inr(o.amounts.total)}</td></tr>
     </table>
     <p style="margin:14px 0 0;color:#555;font-size:14px"><b style="color:#111">Delivering to</b><br>${esc(o.contact.name)}<br>${esc([a.line1, a.line2].filter(Boolean).join(', '))}<br>${esc([a.city, a.state, a.pincode].filter(Boolean).join(', '))}<br>${esc(phone(o.contact.phone))}</p>`;

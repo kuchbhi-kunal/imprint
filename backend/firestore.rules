@@ -6,8 +6,21 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
-    // Team members the admin added in Settings. They only see orders the admin has shared with them.
+    // Team members the admin added in Settings. They see the orders the admin shares with them,
+    // or every order while "Members see all orders" is on (settings/team.allOrders).
     function isTeam() { return signedIn() && exists(/databases/$(database)/documents/members/$(request.auth.uid)); }
+    function teamAll() {
+      return exists(/databases/$(database)/documents/settings/team)
+        && get(/databases/$(database)/documents/settings/team).data.get('allOrders', false) == true;
+    }
+    // Every change a member makes to an order comes with an activity log entry written in the same batch
+    // (logs/{order.lastLog}, created by them, for this order, at this moment), so nothing they do goes unlogged.
+    function loggedNow(orderId) {
+      let id = request.resource.data.lastLog;
+      let path = /databases/$(database)/documents/logs/$(id);
+      return id is string && existsAfter(path) && getAfter(path).data.orderId == orderId
+        && getAfter(path).data.uid == request.auth.uid && getAfter(path).data.at == request.time;
+    }
     // Unpaid or expired orders can't be moved by hand (a payment may still arrive), and nothing can be
     // set back to unpaid/expired — only the server does those.
     function statusOk() {
@@ -18,15 +31,17 @@ service cloud.firestore {
 
     match /orders/{orderId} {
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin()
-        || (resource.data.shared == true && isTeam()));
+        || (resource.data.shared == true && isTeam()) || (teamAll() && isTeam()));
       // Admins move orders along (status, tracking, notes) and choose which ones members see (shared).
-      // Members can move a shared order along (status, tracking) but can't share, unshare or edit the private note.
+      // Members can move an order they can see along (status, tracking), with a log entry, but can't share,
+      // unshare or edit the private note.
       // Nothing else is editable from a browser.
       allow update: if statusOk() && (
         (isAdmin() && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['status', 'tracking', 'statusHistory', 'updatedAt', 'adminNote', 'shared']))
-        || (resource.data.shared == true && isTeam() && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['status', 'tracking', 'statusHistory', 'updatedAt'])));
+             .hasOnly(['status', 'tracking', 'statusHistory', 'updatedAt', 'adminNote', 'shared', 'lastLog']))
+        || ((resource.data.get('shared', false) == true || teamAll()) && isTeam() && loggedNow(orderId)
+            && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'tracking', 'statusHistory', 'updatedAt', 'lastLog'])));
       allow create, delete: if false;
     }
 
@@ -47,6 +62,25 @@ service cloud.firestore {
     match /members/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow write: if false;
+    }
+
+    // Dashboard settings. team: { allOrders } — members see every order while it's on.
+    match /settings/{id} {
+      allow read: if isAdmin() || isTeam();
+      allow write: if isAdmin() && id == 'team' && request.resource.data.keys().hasOnly(['allOrders', 'updatedAt']);
+    }
+
+    // Activity log: who did what on the dashboard. Written by admins and members (as themselves, timestamped by
+    // the server clock) and by the server; only admins read it. Entries can't be edited or deleted.
+    match /logs/{id} {
+      allow read: if isAdmin();
+      allow create: if (isAdmin() || isTeam())
+        && request.resource.data.keys().hasOnly(['uid', 'who', 'role', 'action', 'orderId', 'text', 'at'])
+        && request.resource.data.who is string && request.resource.data.who.size() <= 60
+        && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time
+        && request.resource.data.text is string && request.resource.data.text.size() <= 300
+        && request.resource.data.action is string && request.resource.data.action.size() <= 40;
+      allow update, delete: if false;
     }
 
     // Promo codes: only admins read or edit them here. Customers see visible ones through the promo-list function.

@@ -2,7 +2,7 @@
 import { ready, db, api } from '/js/fb.js';
 import { spin } from '/js/spin.js';
 import { SUPPORT_EMAIL } from '/js/config.js';
-import { money } from '/js/pricing.js';
+import { money, promoSummary } from '/js/pricing.js';
 import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { STATUS, FLOW, FILE_LABEL, fmtSize, fmtDate, fmtPhone, itemImages, toDate } from '/js/orders-ui.js';
 
@@ -83,11 +83,11 @@ async function main() {
     box.appendChild(row);
   }
 
-  const a = o.amounts;
+  const a = o.amounts, ps = promoSummary(a);
   $('o-sum').innerHTML = [
     [a.cards === 1 ? '1 card' : a.cards + ' cards', money(a.subtotal)],
-    ['Shipping', a.shipping ? money(a.shipping) : 'Free'],
-    ...(a.promo ? [['Promo · ' + C.esc(a.promo), '−' + money(a.subtotal + a.shipping - a.total)]] : []),
+    ['Shipping', ps.shipping ? money(ps.shipping) : 'Free'],
+    ...(a.promo ? [['Promo · ' + C.esc(a.promo), ps.promo]] : []),
     ['Total paid', money(a.total), true],
   ].map((r) => `<div class="row${r[2] ? ' total' : ''}"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
   const ad = o.address;
