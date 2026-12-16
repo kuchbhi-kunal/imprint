@@ -97,9 +97,9 @@
     .store small { font-size: 11px; font-weight: 500; opacity: 0.7; }
     .store.soon { background: var(--surface); color: var(--text); pointer-events: none; }
     .store.soon small { opacity: 0.6; }
-    .direct { display: none; margin-top: 14px; text-align: center; font-size: 14px; }
-    .direct a { color: var(--text); }
-    .is-android.no-play .direct { display: block; }
+    .store.apk { width: 100%; margin-top: 10px; }
+    .direct { margin-top: 10px; text-align: center; font-size: 13px; color: var(--secondary); }
+    .is-ios .store.apk, .is-ios .direct { display: none; } /* an APK can't be installed on iPhone */
     .install-steps { display: none; width: 100%; }
     .is-android.no-play .install-steps { display: block; }
 
@@ -157,7 +157,8 @@
         <a class="button store" id="store-apple" href="#"><ion-icon name="logo-apple" aria-hidden="true"></ion-icon><span><small>Download on the</small>App Store</span></a>
         <a class="button store" id="store-play" href="#"><ion-icon name="logo-google-playstore" aria-hidden="true"></ion-icon><span><small>Get it on</small>Google Play</span></a>
       </div>
-      <p class="direct"><a href="/imprint.apk" download="imprint.apk">Install the app directly</a> <span class="meta">· v1.0.0 · 22.6 MB</span></p>
+      <a class="button store apk" href="/imprint.apk" download="imprint.apk"><ion-icon name="logo-android" aria-hidden="true"></ion-icon><span><small>Download for Android</small>imprint APK</span></a>
+      <p class="direct"><span class="meta">v1.0.0 · 22.6 MB · Android 7 or later</span></p>
     </div>
 
     <div class="group">
@@ -182,7 +183,7 @@
     <div class="install-steps">
     <p class="heading">Install</p>
     <div class="group steps">
-      <div class="row"><div class="step-num">1</div><div class="row-title">Tap Install the app directly</div></div>
+      <div class="row"><div class="step-num">1</div><div class="row-title">Tap Download for Android</div></div>
       <div class="row"><div class="step-num">2</div><div class="row-title">Open the downloaded file</div></div>
       <div class="row">
         <div class="step-num">3</div>
