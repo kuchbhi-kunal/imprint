@@ -260,13 +260,16 @@
 
     /* FAQ */
     .faq { display: grid; grid-template-columns: 1fr 1.4fr; gap: 40px; align-items: start; }
-    .faq-list { display: flex; flex-direction: column; gap: 10px; }
-    .faq-item { background: var(--surface); border-radius: 14px; }
-    .faq-item summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; cursor: pointer; font-size: 16px; font-weight: 500; border-radius: 14px; }
+    .faq-list { border-top: 0.5px solid var(--separator); }
+    .faq-item { border-bottom: 0.5px solid var(--separator); }
+    .faq-item summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 0; cursor: pointer; font-size: 17px; font-weight: 500; letter-spacing: -0.2px; transition: color 0.2s; }
     .faq-item summary::-webkit-details-marker { display: none; }
-    .faq-item summary ion-icon { font-size: 18px; color: var(--secondary); transition: transform 0.25s ease; }
-    .faq-item[open] summary ion-icon { transform: rotate(180deg); }
-    .faq-item p { padding: 0 16px 16px; color: var(--secondary); font-size: 15px; line-height: 1.5; }
+    .faq-item summary:hover { color: var(--secondary); }
+    .faq-x { position: relative; flex: none; width: 14px; height: 14px; transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .faq-x::before, .faq-x::after { content: ""; position: absolute; left: 0; top: 6.25px; width: 14px; height: 1.5px; border-radius: 1px; background: var(--secondary); }
+    .faq-x::after { transform: rotate(90deg); }
+    .faq-item[open]:not([data-closing="1"]) .faq-x { transform: rotate(45deg); }
+    .faq-item p { padding: 0 32px 22px 0; color: var(--text); font-size: 15px; line-height: 1.55; max-width: 60ch; }
     @media (max-width: 820px) { .faq { grid-template-columns: 1fr; gap: 24px; } }
     .panel { display: flex; flex-direction: column; gap: 24px; }
     /* Front / Back sections (closed until opened) */
@@ -275,7 +278,7 @@
       font-size: 17px; font-weight: 600; letter-spacing: -0.2px; border-radius: 14px; }
     .acc summary::-webkit-details-marker { display: none; }
     .acc summary ion-icon { font-size: 18px; color: var(--secondary); transition: transform 0.25s ease; }
-    .acc[open] summary ion-icon { transform: rotate(180deg); }
+    .acc[open]:not([data-closing="1"]) summary ion-icon { transform: rotate(180deg); }
     .acc-body { display: flex; flex-direction: column; gap: 22px; padding: 4px 12px 16px; }
     .acc .group, .acc .seg { background: var(--surface-2); }
     .acc .seg button[aria-pressed="true"] { background: #7c7c80; }
@@ -293,6 +296,15 @@
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
     .seg button[aria-pressed="true"] { background: #636366; color: #fff; }
+    .seg.has-thumb { position: relative; }
+    .seg.has-thumb button { position: relative; z-index: 1; transition: color 0.25s ease; }
+    .seg.has-thumb button[aria-pressed="true"] { background: transparent; }
+    .seg-thumb { position: absolute; top: 0; left: 0; border-radius: 8px; background: #636366; pointer-events: none; transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s; }
+    .acc .seg-thumb { background: #7c7c80; }
+    .acc .seg.has-thumb button[aria-pressed="true"] { background: transparent; }
+    /* Custom design / Template: the panel that appears fades in */
+    #custom-controls, #template-controls > * { animation: field-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+    @keyframes field-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
     .swatch { width: 12px; height: 12px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
 
     .templates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
@@ -863,39 +875,39 @@
       </div>
       <div class="faq-list">
         <details class="faq-item">
-          <summary>What is an NFC card?<ion-icon name="chevron-down" aria-hidden="true"></ion-icon></summary>
+          <summary>What is an NFC card?<span class="faq-x" aria-hidden="true"></span></summary>
           <p>An NFC card has a small chip inside. Hold a phone near it and the phone opens what’s saved on the chip: your website, portfolio, Instagram, contact details, a menu or any other link. Many people use one as an NFC business card, but it can open anything. imprint makes custom NFC cards, printed with your own design.</p>
         </details>
         <details class="faq-item">
-          <summary>How do custom NFC cards from imprint work?<ion-icon name="chevron-down" aria-hidden="true"></ion-icon></summary>
+          <summary>How do custom NFC cards from imprint work?<span class="faq-x" aria-hidden="true"></span></summary>
           <p>Design your card on this page, from a template or with your own artwork. We print it and deliver it anywhere in India. When it arrives, write your link to it once with the free imprint app. After that, anyone who taps your card with their phone opens your link.</p>
         </details>
         <details class="faq-item">
-          <summary>How much do custom NFC cards cost in India?<ion-icon name="chevron-down" aria-hidden="true"></ion-icon></summary>
+          <summary>How much do custom NFC cards cost in India?<span class="faq-x" aria-hidden="true"></span></summary>
           <p>₹437 per card, printed on both sides. Shipping is ₹60 per order, and free when you order 2 or more cards. The imprint app is free.</p>
         </details>
         <details class="faq-item">
-          <summary>How long does delivery take?<ion-icon name="chevron-down" aria-hidden="true"></ion-icon></summary>
+          <summary>How long does delivery take?<span class="faq-x" aria-hidden="true"></span></summary>
           <p>We print your cards within 7 working days of payment and deliver anywhere in India within 7 days of dispatch, so most orders arrive within about two weeks. Your cart shows the expected delivery date before you pay.</p>
         </details>
         <details class="faq-item">
-          <summary>Which phones can read an NFC card?<ion-icon name="chevron-down" aria-hidden="true"></ion-icon></summary>
+          <summary>Which phones can read an NFC card?<span class="faq-x" aria-hidden="true"></span></summary>
           <p>iPhone XR and newer, and Android phones with NFC turned on. On iPhone, hold the card near the top of the phone; on Android, hold it to the back.</p>
         </details>
         <details class="faq-item">
-          <summary>Do people need an app to open my card?<ion-icon name="chevron-down" aria-hidden="true"></ion-icon></summary>
+          <summary>Do people need an app to open my card?<span class="faq-x" aria-hidden="true"></span></summary>
           <p>No. Your link opens straight in their phone’s browser. You only need the imprint app to write or change what your card opens.</p>
         </details>
         <details class="faq-item">
-          <summary>Can I change my link later?<ion-icon name="chevron-down" aria-hidden="true"></ion-icon></summary>
+          <summary>Can I change my link later?<span class="faq-x" aria-hidden="true"></span></summary>
           <p>Yes. Rewrite your card with the imprint app whenever you like, without reprinting it. You can also set a password so only you can change it.</p>
         </details>
         <details class="faq-item">
-          <summary>Can I use my own design?<ion-icon name="chevron-down" aria-hidden="true"></ion-icon></summary>
+          <summary>Can I use my own design?<span class="faq-x" aria-hidden="true"></span></summary>
           <p>Yes. Upload a front and, if you want, a back: PNG, JPG or PDF, at least 1016 × 648 px and up to 10 MB, for a standard 85.6 × 54 mm card. Or start from one of our templates.</p>
         </details>
         <details class="faq-item">
-          <summary>What if my cards arrive damaged or misprinted?<ion-icon name="chevron-down" aria-hidden="true"></ion-icon></summary>
+          <summary>What if my cards arrive damaged or misprinted?<span class="faq-x" aria-hidden="true"></span></summary>
           <p>Tell us within 7 days of delivery and we’ll reprint them for free or refund you in full. You don’t need to send them back.</p>
         </details>
       </div>

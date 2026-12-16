@@ -4,7 +4,7 @@
     python3 scripts/build-landing-js.py
 
 1. Builds landing/js/home.js, the homepage's single script: icons + QR code + card
-   preview + delivery date, which were four separate files. Edit the source files,
+   preview + delivery date + motion helpers, which were separate files. Edit the source files,
    never home.js.
 2. Adds <link rel="modulepreload"> tags to each page, so every module script a page
    needs downloads at once, instead of one after another (nav.js -> cart.js -> config.js).
@@ -15,7 +15,7 @@ import re
 import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'landing')
-HOME_PARTS = ['js/icons.js', 'vendor/qrcode/qrcode.js', 'js/card-render.js', 'js/delivery.js']
+HOME_PARTS = ['js/icons.js', 'vendor/qrcode/qrcode.js', 'js/card-render.js', 'js/delivery.js', 'js/motion.js']
 START, END = '<!-- modulepreload:start -->', '<!-- modulepreload:end -->'
 IMPORT = re.compile(r"""^\s*(?:import|export)\b[^'"]*?\bfrom\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]""", re.M)
 
