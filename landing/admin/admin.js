@@ -1,11 +1,12 @@
-// imprint admin: orders (with original print files), customers and analytics.
-// Access: the signed-in user must have a document in Firestore "admins" (rules enforce this server-side too).
+// imprint admin: orders (with original print files), customers, analytics and settings (promo codes, members).
+// Access: admins have a document in Firestore "admins". Members (added in Settings) have one in "members" and only
+// see orders the admin has shared with them. The Firestore and Storage rules enforce the same thing server-side.
 import { SHOP_OPEN, ready, onUser, isMember, signIn, signOut, db, api } from '/js/fb.js';
 import { spin } from '/js/spin.js';
 import { GA_ID } from '/js/config.js';
 import { money } from '/js/pricing.js';
 import {
-  collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, limit, updateDoc, arrayUnion, serverTimestamp,
+  collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, limit, where, updateDoc, setDoc, deleteDoc, arrayUnion, serverTimestamp, Timestamp,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { renderOrder, pdfBlob, pngBlob, PX } from '/admin/print.js';
 import { STATUS, FILE_LABEL, fmtSize, fmtDate, fmtPhone, toDate, itemImages, originalUrl } from '/js/orders-ui.js';
@@ -16,12 +17,16 @@ const esc = C.esc;
 let orders = []; // newest first
 let stats = {}; // { 'YYYY-MM-DD': { visits, cart_adds, checkouts, purchases, revenue } }
 let range = 30, filter = 'todo', tab = 'overview', openId = null, unsub = null;
+let role = null; // 'admin' | 'member'
+const isAdminRole = () => role === 'admin';
 
 /* ---------- access ---------- */
 function screen(name) {
   ['loading', 'signin', 'noaccess'].forEach((s) => ($(s).hidden = s !== name));
   ['overview', 'orders', 'customers'].forEach((t) => ($('tab-' + t).hidden = name !== 'app' || t !== tab));
   $('tabs').hidden = name !== 'app';
+  // Members only get the Orders tab.
+  $('tabs').querySelectorAll('button').forEach((b) => (b.hidden = role === 'member' && b.dataset.tab !== 'orders'));
 }
 const siMsg = (t) => { $('si-msg').textContent = t || ''; $('si-msg').hidden = !t; };
 $('si-form').addEventListener('submit', async (e) => {
@@ -37,24 +42,35 @@ onUser(async (u) => {
   if (!SHOP_OPEN) { screen('noaccess'); $('noaccess').querySelector('p').textContent = 'Firebase isn’t set up yet (landing/js/config.js).'; return; }
   $('who').textContent = isMember(u) ? (u.displayName || u.email) : '';
   $('signout').hidden = !isMember(u);
+  $('settings-open').hidden = true;
   if (!isMember(u)) { screen('signin'); return; }
-  const admin = await getDoc(doc(db, 'admins', u.uid)).then((s) => s.exists()).catch(() => false);
-  if (!admin) { screen('noaccess'); return; }
+  const has = (col) => getDoc(doc(db, col, u.uid)).then((s) => s.exists()).catch(() => false);
+  role = (await has('admins')) ? 'admin' : (await has('members')) ? 'member' : null;
+  if (!role) { screen('noaccess'); return; }
+  document.body.classList.toggle('is-member', role === 'member');
+  $('settings-open').hidden = role !== 'admin';
+  if (role === 'member') tab = 'orders';
   screen('app');
+  if (role === 'member') setTab('orders');
   start();
 });
 
 /* ---------- data ---------- */
 async function start() {
   if (unsub) return;
-  // Live: new orders and status changes appear without a refresh.
-  unsub = onSnapshot(query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(2000)), (snap) => {
+  // Live: new orders and status changes appear without a refresh. Members get only the shared ones.
+  const q = isAdminRole() ? query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(2000))
+    : query(collection(db, 'orders'), where('shared', '==', true));
+  unsub = onSnapshot(q, (snap) => {
     orders = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    if (!isAdminRole()) orders.sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
     paintAll();
-    if (openId) openOrder(openId, true);
+    if (openId) { if (orders.some((o) => o.id === openId)) openOrder(openId, true); else closeOrder(); } // unshared while open
   }, (err) => console.error(err));
-  const s = await getDocs(collection(db, 'stats'));
-  s.forEach((d) => (stats[d.id] = d.data()));
+  if (isAdminRole()) {
+    const s = await getDocs(collection(db, 'stats'));
+    s.forEach((d) => (stats[d.id] = d.data()));
+  }
   paintAll();
   const m = /#order=([A-Z0-9-]+)/.exec(location.hash);
   if (m) openOrder(m[1]);
@@ -74,7 +90,8 @@ function days(n) { // the last n days as keys, oldest first (n = 0 → since fir
 function paintAll() {
   const todo = orders.filter((o) => o.status === 'paid' || o.status === 'printing').length;
   $('todo-count').textContent = todo || '';
-  paintOverview(); paintOrders(); paintCustomers();
+  if (isAdminRole()) { paintOverview(); paintCustomers(); }
+  paintOrders();
 }
 
 /* ---------- overview ---------- */
@@ -175,7 +192,7 @@ function barChart(el, rows, fmt) {
     g.addEventListener('mouseleave', () => (tip.hidden = true));
   });
 }
-addEventListener('resize', () => { if (tab === 'overview') paintOverview(); });
+addEventListener('resize', () => { if (tab === 'overview' && isAdminRole()) paintOverview(); });
 
 /* ---------- orders ---------- */
 function setTab(t) {
@@ -212,10 +229,33 @@ function paintOrders() {
   if (filter === 'todo') list.reverse();
   $('orders-table').querySelector('tbody').innerHTML = list.map((o) => `<tr data-id="${esc(o.id)}">
       <td class="mono">${esc(o.id)}</td><td>${fmtDate(o.paidAt || o.createdAt, true)}</td><td>${esc(o.contact.name)}</td><td>${esc(o.address.city)}</td>
-      <td class="r">${cardsIn(o)}</td><td class="r">${money(o.amounts.total)}</td><td><span class="pill ${o.status}">${STATUS[o.status]}</span>${o.filesMissing ? ' <span class="pill cancelled">files missing</span>' : ''}${o.payment?.late ? ' <span class="pill cancelled">paid late: refund</span>' : ''}</td></tr>`).join('');
+      <td class="r">${cardsIn(o)}</td><td class="r">${money(o.amounts.total)}</td><td><span class="pill ${o.status}">${STATUS[o.status]}</span>${o.filesMissing ? ' <span class="pill cancelled">files missing</span>' : ''}${o.payment?.late ? ' <span class="pill cancelled">paid late: refund</span>' : ''}</td>
+      ${isAdminRole() ? `<td class="admin-only">${shareSwitch(o)}</td>` : ''}</tr>`).join('');
   $('orders-empty').hidden = list.length > 0;
 }
-$('orders-table').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) openOrder(tr.dataset.id); });
+$('orders-table').addEventListener('click', (e) => {
+  const sw = e.target.closest('[data-share]');
+  if (sw) { toggleShare(sw); return; } // the switch, not the row
+  const tr = e.target.closest('tr[data-id]'); if (tr) openOrder(tr.dataset.id);
+});
+
+/* ---------- share with members (admin) ---------- */
+// Off by default: an order only reaches members' dashboards once this is switched on.
+const shareSwitch = (o) => `<button class="switch" type="button" role="switch" aria-checked="${o.shared === true}" data-share="${esc(o.id)}" aria-label="Share ${esc(o.id)} with members" title="Share with members"></button>`;
+async function toggleShare(sw) {
+  if (!isAdminRole() || sw.disabled) return;
+  sw.blur(); // so the open order redraws with the new state
+  const on = sw.getAttribute('aria-checked') !== 'true';
+  document.querySelectorAll(`[data-share="${sw.dataset.share}"]`).forEach((x) => x.setAttribute('aria-checked', on));
+  sw.disabled = true;
+  try { await updateDoc(doc(db, 'orders', sw.dataset.share), { shared: on, updatedAt: serverTimestamp() }); }
+  catch (err) {
+    console.error(err);
+    document.querySelectorAll(`[data-share="${sw.dataset.share}"]`).forEach((x) => x.setAttribute('aria-checked', !on));
+    alert('Couldn’t change sharing: ' + err.message);
+  } finally { sw.disabled = false; }
+}
+document.addEventListener('click', (e) => { const sw = e.target.closest('#d-body [data-share]'); if (sw) toggleShare(sw); });
 
 /* ---------- order detail ---------- */
 function closeOrder() {
@@ -263,6 +303,7 @@ async function openOrder(id, refresh) {
     ${o.payment?.late ? `<div class="warn-box">Payment received after this order was ${esc(o.status)} (Cashfree payment ${esc(o.payment.late.paymentId || '—')}, ${fmtDate(o.payment.late.at, true)}). Refund it in Cashfree${o.status === 'cancelled' ? ', or set the status back to Order placed to fulfil it' : ''}.</div>` : ''}
     ${o.status === 'pending_payment' ? '<div class="warn-box">Not paid yet. If the customer doesn’t pay, it expires by itself after a day; nothing to do.</div>' : ''}
     ${o.status === 'expired' ? '<div class="warn-box">Expired: never paid, files deleted. Nothing to do.</div>' : ''}
+    ${isAdminRole() ? `<div class="panel d-sec share-row"><div><h3 style="margin:0">Share with members</h3><p class="note">${o.shared ? 'Members can see and update this order.' : 'Only you can see this order.'}</p></div>${shareSwitch(o)}</div>` : ''}
     <div class="panel d-sec">
       <h3>Status</h3>
       <form id="st-form" class="stack">
@@ -274,7 +315,7 @@ async function openOrder(id, refresh) {
           <input class="input" name="number" placeholder="Tracking number" value="${esc(o.tracking?.number || '')}" maxlength="60" />
         </div>
         <input class="input" name="url" placeholder="Tracking link (optional, https://…)" value="${esc(o.tracking?.url || '')}" maxlength="300" />
-        <textarea class="input" name="note" placeholder="Private note (only admins see this)" maxlength="1000">${esc(o.adminNote || '')}</textarea>
+        ${isAdminRole() ? `<textarea class="input" name="note" placeholder="Private note (only admins see this)" maxlength="1000">${esc(o.adminNote || '')}</textarea>` : ''}
         <p class="note" id="st-msg" hidden></p>
         <button class="primary" type="submit" style="height:46px">Save</button>
       </form>
@@ -311,8 +352,9 @@ async function openOrder(id, refresh) {
     if (f.status.value === 'shipped' && !f.number.value.trim()) { say('err', 'Add the tracking number before marking it Shipped.'); return; }
     const patch = {
       tracking: { carrier: f.carrier.value.trim(), number: f.number.value.trim(), url },
-      adminNote: f.note.value.trim(), updatedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     };
+    if (f.note) patch.adminNote = f.note.value.trim(); // members don't have the private note
     if (f.status.value !== o.status) { patch.status = f.status.value; patch.statusHistory = arrayUnion({ status: f.status.value, at: new Date().toISOString() }); }
     const saveBtn = e.target.querySelector('[type=submit]');
     await spin(saveBtn, async () => { try {
@@ -404,5 +446,178 @@ $('cust-table').addEventListener('click', (e) => {
 });
 $('cust-chip-x').addEventListener('click', () => { $('search').value = ''; $('cust-chip').hidden = true; paintOrders(); });
 $('search').addEventListener('input', () => { $('cust-chip').hidden = true; });
+
+/* ---------- settings (admin): promo codes and members ---------- */
+let setUnsubs = null;
+function openSettings() {
+  if (!isAdminRole()) return;
+  $('settings').hidden = false; $('settings-bg').classList.add('open');
+  if (setUnsubs) return;
+  setUnsubs = [
+    onSnapshot(collection(db, 'promos'), (snap) => { promos = snap.docs.filter((d) => !d.id.startsWith('_')).map((d) => ({ code: d.id, ...d.data() })); paintPromos(); }, (err) => { console.error(err); $('promo-list').innerHTML = `<p class="err">Couldn’t load promo codes: ${esc(err.message)}</p>`; }),
+    onSnapshot(collection(db, 'members'), (snap) => { members = snap.docs.map((d) => ({ uid: d.id, ...d.data() })); paintMembers(); }, (err) => { console.error(err); $('member-list').innerHTML = `<p class="err">Couldn’t load members: ${esc(err.message)}</p>`; }),
+  ];
+}
+function closeSettings() { $('settings').hidden = true; $('settings-bg').classList.remove('open'); }
+$('settings-open').addEventListener('click', openSettings);
+$('settings-close').addEventListener('click', closeSettings);
+$('settings-bg').addEventListener('click', closeSettings);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('settings').hidden) closeSettings(); });
+const formMsg = (id, cls, html) => { const m = $(id); m.className = cls; m.innerHTML = html || ''; m.hidden = !html; };
+
+/* promo codes */
+let promos = [], members = [], editing = null; // editing: code being edited, or null for a new one
+const KIND_LABEL = { percent: 'Percent off', flat: 'Rupees off the order', each: 'Price per card (₹)' };
+const promoText = (p) => {
+  const off = p.kind === 'each' ? `${money(p.value)} per card` : !p.value ? '' : p.kind === 'percent' ? `${p.value}% off` : `${money(p.value)} off`;
+  return off && p.freeShipping ? off + ' + free shipping' : off || (p.freeShipping ? 'Free shipping' : 'No discount');
+};
+const dateIn = (ts) => { const d = toDate(ts); return d ? new Date(d.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10) : ''; };
+function promoState(p) {
+  const exp = toDate(p.expiresAt);
+  if (p.active === false) return ['off', 'Off'];
+  if (exp && exp < new Date()) return ['off', 'Ended'];
+  if (p.maxUses && (p.uses || 0) >= p.maxUses) return ['off', 'Used up'];
+  return ['on', 'Live'];
+}
+function paintPromos() {
+  const list = promos.slice().sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0) || a.code.localeCompare(b.code));
+  $('promo-list').innerHTML = list.length ? list.map((p) => {
+    const [cls, state] = promoState(p), exp = toDate(p.expiresAt);
+    const meta = [promoText(p), `Used ${p.uses || 0}${p.maxUses ? ' of ' + p.maxUses : ''}`, p.perCustomer ? `${p.perCustomer} per customer` : '', exp ? 'Ends ' + fmtDate(exp) : '', p.adminOnly ? 'Admins only' : ''].filter(Boolean).join(' · ');
+    return `<div class="set-row">
+      <div class="set-main"><div class="set-title"><b class="mono">${esc(p.code)}</b><span class="tag ${cls}">${state}</span></div>
+        <p class="note">${esc(meta)}</p>${p.description ? `<p class="note desc">${esc(p.description)}</p>` : ''}</div>
+      <div class="set-ctl">
+        <label class="sw-label">Show in cart <button class="switch" type="button" role="switch" aria-checked="${p.visible === true}" data-pv="${esc(p.code)}" ${p.adminOnly ? 'disabled title="Admin-only codes never show in the cart"' : ''}></button></label>
+        <label class="sw-label">On <button class="switch" type="button" role="switch" aria-checked="${p.active !== false}" data-pa="${esc(p.code)}"></button></label>
+        <button class="ghost sm" type="button" data-pe="${esc(p.code)}">Edit</button>
+        <button class="ghost sm danger" type="button" data-pd="${esc(p.code)}">Delete</button>
+      </div></div>`;
+  }).join('') : '<p class="note empty-set">No promo codes yet.</p>';
+}
+$('promo-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const code = b.dataset.pv || b.dataset.pa || b.dataset.pe || b.dataset.pd;
+  if (!code) return;
+  if (b.dataset.pe) return showPromoForm(promos.find((p) => p.code === code));
+  if (b.dataset.pd) {
+    if (!confirm(`Delete ${code}? Customers won’t be able to use it any more. Orders that used it keep their discount.`)) return;
+    try { await deleteDoc(doc(db, 'promos', code)); } catch (err) { alert('Couldn’t delete: ' + err.message); }
+    return;
+  }
+  const on = b.getAttribute('aria-checked') !== 'true';
+  b.setAttribute('aria-checked', on); b.disabled = true;
+  try { await updateDoc(doc(db, 'promos', code), { [b.dataset.pv ? 'visible' : 'active']: on, updatedAt: serverTimestamp() }); }
+  catch (err) { b.setAttribute('aria-checked', !on); alert('Couldn’t save: ' + err.message); }
+  finally { b.disabled = false; }
+});
+function showPromoForm(p) {
+  const f = $('promo-form'), el = f.elements;
+  editing = p ? p.code : null;
+  f.reset(); formMsg('promo-form-msg', '', '');
+  el.code.value = p ? p.code : ''; el.code.disabled = !!p;
+  el.kind.value = p ? p.kind : 'percent';
+  el.value.value = p ? p.value : '';
+  el.expires.value = p ? dateIn(p.expiresAt) : '';
+  el.maxUses.value = p?.maxUses || ''; el.perCustomer.value = p?.perCustomer || '';
+  el.description.value = p?.description || '';
+  el.freeShipping.checked = !!p?.freeShipping; el.visible.checked = p ? p.visible === true : false; el.active.checked = p ? p.active !== false : true;
+  kindLabel();
+  f.querySelector('[type=submit]').textContent = p ? 'Save changes' : 'Save code';
+  f.hidden = false; $('promo-new').hidden = true;
+  (p ? el.value : el.code).focus();
+}
+function hidePromoForm() { $('promo-form').hidden = true; $('promo-new').hidden = false; editing = null; }
+const kindLabel = () => ($('pf-value-label').textContent = KIND_LABEL[$('promo-form').elements.kind.value]);
+$('promo-form').elements.kind.addEventListener('change', kindLabel);
+$('promo-new').addEventListener('click', () => showPromoForm(null));
+$('promo-cancel').addEventListener('click', hidePromoForm);
+$('promo-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const el = e.target.elements, err = (t) => formMsg('promo-form-msg', 'err', esc(t));
+  const code = (editing || el.code.value).trim().toUpperCase().replace(/\s+/g, '');
+  const kind = el.kind.value, value = Number(el.value.value);
+  const whole = (v) => (v === '' ? null : Number(v));
+  const maxUses = whole(el.maxUses.value), perCustomer = whole(el.perCustomer.value);
+  if (!/^[A-Z0-9_-]{3,40}$/.test(code)) return err('Code: 3 to 40 letters or numbers (dashes and underscores are fine).');
+  if (el.value.value === '' || !Number.isFinite(value)) return err('Add the discount amount.');
+  const free = el.freeShipping.checked; // a code can be free shipping only (0 off)
+  if (kind === 'percent' && !((value > 0 || (free && value === 0)) && value <= 100)) return err('Percent off must be between 1 and 100 (or 0 with free shipping).');
+  if (kind === 'flat' && !(value > 0 || (free && value === 0))) return err('Rupees off must be more than 0 (or 0 with free shipping).');
+  if (kind === 'each' && !(value >= 0)) return err('Price per card can’t be negative.');
+  if ([maxUses, perCustomer].some((v) => v !== null && !(Number.isInteger(v) && v >= 1))) return err('Use limits must be whole numbers of 1 or more.');
+  const data = {
+    kind, value: Math.round(value * 100) / 100, freeShipping: el.freeShipping.checked, visible: el.visible.checked, active: el.active.checked,
+    description: el.description.value.trim().slice(0, 200), maxUses, perCustomer,
+    expiresAt: el.expires.value ? Timestamp.fromDate(new Date(el.expires.value + 'T23:59:59+05:30')) : null, // end of that day, India time
+    updatedAt: serverTimestamp(),
+  };
+  await spin(e.target.querySelector('[type=submit]'), async () => {
+    try {
+      if (!editing) {
+        if ((await getDoc(doc(db, 'promos', code))).exists()) return err(`${code} already exists. Edit it from the list instead.`);
+        await setDoc(doc(db, 'promos', code), { ...data, uses: 0, createdAt: serverTimestamp() });
+      } else await updateDoc(doc(db, 'promos', code), data);
+      hidePromoForm();
+    } catch (x) { console.error(x); err('Couldn’t save: ' + x.message); }
+  });
+});
+
+/* members */
+function paintMembers() {
+  const list = members.slice().sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email)));
+  $('member-list').innerHTML = list.length ? list.map((m) => `<div class="set-row" data-uid="${esc(m.uid)}">
+      <div class="set-main"><div class="set-title"><b>${esc(m.name || m.email)}</b></div><p class="note">${esc(m.email)}${m.addedAt ? ' · added ' + fmtDate(m.addedAt) : ''}</p><p class="note pw-out" hidden></p></div>
+      <div class="set-ctl"><button class="ghost sm" type="button" data-mp>New password</button><button class="ghost sm danger" type="button" data-mr>Remove</button></div>
+    </div>`).join('') : '<p class="note empty-set">No members yet.</p>';
+}
+const genPassword = () => { const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from(crypto.getRandomValues(new Uint32Array(12)), (n) => a[n % a.length]).join(''); };
+const loginText = (email, pw) => `imprint dashboard\n${location.origin}/admin/\nEmail: ${email}\nPassword: ${pw}`;
+function credBox(email, pw) {
+  return `Login ready. Send these to them:<br><span class="cred">${esc(location.origin)}/admin/<br>Email: ${esc(email)}<br>Password: ${esc(pw)}</span><button class="ghost sm" type="button" data-copy="${esc(loginText(email, pw))}">Copy login</button>`;
+}
+document.addEventListener('click', async (e) => {
+  const c = e.target.closest('#settings [data-copy]'); if (!c) return;
+  await navigator.clipboard.writeText(c.dataset.copy); c.textContent = 'Copied';
+});
+$('member-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const row = b.closest('[data-uid]'), m = members.find((x) => x.uid === row?.dataset.uid); if (!m) return;
+  if (b.hasAttribute('data-mr')) {
+    if (!confirm(`Remove ${m.name || m.email}? They’ll lose access to the dashboard straight away.`)) return;
+    await spin(b, async () => { try { await api('admin-members', { action: 'remove', uid: m.uid }); } catch (err) { alert(err.message); } });
+  } else if (b.hasAttribute('data-mp')) {
+    if (!confirm(`Set a new password for ${m.name || m.email}? Their old password stops working.`)) return;
+    const pw = genPassword();
+    await spin(b, async () => {
+      try {
+        await api('admin-members', { action: 'password', uid: m.uid, password: pw });
+        const out = row.querySelector('.pw-out'); out.innerHTML = credBox(m.email, pw); out.hidden = false;
+      } catch (err) { alert(err.message); }
+    });
+  }
+});
+$('member-new').addEventListener('click', () => {
+  const f = $('member-form'); f.reset(); formMsg('member-form-msg', '', '');
+  f.elements.password.value = genPassword(); f.hidden = false; $('member-new').hidden = true; f.elements.name.focus();
+});
+$('member-gen').addEventListener('click', () => ($('member-form').elements.password.value = genPassword()));
+$('member-cancel').addEventListener('click', () => { $('member-form').hidden = true; $('member-new').hidden = false; });
+$('member-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const el = e.target.elements, email = el.email.value.trim().toLowerCase(), pw = el.password.value;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return formMsg('member-form-msg', 'err', 'Enter a valid email address.');
+  if (pw.length < 8) return formMsg('member-form-msg', 'err', 'Use a password of at least 8 characters.');
+  await spin(e.target.querySelector('[type=submit]'), async () => {
+    try {
+      const r = await api('admin-members', { action: 'add', email, password: pw, name: el.name.value.trim() });
+      $('member-form').hidden = true; $('member-new').hidden = false;
+      const out = document.createElement('p'); out.className = 'note added-msg';
+      out.innerHTML = r.existing ? `${esc(email)} already had an imprint account, so they’re added and sign in with their own password at ${esc(location.origin)}/admin/.` : credBox(email, pw);
+      $('member-list').before(out);
+    } catch (err) { formMsg('member-form-msg', 'err', esc(err.message)); }
+  });
+});
 
 ready.then((u) => { if (!u) screen('signin'); });

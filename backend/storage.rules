@@ -5,9 +5,11 @@ service firebase.storage {
   match /b/{bucket}/o {
     function order(id) { return firestore.get(/databases/(default)/documents/orders/$(id)).data; }
     function isAdmin() { return request.auth != null && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid)); }
+    function isTeam() { return request.auth != null && firestore.exists(/databases/(default)/documents/members/$(request.auth.uid)); }
 
     match /orders/{orderId}/{itemId}/{file} {
-      allow read: if isAdmin() || (request.auth != null && order(orderId).uid == request.auth.uid);
+      allow read: if isAdmin() || (request.auth != null && order(orderId).uid == request.auth.uid)
+        || (isTeam() && order(orderId).get('shared', false) == true); // members: only orders shared with them
       // The buyer uploads exactly the files create-order planned (name + type), once, within 2 hours of
       // ordering, while the order waits for payment. Up to 10 MB each (same limit as the designer and the server).
       allow create: if request.auth != null

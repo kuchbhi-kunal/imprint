@@ -6,18 +6,27 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    // Team members the admin added in Settings. They only see orders the admin has shared with them.
+    function isTeam() { return signedIn() && exists(/databases/$(database)/documents/members/$(request.auth.uid)); }
+    // Unpaid or expired orders can't be moved by hand (a payment may still arrive), and nothing can be
+    // set back to unpaid/expired — only the server does those.
+    function statusOk() {
+      return request.resource.data.status == resource.data.status
+        || (!(resource.data.status in ['pending_payment', 'expired'])
+            && !(request.resource.data.status in ['pending_payment', 'expired']));
+    }
 
     match /orders/{orderId} {
-      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
-      // Admins move orders along (status, tracking, notes). Nothing else is editable from a browser.
-      allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['status', 'tracking', 'statusHistory', 'updatedAt', 'adminNote'])
-        // Unpaid or expired orders can't be moved by hand (a payment may still arrive), and nothing can be
-        // set back to unpaid/expired — only the server does those.
-        && (request.resource.data.status == resource.data.status
-            || (!(resource.data.status in ['pending_payment', 'expired'])
-                && !(request.resource.data.status in ['pending_payment', 'expired'])));
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin()
+        || (resource.data.shared == true && isTeam()));
+      // Admins move orders along (status, tracking, notes) and choose which ones members see (shared).
+      // Members can move a shared order along (status, tracking) but can't share, unshare or edit the private note.
+      // Nothing else is editable from a browser.
+      allow update: if statusOk() && (
+        (isAdmin() && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'tracking', 'statusHistory', 'updatedAt', 'adminNote', 'shared']))
+        || (resource.data.shared == true && isTeam() && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'tracking', 'statusHistory', 'updatedAt'])));
       allow create, delete: if false;
     }
 
@@ -32,6 +41,19 @@ service cloud.firestore {
     match /admins/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow write: if false;
+    }
+
+    // Members of the admin dashboard. Added and removed by the admin-members function only.
+    match /members/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if false;
+    }
+
+    // Promo codes: only admins read or edit them here. Customers see visible ones through the promo-list function.
+    match /promos/{code} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin() && request.resource.data.keys().hasOnly(['kind', 'value', 'freeShipping', 'active',
+        'adminOnly', 'maxUses', 'uses', 'expiresAt', 'note', 'perCustomer', 'visible', 'description', 'createdAt', 'updatedAt']);
     }
 
     // Daily counters (visits, carts, checkouts, purchases, revenue), written only by the server.

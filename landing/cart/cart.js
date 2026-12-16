@@ -76,9 +76,42 @@ function setPromo(p, label) {
   paint();
 }
 let warmed = false;
-$('promo-open').addEventListener('click', () => {
-  $('promo-open').hidden = true; $('promo-form').hidden = false; $('promo-code').focus();
-  if (!warmed) { warmed = true; fetch('/.netlify/functions/check-promo', { method: 'POST', body: '{"warm":true}' }).catch(() => {}); }
+const warm = () => { if (!warmed) { warmed = true; fetch('/.netlify/functions/check-promo', { method: 'POST', body: '{"warm":true}' }).catch(() => {}); } };
+function showPromoForm() { $('promo-open').hidden = true; $('promo-form').hidden = false; $('promo-code').focus(); warm(); }
+
+// Codes the admin has chosen to show (Settings → Promo codes → Show in cart). Fetched once, soon after the page loads.
+// If there are none, "Have a promo code?" opens the box to type one, as before.
+let promoList = null;
+const loadPromoList = () => (promoList ||= fetch('/.netlify/functions/promo-list').then((r) => (r.ok ? r.json() : { promos: [] })).then((d) => d.promos || []).catch(() => []));
+(window.requestIdleCallback || ((f) => setTimeout(f, 800)))(() => loadPromoList());
+const escHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+$('promo-open').addEventListener('click', async () => {
+  const b = $('promo-open');
+  if (b.dataset.busy) return;
+  b.dataset.busy = '1';
+  const list = await Promise.race([loadPromoList(), new Promise((ok) => setTimeout(() => ok([]), 2500))]); // don't keep them waiting
+  delete b.dataset.busy;
+  if (!list.length) return showPromoForm();
+  warm();
+  $('promos-list').innerHTML = list.map((p) => `<button class="promo-item" type="button" data-code="${escHtml(p.code)}">
+      <span><span class="pc">${escHtml(p.code)}</span><span class="pl">${escHtml(p.label)}</span>${p.description ? `<span class="pd">${escHtml(p.description)}</span>` : ''}</span>
+      <span class="pa">Apply</span></button>`).join('');
+  $('promos-msg').hidden = true;
+  $('promos').classList.add('open');
+});
+const closePromos = () => $('promos').classList.remove('open');
+$('promos-close').addEventListener('click', closePromos);
+$('promos').addEventListener('click', (e) => { if (e.target === $('promos')) closePromos(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('promos').classList.contains('open')) closePromos(); });
+$('promos-other').addEventListener('click', () => { closePromos(); showPromoForm(); });
+$('promos-list').addEventListener('click', async (e) => {
+  const item = e.target.closest('[data-code]'); if (!item || item.disabled) return;
+  const pa = item.querySelector('.pa');
+  item.disabled = true; pa.classList.add('loading'); $('promos-msg').hidden = true;
+  try { await ready; const r = await api('check-promo', { code: item.dataset.code }); setPromo(r.promo, r.label); closePromos(); }
+  catch (err) { $('promos-msg').textContent = err.message; $('promos-msg').hidden = false; }
+  finally { item.disabled = false; pa.classList.remove('loading'); }
 });
 // Not a <form>: it sits inside the checkout form, so Enter here applies the code instead of paying.
 async function applyPromo() {
