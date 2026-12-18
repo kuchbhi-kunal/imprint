@@ -1,3 +1,5 @@
+/how-it-works  /?watch  302
+/how-it-works/  /?watch  302
 /shop    /    301
 /shop/*  /    301
 # Google sign-in runs on our own domain: Firebase's sign-in helper pages are served

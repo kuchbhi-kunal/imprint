@@ -1358,6 +1358,8 @@
       $('watch-ok').addEventListener('click', closeWatch);
       $('watch').addEventListener('click', function (e) { if (e.target === $('watch')) closeWatch(); });
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('watch').classList.contains('open')) closeWatch(); });
+      // imprint.3ambuilds.com/how-it-works redirects here as /?watch: open the popup, then tidy the address bar.
+      if (/[?&]watch\b/.test(location.search) || location.hash === '#watch') { openWatch(); history.replaceState(null, '', location.pathname); }
 
       if (location.hash === '#custom') state.mode = 'custom';
       render();
