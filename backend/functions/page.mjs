@@ -24,7 +24,7 @@ function notFound(slug) {
 <title>imprint</title><meta name="robots" content="noindex"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/css/site.css">
 <style>main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:24px}main .primary{width:auto;padding:0 28px;margin-top:10px}</style></head>
 <body><main><p class="eyebrow">imprint pages</p><h1>${free ? 'This page isn’t set up yet.' : 'Page not found.'}</h1>
-<p class="muted">${free ? 'ip.3ambuilds.com/' + esc(slug) + ' is free. Make it yours: one page for all your links, on an NFC card.' : 'Check the link and try again.'}</p>
+<p class="muted">${free ? 'ip.3ambuilds.com/' + esc(slug) + ' is available. Make it yours.' : 'Check the link and try again.'}</p>
 <a class="primary" href="${free ? 'https://imprint.3ambuilds.com/editor/?name=' + encodeURIComponent(slug) : 'https://imprint.3ambuilds.com/'}">${free ? 'Create your page' : 'Go to imprint'}</a></main></body></html>`, 10);
 }
 
