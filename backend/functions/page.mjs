@@ -29,7 +29,10 @@ function notFound(slug) {
 }
 
 export default async (req) => {
-  const raw = new URL(req.url).searchParams.get('slug') || '';
+  // The name comes from ?slug= (local dev) or, on Netlify, from the original path (/<name>), since the rewrite keeps the visitor's URL.
+  const u = new URL(req.url);
+  let raw = u.searchParams.get('slug') || '';
+  if (!raw && !u.pathname.startsWith('/.netlify/')) { try { raw = decodeURIComponent(u.pathname.slice(1)); } catch (_) { raw = ''; } }
   const name = raw.replace(/\/+$/, '');
   // Old-style links on the shop's domain (imprint.3ambuilds.com/<name>) move to the short address.
   const host = (req.headers.get('x-forwarded-host') || req.headers.get('host') || '').toLowerCase();
