@@ -57,6 +57,7 @@
     });
   }
 
+  window.imprintSeg = seg; // for segmented controls drawn later (the page editor)
   function init() {
     document.querySelectorAll('.seg').forEach(seg);
     document.querySelectorAll('details.faq-item, details.acc').forEach(smooth);

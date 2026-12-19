@@ -90,6 +90,28 @@ service cloud.firestore {
         'adminOnly', 'maxUses', 'uses', 'expiresAt', 'note', 'perCustomer', 'visible', 'description', 'createdAt', 'updatedAt']);
     }
 
+    // imprint pages: imprint.3ambuilds.com/{slug}. Claimed by the page-claim function (one per account, address
+    // fixed for good). The owner edits blocks, theme and whether it's live; published pages are public.
+    match /pages/{slug} {
+      allow read: if resource.data.published == true || (signedIn() && resource.data.uid == request.auth.uid);
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blocks', 'theme', 'published', 'updatedAt'])
+        && request.resource.data.blocks is list && request.resource.data.blocks.size() <= 40
+        && request.resource.data.theme is map && request.resource.data.published is bool
+        && request.resource.data.updatedAt == request.time;
+      allow create, delete: if false;
+    }
+    // Which page an account owns (written by page-claim).
+    match /pageOwners/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+    // Daily visits and taps per page (written by page-hit), readable by the page owner.
+    match /pageStats/{id} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
     // Daily counters (visits, carts, checkouts, purchases, revenue), written only by the server.
     match /stats/{day} {
       allow read: if isAdmin();

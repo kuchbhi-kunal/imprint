@@ -11,7 +11,7 @@ import { STATUS, orderThumb, fmtDate, fmtPhone } from '/js/orders-ui.js';
 const C = window.ImprintCard;
 const $ = (id) => document.getElementById(id);
 const next = new URLSearchParams(location.search).get('next');
-const safeNext = next && /^\/(?!\/)[a-z0-9/_-]*$/i.test(next) ? next : null; // same-site paths only (not //other-host)
+const safeNext = next && /^\/(?!\/)[a-z0-9/_-]*(\?[a-z0-9=&_-]*)?$/i.test(next) ? next : null; // same-site paths only (not //other-host)
 let tab = 'in';
 let forceAuth = false; // a guest who tapped "Create account"
 let busy = false; // mid sign-in: done() decides what to show, not the auth listener

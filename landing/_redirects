@@ -1,3 +1,19 @@
+# imprint pages live on ip.3ambuilds.com. On that domain, the home page and shop sections go to the shop.
+https://ip.3ambuilds.com/  https://imprint.3ambuilds.com/  301!
+https://ip.3ambuilds.com/about/*  https://imprint.3ambuilds.com/about/:splat  301!
+https://ip.3ambuilds.com/account/*  https://imprint.3ambuilds.com/account/:splat  301!
+https://ip.3ambuilds.com/admin/*  https://imprint.3ambuilds.com/admin/:splat  301!
+https://ip.3ambuilds.com/app/*  https://imprint.3ambuilds.com/app/:splat  301!
+https://ip.3ambuilds.com/cart/*  https://imprint.3ambuilds.com/cart/:splat  301!
+https://ip.3ambuilds.com/contact/*  https://imprint.3ambuilds.com/contact/:splat  301!
+https://ip.3ambuilds.com/editor/*  https://imprint.3ambuilds.com/editor/:splat  301!
+https://ip.3ambuilds.com/order/*  https://imprint.3ambuilds.com/order/:splat  301!
+https://ip.3ambuilds.com/privacy/*  https://imprint.3ambuilds.com/privacy/:splat  301!
+https://ip.3ambuilds.com/refunds/*  https://imprint.3ambuilds.com/refunds/:splat  301!
+https://ip.3ambuilds.com/reset/*  https://imprint.3ambuilds.com/reset/:splat  301!
+https://ip.3ambuilds.com/shipping/*  https://imprint.3ambuilds.com/shipping/:splat  301!
+https://ip.3ambuilds.com/terms/*  https://imprint.3ambuilds.com/terms/:splat  301!
+
 /how-it-works  /?watch  302
 /how-it-works/  /?watch  302
 /shop    /    301
@@ -6,3 +22,6 @@
 # from here, so Google shows imprint.3ambuilds.com instead of the firebaseapp.com address.
 /__/auth/*  https://imprint-shop-91c6c.firebaseapp.com/__/auth/:splat  200!
 /__/firebase/*  https://imprint-shop-91c6c.firebaseapp.com/__/firebase/:splat  200!
+# imprint pages: imprint.3ambuilds.com/<name>. Real files and folders win; anything else is a page name.
+/:slug  /.netlify/functions/page?slug=:slug  200
+/:slug/  /.netlify/functions/page?slug=:slug  200

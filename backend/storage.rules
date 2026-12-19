@@ -24,5 +24,15 @@ service firebase.storage {
         && request.resource.size <= 10 * 1024 * 1024;
       allow update, delete: if false;
     }
+
+    // Photos on imprint pages: the owner uploads images (up to 5 MB) under their own folder; anyone can view them.
+    match /pages/{uid}/{file} {
+      allow read: if true;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.contentType.matches('image/(jpeg|png|webp|gif)')
+        && request.resource.size > 0 && request.resource.size <= 5 * 1024 * 1024;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow update: if false;
+    }
   }
 }

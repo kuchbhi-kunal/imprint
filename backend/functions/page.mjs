@@ -1,0 +1,44 @@
+// GET ip.3ambuilds.com/<name>  (rewritten to /.netlify/functions/page?slug=<name> in landing/_redirects)
+// Serves an imprint page. Pages are cached at the edge for 30 seconds, so edits show up within half a minute.
+import { db } from './lib/firebase.mjs';
+import { imageOkFor } from './lib/pages.mjs';
+import { renderPage, RESERVED, SLUG_RE, PAGE_HOST, esc } from '../../landing/js/page-render.js';
+
+// Folders of the website itself: send /about to /about/ instead of treating it as a page name.
+const SITE_DIRS = new Set(['about', 'account', 'admin', 'app', 'cart', 'contact', 'editor', 'order', 'privacy', 'refunds', 'reset', 'shipping', 'terms']);
+
+const html = (status, body, cdnSeconds) => new Response(body, {
+  status,
+  headers: {
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'public, max-age=0, must-revalidate',
+    'netlify-cdn-cache-control': 'public, durable, max-age=' + cdnSeconds + ', stale-while-revalidate=86400',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'strict-origin-when-cross-origin',
+  },
+});
+
+function notFound(slug) {
+  const free = slug && SLUG_RE.test(slug) && !RESERVED.has(slug);
+  return html(404, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>imprint</title><meta name="robots" content="noindex"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/css/site.css">
+<style>main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:24px}main .primary{width:auto;padding:0 28px;margin-top:10px}</style></head>
+<body><main><p class="eyebrow">imprint pages</p><h1>${free ? 'This page isn’t set up yet.' : 'Page not found.'}</h1>
+<p class="muted">${free ? 'ip.3ambuilds.com/' + esc(slug) + ' is free. Make it yours: one page for all your links, on an NFC card.' : 'Check the link and try again.'}</p>
+<a class="primary" href="${free ? 'https://imprint.3ambuilds.com/editor/?name=' + encodeURIComponent(slug) : 'https://imprint.3ambuilds.com/'}">${free ? 'Create your page' : 'Go to imprint'}</a></main></body></html>`, 10);
+}
+
+export default async (req) => {
+  const raw = new URL(req.url).searchParams.get('slug') || '';
+  const name = raw.replace(/\/+$/, '');
+  // Old-style links on the shop's domain (imprint.3ambuilds.com/<name>) move to the short address.
+  const host = (req.headers.get('x-forwarded-host') || req.headers.get('host') || '').toLowerCase();
+  if (host === 'imprint.3ambuilds.com' && SLUG_RE.test(name.toLowerCase())) return Response.redirect('https://' + PAGE_HOST + '/' + name.toLowerCase(), 301);
+  if (SITE_DIRS.has(name.toLowerCase())) return Response.redirect('https://imprint.3ambuilds.com/' + name.toLowerCase() + '/', 301);
+  if (name !== name.toLowerCase() && SLUG_RE.test(name.toLowerCase())) return Response.redirect(new URL('/' + name.toLowerCase(), req.url), 301);
+  if (!SLUG_RE.test(name) || RESERVED.has(name)) return notFound(name);
+  const snap = await db().collection('pages').doc(name).get();
+  const p = snap.exists ? snap.data() : null;
+  if (!p || p.published !== true) return notFound(name);
+  return html(200, renderPage({ slug: name, theme: p.theme, blocks: p.blocks }, { live: true, imageOk: imageOkFor(p.uid) }), 30);
+};
