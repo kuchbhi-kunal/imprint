@@ -4,24 +4,27 @@ import { auth, db, storage, onUser, isMember, api } from '/js/fb.js';
 import { FIREBASE, LOCAL } from '/js/config.js';
 import {
   BLOCK_TYPES, SOCIALS, BG_PRESETS, MAX_BLOCKS, newBlock, newId, cleanTheme, pageBody, pageCss, slugProblem,
-  safeUrl, videoEmbed, musicEmbed, icon, esc, LINK_ICONS,
+  safeUrl, videoEmbed, musicEmbed, icon, esc, LINK_ICONS, PAGE_FONTS, STOCK_HOST, STOCK_PATH,
 } from '/js/page-render.js';
 import { doc, getDoc, updateDoc, serverTimestamp, collection, query, where, getDocs } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js';
 
 const $ = (id) => document.getElementById(id);
 const SITE = 'ip.3ambuilds.com/';
-let user = null, page = null, imageOk = () => false, open = null, snap = null; // snap: the open block as it was when opened (for Cancel)
+let user = null, page = null, imageOk = () => false, mine = () => false, open = null, snap = null; // snap: the open block as it was when opened (for Cancel)
 
 const views = ['loading', 'claim', 'editor'];
 const showView = (v) => views.forEach((x) => { $(x).hidden = x !== v; });
 
-const svg = (d, w = 2) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+// Ionicons 7 (MIT), the same icon set as the rest of the site.
+const ion = (d) => '<svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">' + d + '</svg>';
 const I = {
-  up: svg('<path d="M6 15l6-6 6 6"/>'), down: svg('<path d="M6 9l6 6 6-6"/>'),
-  del: svg('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>', 1.8), x: svg('<path d="M6 6l12 12M18 6L6 18"/>', 2.4),
-  edit: svg('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>', 1.8),
-  img: svg('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>', 1.7),
+  up: ion('<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M112 328l144-144 144 144"/>'),
+  down: ion('<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M112 184l144 144 144-144"/>'),
+  del: ion('<path d="M112 112l20 320c.95 18.49 14.4 32 32 32h184c17.67 0 30.87-13.51 32-32l20-320" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/><path stroke="currentColor" stroke-linecap="round" stroke-miterlimit="10" stroke-width="32" d="M80 112h352"/><path d="M192 112V72h0a23.93 23.93 0 0124-24h80a23.93 23.93 0 0124 24h0v40M256 176v224M184 176l8 224M328 176l-8 224" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/>'),
+  x: ion('<path d="M289.94 256l95-95A24 24 0 00351 127l-95 95-95-95a24 24 0 00-34 34l95 95-95 95a24 24 0 1034 34l95-95 95 95a24 24 0 0034-34z"/>'),
+  edit: ion('<path d="M384 224v184a40 40 0 01-40 40H104a40 40 0 01-40-40V168a40 40 0 0140-40h167.48" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/><path d="M459.94 53.25a16.06 16.06 0 00-23.22-.56L424.35 65a8 8 0 000 11.31l11.34 11.32a8 8 0 0011.34 0l12.06-12c6.1-6.09 6.67-16.01.85-22.38zM399.34 90L218.82 270.2a9 9 0 00-2.31 3.93L208.16 299a3.91 3.91 0 004.86 4.86l24.85-8.35a9 9 0 003.93-2.31L422 112.66a9 9 0 000-12.66l-9.95-10a9 9 0 00-12.71 0z"/>'),
+  img: ion('<rect x="48" y="80" width="416" height="352" rx="48" ry="48" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="32"/><circle cx="336" cy="176" r="32" fill="none" stroke="currentColor" stroke-miterlimit="10" stroke-width="32"/><path d="M304 335.79l-90.66-90.49a32 32 0 00-43.87-1.3L48 352M224 432l123.34-123.34a32 32 0 0143.11-2L464 368" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/>'),
 };
 
 /* ---------- saving ---------- */
@@ -48,11 +51,19 @@ function preview(now) {
   clearTimeout(pvT);
   pvT = setTimeout(() => {
     const f = $('preview'), d = f.contentDocument;
-    const opts = { preview: true, imageOk };
-    if (d && d.getElementById('pv-style')) { d.getElementById('pv-style').textContent = pageCss(page.theme, imageOk); d.body.innerHTML = pageBody(page, opts); return; }
+    const opts = { preview: true, placeholders: true, imageOk }; // empty blocks show faded here; the live page hides them
+    if (d && d.getElementById('pv-style')) { d.getElementById('pv-style').textContent = pageCss(page.theme); d.body.innerHTML = pageBody(page, opts); return; }
     f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank">'
-      + '<style id="pv-style">' + pageCss(page.theme, imageOk) + '</style></head><body>' + pageBody(page, opts) + '</body></html>';
+      + '<style id="pv-style">' + pageCss(page.theme) + '</style>'
+      + '<style>body{box-sizing:border-box;padding-top:44px}</style></head>' // room for the status bar and Dynamic Island, preview only
+      + '<body>' + pageBody(page, opts) + '</body></html>';
   }, now ? 0 : 250);
+}
+// Fit the 390px-wide preview into the phone frame at whatever size the frame is.
+{
+  const f = $('preview'), glass = f.parentElement;
+  const fit = () => { const w = glass.clientWidth, h = glass.clientHeight; if (!w) return; const s = w / 390; f.style.transform = 'scale(' + s + ')'; f.style.height = (h / s) + 'px'; };
+  new ResizeObserver(fit).observe(glass); fit();
 }
 $('preview').addEventListener('load', () => {
   // Inside the preview, links open in a new tab; the "Save contact" button does nothing.
@@ -85,7 +96,7 @@ async function upload(file, max) {
   await uploadBytes(r, blob, { contentType: blob.type, cacheControl: 'public, max-age=31536000, immutable' });
   return getDownloadURL(r);
 }
-const forget = (url) => { if (imageOk(url)) deleteObject(ref(storage, url)).catch(() => {}); };
+const forget = (url) => { if (mine(url)) deleteObject(ref(storage, url)).catch(() => {}); };
 function pickFile(multiple) {
   return new Promise((ok) => {
     const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = !!multiple;
@@ -101,6 +112,7 @@ const FIELDS = {
   vcard: [['label', 'text', 'Button text', 'Save contact'], ['name', 'text', 'Full name'], ['org', 'text', 'Company'], ['title', 'text', 'Job title'], ['phone', 'tel', 'Phone'], ['email', 'email', 'Email'], ['url', 'url', 'Website'], ['address', 'text', 'Address']],
   heading: [['text', 'text', 'Heading']],
   text: [['text', 'area', 'Text']],
+  product: [['src', 'image', 'Picture'], ['name', 'text', 'Product name', 'Linen shirt'], ['sub', 'text', 'Subtitle (optional)', 'Handmade in Jaipur'], ['price', 'text', 'Price (optional)', '₹1,499'], ['desc', 'area', 'Description (optional)'], ['btn', 'text', 'Button text', 'Buy now'], ['url', 'url', 'Button link (optional)', 'example.com/shop']],
   image: [['src', 'image', 'Image'], ['alt', 'text', 'Describe the image (for screen readers)'], ['link', 'url', 'Link when tapped (optional)', 'example.com']],
   imglink: [['src', 'image', 'Image'], ['url', 'url', 'Link', 'example.com'], ['label', 'text', 'Title (optional)', 'My latest project']],
   video: [['url', 'url', 'YouTube or Vimeo link', 'youtube.com/watch?v=…']],
@@ -121,6 +133,7 @@ function summary(b) {
     case 'heading': case 'text': return b.text || 'Empty';
     case 'image': return b.src ? (b.alt || 'Image') : 'Choose an image';
     case 'imglink': return b.label || b.url || (b.src ? 'Add a link' : 'Add an image and a link');
+    case 'product': return [b.name, b.price].filter(Boolean).join(' · ') || 'Add a product';
     case 'gallery': return (b.images || []).length + ' photo' + ((b.images || []).length === 1 ? '' : 's');
     case 'video': return videoEmbed(b.url) ? b.url : b.url ? 'Not a YouTube or Vimeo link' : 'Add a link';
     case 'music': return musicEmbed(b.url) ? b.url : b.url ? 'Not a Spotify link' : 'Add a link';
@@ -132,7 +145,7 @@ function summary(b) {
 }
 
 function hint(b, key) {
-  if ((b.type === 'link' || b.type === 'imglink') && key === 'url' && b.url && !safeUrl(b.url)) return 'That doesn’t look like a web address.';
+  if ((b.type === 'link' || b.type === 'imglink' || b.type === 'product') && key === 'url' && b.url && !safeUrl(b.url)) return 'That doesn’t look like a web address.';
   if (b.type === 'video' && b.url && !videoEmbed(b.url)) return 'Paste a YouTube or Vimeo video link.';
   if (b.type === 'music' && b.url && !musicEmbed(b.url)) return 'Paste a Spotify link to a song, album, playlist or podcast.';
   return '';
@@ -150,7 +163,7 @@ function field(b, [key, kind, label, extra], refresh) {
     row.querySelector('button').onclick = async () => {
       const [f] = await pickFile(); if (!f) return;
       const btn = row.querySelector('button'); btn.disabled = true; btn.textContent = 'Uploading…'; err.hidden = true;
-      try { const old = b[key]; b[key] = await upload(f, b.type === 'profile' ? 640 : key === 'bgImg' ? 1800 : 1400); forget(old); changed(); refresh(); }
+      try { const old = b[key]; b[key] = await upload(f, b.type === 'profile' ? 640 : 1400); forget(old); changed(); refresh(); }
       catch (e) { err.textContent = e.message || 'Upload failed. Please try again.'; err.hidden = false; btn.disabled = false; btn.textContent = 'Upload'; }
     };
     const rm = row.querySelector('[data-rm]'); if (rm) rm.onclick = () => { forget(b[key]); b[key] = ''; changed(); refresh(); };
@@ -337,7 +350,7 @@ function drawBlocks() {
 }
 
 // most-used first
-const ADD_ORDER = ['link', 'imglink', 'menu', 'socials', 'contact', 'vcard', 'text', 'heading', 'image', 'gallery', 'video', 'music', 'map', 'profile', 'divider', 'spacer'];
+const ADD_ORDER = ['link', 'imglink', 'product', 'menu', 'socials', 'contact', 'vcard', 'text', 'heading', 'image', 'gallery', 'video', 'music', 'map', 'profile', 'divider', 'spacer'];
 const closeMenu = () => { $('menu-bg').classList.remove('open'); removeEventListener('keydown', menuKey); };
 const menuKey = (e) => { if (e.key === 'Escape') closeMenu(); };
 $('add').addEventListener('click', () => {
@@ -359,16 +372,18 @@ $('menu-bg').onclick = (e) => { if (e.target === $('menu-bg')) closeMenu(); };
 const soc = (...n) => ({ items: n.map((net) => ({ net, value: '' })) });
 const TEMPLATES = [
   { id: 'personal', name: 'Personal', note: 'Links, socials and contact',
-    theme: { bg: '#000000', accent: '', btn: 'fill', radius: 'pill', font: 'sans', align: 'center' },
+    theme: { bg: '#000000', accent: '', btn: 'fill', radius: 'pill', font: 'modern', align: 'center' },
     blocks: [['profile', { title: 'What you do · Your city', bio: 'A line or two about you and what you’re working on.' }], ['contact', {}], ['socials', soc('instagram', 'linkedin', 'x')],
       ['link', { label: 'My website', icon: 'website' }], ['link', { label: 'My latest work', sub: 'New this month', style: 'card' }], ['vcard', { label: 'Save my contact' }]] },
   { id: 'business', name: 'Business', note: 'Menu, hours and location',
-    theme: { bg: '#f3eee6', accent: '#5a3a22', btn: 'fill', radius: 'round', font: 'serif', align: 'center' },
+    theme: { bg: '#f3eee6', accent: '#5a3a22', btn: 'fill', radius: 'round', font: 'elegant', align: 'center' },
     blocks: [['profile', { title: 'Café · Bandra, Mumbai', shape: 'square' }], ['text', { text: 'Open every day, 8am to 10pm.' }],
-      ['link', { label: 'See the menu', icon: 'file' }], ['link', { label: 'Order online', icon: 'bag' }], ['divider', {}], ['heading', { text: 'Find us' }],
+      ['link', { label: 'See the menu', icon: 'file' }], ['link', { label: 'Order online', icon: 'bag' }],
+      ['product', { src: '@house-blend.webp', url: 'https://example.com', name: 'House blend coffee', sub: '250g · Medium roast', price: '₹650', desc: 'Roasted every week in Mumbai. Whole beans or ground for your brewer.', btn: 'Buy now' }],
+      ['divider', {}], ['heading', { text: 'Find us' }],
       ['map', { label: 'Get directions', embed: true }], ['contact', {}], ['socials', soc('instagram')]] },
   { id: 'menu', name: 'Menu', note: 'A café or restaurant menu',
-    theme: { bg: '#23402f', accent: '#f3eee6', btn: 'fill', radius: 'round', font: 'serif', align: 'center' },
+    theme: { bg: '#23402f', accent: '#f3eee6', btn: 'fill', radius: 'round', font: 'classic', align: 'center' },
     blocks: [['profile', { title: 'Café & kitchen · Open 8am to 10pm', shape: 'square' }],
       ['menu', { title: 'Coffee', items: [{ name: 'Espresso', price: '₹140', note: '' }, { name: 'Cappuccino', price: '₹180', note: '' }, { name: 'Cold brew', price: '₹220', note: 'Steeped for 18 hours' }] }],
       ['menu', { title: 'Food', items: [{ name: 'Butter croissant', price: '₹160', note: '' }, { name: 'Avocado toast', price: '₹320', note: 'Sourdough, chilli flakes, lime' }, { name: 'Banana bread', price: '₹180', note: '' }] }],
@@ -378,11 +393,13 @@ const TEMPLATES = [
     blocks: [['profile', { title: 'Photographer · Mumbai', bio: 'Portraits, products and small weddings.' }], ['heading', { text: 'Selected work' }], ['gallery', {}], ['video', {}],
       ['heading', { text: 'Work with me' }], ['link', { label: 'Full portfolio', icon: 'link' }], ['link', { label: 'Book a shoot', icon: 'calendar', sub: 'Weekends open' }], ['socials', soc('instagram', 'behance', 'youtube')]] },
 ];
+const STOCK = (LOCAL ? location.origin : STOCK_HOST) + STOCK_PATH;
 const myName = () => (page.blocks.find((b) => b.type === 'profile' && b.name) || {}).name || (user && user.displayName) || 'Your name';
 const tplBlocks = (t) => t.blocks.map(([type, f]) => {
   const b = { ...newBlock(type), ...JSON.parse(JSON.stringify(f)) };
   if (type === 'profile') b.name = myName();
   if (type === 'vcard') b.name = myName();
+  if (typeof b.src === 'string' && b.src[0] === '@') b.src = STOCK + b.src.slice(1); // a picture the template comes with
   return b;
 });
 let tplFresh = false;
@@ -390,16 +407,15 @@ function openTemplates(fresh) {
   tplFresh = !!fresh;
   $('tpl-title').textContent = fresh ? 'Start with a template' : 'Templates';
   $('tpl-sub').textContent = fresh ? 'Pick a look to start from. You can change everything after.' : 'Using a template replaces the blocks and design on your page.';
-  $('tpl-blank').textContent = fresh ? 'Start blank' : 'Cancel';
+  $('tpl-blank').hidden = !fresh; // a new page can start blank; otherwise the close button is enough
   const list = $('tpl-list'); list.innerHTML = '';
   TEMPLATES.forEach((t) => {
     const c = document.createElement('button'); c.type = 'button'; c.className = 'tpl-card';
     c.innerHTML = '<div class="tpl-ph"><iframe tabindex="-1" aria-hidden="true"></iframe></div><b>' + esc(t.name) + '</b><small>' + esc(t.note) + '</small>';
     const demo = { slug: page.slug, theme: t.theme, blocks: tplBlocks(t) };
-    c.querySelector('iframe').srcdoc = '<!doctype html><html><head><meta charset="utf-8"><style>' + pageCss(t.theme) + '</style></head><body>' + pageBody(demo, { preview: true, imageOk }) + '</body></html>';
+    c.querySelector('iframe').srcdoc = '<!doctype html><html><head><meta charset="utf-8"><style>' + pageCss(t.theme) + '</style></head><body>' + pageBody(demo, { preview: true, placeholders: true, imageOk }) + '</body></html>';
     c.onclick = async () => {
       if (!tplFresh && !(await ask('Use the ' + t.name + ' template?', 'This replaces the blocks and design on your page.', 'Use template'))) return;
-      if (page.theme && page.theme.bgImg) forget(page.theme.bgImg);
       page.blocks = tplBlocks(t); page.theme = cleanTheme(t.theme); open = null;
       closeTemplates(); changed(true);
       if (!$('tab-design').hidden) drawDesign();
@@ -445,13 +461,14 @@ function drawDesign() {
   const ts = section('Template'); const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'ghost'; tb.textContent = 'Browse templates'; tb.onclick = () => openTemplates(false); ts.appendChild(tb);
   const bgs = section('Background');
   swatches(bgs, BG_PRESETS, t.bg, upd('bg'));
-  bgs.appendChild(field(t, ['bgImg', 'image', 'Picture (optional)'], drawDesign)); // a photo behind the page, under a veil of the colour above
-  if (t.bgImg) { const tl = document.createElement('div'); tl.className = 'f'; tl.innerHTML = '<label>Colour over the picture</label>'; bgs.appendChild(tl);
-    seg(tl, [['none', 'None'], ['light', 'Light'], ['strong', 'Strong']], t.tint, upd('tint')); }
   swatches(section('Button colour'), ['#ffffff', '#000000'], t.accent, upd('accent'), true);
   seg(section('Button style'), [['fill', 'Filled'], ['soft', 'Soft'], ['outline', 'Outline']], t.btn, upd('btn'));
-  seg(section('Corners'), [['square', 'Square'], ['round', 'Rounded'], ['pill', 'Pill']], t.radius, upd('radius'));
-  seg(section('Font'), [['sans', 'Sans'], ['serif', 'Serif'], ['mono', 'Mono']], t.font, upd('font'));
+  seg(section('Corners'), [['sharp', 'Sharp'], ['square', 'Square'], ['round', 'Rounded'], ['pill', 'Pill']], t.radius, upd('radius'));
+  // Font: the same "Aa" tiles as the card designer
+  const fg = document.createElement('div'); fg.className = 'font-grid';
+  Object.entries(PAGE_FONTS).forEach(([k, f]) => { const x = document.createElement('button'); x.type = 'button'; x.dataset.font = k; x.setAttribute('aria-pressed', String(t.font === k));
+    x.innerHTML = '<b>Aa</b><span>' + esc(f.name) + '</span>'; x.onclick = () => { fg.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === x))); t.font = k; changed(); }; fg.appendChild(x); });
+  section('Font').appendChild(fg);
   seg(section('Alignment'), [['center', 'Centre'], ['left', 'Left']], t.align, upd('align'));
 }
 
@@ -552,7 +569,8 @@ async function load(slug) {
   page.blocks.forEach((b) => { if (!b.id) b.id = newId(); });
   page.theme = cleanTheme(page.theme);
   const prefix = (LOCAL ? 'http://127.0.0.1:9199' : 'https://firebasestorage.googleapis.com') + '/v0/b/' + FIREBASE.storageBucket + '/o/' + encodeURIComponent('pages/' + user.uid + '/');
-  imageOk = (u) => typeof u === 'string' && u.startsWith(prefix);
+  mine = (u) => typeof u === 'string' && u.startsWith(prefix); // uploaded by this person (safe to delete)
+  imageOk = (u) => mine(u) || (typeof u === 'string' && u.startsWith(STOCK));
   const url = (LOCAL ? location.origin + '/' : 'https://' + SITE) + slug;
   $('page-link').href = url; $('page-addr').textContent = SITE + slug;
   open = page.blocks.length && !page.blocks[0].name ? page.blocks[0].id : null;

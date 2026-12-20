@@ -10,6 +10,7 @@
   <link rel="icon" href="/favicon-96.png" sizes="96x96" type="image/png" />
   <link rel="preload" href="/fonts/SuisseIntl-Regular.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/SuisseIntl-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/css/card.css" />
   <link rel="stylesheet" href="/css/site.css" />
   <style>
     main.wrap { padding-bottom: 120px; }
@@ -62,6 +63,10 @@
     .ib:hover { background: var(--surface-2); color: var(--text); }
     .ib:disabled { opacity: 0.25; cursor: default; background: none; }
     .ib svg { width: 18px; height: 18px; }
+    /* popup close button, same as the site's other popups */
+    .sheet-h .ib { background: var(--surface-2); color: var(--text); }
+    .sheet-h .ib:hover { background: rgba(120, 120, 128, 0.36); }
+    .sheet-h .ib:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
     .blk-b { padding: 4px 16px 18px; display: flex; flex-direction: column; gap: 10px; }
     .blk-b[hidden] { display: none; }
     .blk-b { gap: 14px; }
@@ -89,8 +94,14 @@
     .menu button:hover { background: var(--surface-3); }
     .design { display: flex; flex-direction: column; gap: 32px; padding: 4px 0 8px; }
     .design .field-label { padding: 0 0 12px; }
-    .design .f { margin-top: 20px; } /* background picture + its tint, under the colour swatches */
-    .design .f .seg { align-self: flex-start; }
+    /* font tiles: same as the card designer */
+    .font-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 420px; }
+    .font-grid button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px 10px; border: 0; border-radius: 12px;
+      background: var(--surface-2); color: var(--text); cursor: pointer; outline: 2px solid transparent; outline-offset: 2px; transition: outline-color 0.15s, background 0.15s; }
+    .font-grid button:hover { background: #3a3a3c; }
+    .font-grid button[aria-pressed="true"] { outline-color: #fff; }
+    .font-grid b { font-size: 26px; font-weight: 600; line-height: 1.1; }
+    .font-grid span { font-size: 12px; color: var(--secondary); }
     .sw { display: flex; align-items: center; gap: 14px; padding: 5px; margin: -5px; }
     .sw button { width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); position: relative; }
     .sw button[aria-pressed="true"]::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
@@ -113,8 +124,20 @@
     .visits b { font-size: 20px; font-weight: 600; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; }
     .draft-note { margin-top: 14px; text-align: center; }
     .pv { position: sticky; top: 84px; }
-    .phone { width: 100%; max-width: 380px; aspect-ratio: 380 / 760; max-height: calc(100vh - 120px); border-radius: 44px; padding: 10px; background: #1c1c1e; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 30px 80px rgba(0, 0, 0, 0.6); margin: 0 auto; }
-    .phone iframe { width: 100%; height: 100%; border: 0; border-radius: 34px; background: #000; display: block; }
+    /* the preview phone: the same device as the homepage hero (titanium frame, island, side buttons) */
+    .phone { position: relative; height: min(calc(100vh - 140px), 790px); aspect-ratio: 71.5 / 149.6; max-width: 100%; margin: 0 auto; border-radius: 48px; padding: 3px;
+      background: linear-gradient(150deg, #8a8a8f 0%, #3c3c40 18%, #1d1d20 48%, #2e2e32 78%, #7a7a7f 100%);
+      box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.35), 0 0 0 0.5px #000, 0 60px 120px rgba(0, 0, 0, 0.75), 0 20px 40px rgba(0, 0, 0, 0.45); }
+    .phone::before, .phone::after, .phone > .vol { content: ""; position: absolute; width: 3px; border-radius: 2px; background: linear-gradient(90deg, #2a2a2d, #7d7d82 50%, #2a2a2d); }
+    .phone::before { left: -2.5px; top: 14%; height: 3.5%; }
+    .phone > .vol.up { left: -2.5px; top: 20%; height: 6%; }
+    .phone > .vol.down { left: -2.5px; top: 27.5%; height: 6%; }
+    .phone::after { right: -2.5px; top: 22%; height: 9.5%; }
+    .phone .glass { position: relative; height: 100%; border-radius: 45px; border: 8px solid #000; overflow: hidden; background: #000; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.06); }
+    .phone .island { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 26%; height: 24px; border-radius: 13px; background: #000; z-index: 2; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.09); pointer-events: none; }
+    .phone .island::after { content: ""; position: absolute; right: 8px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #3b4a6b 0%, #141a28 55%, #050608 100%); box-shadow: 0 0 0 1px #0d0d10; }
+    /* laid out at a real phone width (390px), then scaled to fit the frame, so it matches the live page */
+    .phone iframe { position: absolute; top: 0; left: 0; width: 390px; height: 100%; border: 0; background: #000; display: block; transform-origin: 0 0; }
     .pv-eye, .pv-back { display: none; }
     @media (max-width: 960px) {
       .ed { grid-template-columns: minmax(0, 1fr); }
@@ -127,10 +150,13 @@
       /* the preview: a smaller phone, with a back button at its top corner */
       .pv { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.9); display: none; align-items: center; justify-content: center; padding: 20px; }
       .pv.open { display: flex; }
-      .pv-in { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+      .pv-in { position: relative; } /* the phone sits dead centre; the back button hangs above its top-left corner */
+      .pv-back { position: absolute; left: 0; bottom: calc(100% + 12px); }
       .pv-back { display: inline-flex; border: 0; cursor: pointer; background: var(--surface); }
       .pv-back:hover { background: var(--surface-2); }
-      .phone { height: min(calc(100dvh - 120px), 620px); width: auto; max-height: none; }
+      .phone { height: min(calc(100dvh - 170px), 620px); border-radius: 42px; }
+      .phone .glass { border-radius: 39px; border-width: 7px; }
+      .phone .island { height: 20px; top: 8px; }
     }
     /* narrow phones: "Saved" drops under the address so the row never wraps */
     @media (max-width: 420px) {
@@ -182,8 +208,8 @@
         <a class="nav-text" href="/#design">Design</a>
         <a class="nav-text" href="/editor/" aria-current="page">Pages</a>
         <a class="nav-text" href="/app/">App</a>
-        <a class="icon-btn" href="/account/" aria-label="Your account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c1.4-3.8 4.2-5.7 7.5-5.7s6.1 1.9 7.5 5.7"/></svg></a>
-        <a class="icon-btn" href="/cart/" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 7.5h13l-1.1 12.5H6.6L5.5 7.5z"/><path d="M9 7.5V6.5a3 3 0 0 1 6 0v1"/></svg><span class="badge" id="cart-count"></span></a>
+        <a class="icon-btn" href="/account/" aria-label="Your account"><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M344 144c-3.92 52.87-44 96-88 96s-84.15-43.12-88-96c-4-55 35-96 88-96s92 42 88 96z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/><path d="M256 304c-87 0-175.3 48-191.64 138.6C62.39 453.52 68.57 464 80 464h352c11.44 0 17.62-10.48 15.65-21.4C431.3 352 343 304 256 304z" fill="none" stroke="currentColor" stroke-miterlimit="10" stroke-width="32"/></svg></a>
+        <a class="icon-btn" href="/cart/" aria-label="Cart"><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M80 176a16 16 0 00-16 16v216c0 30.24 25.76 56 56 56h272c30.24 0 56-24.51 56-54.75V192a16 16 0 00-16-16zM160 176v-32a96 96 0 0196-96h0a96 96 0 0196 96v32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/><path d="M160 224v16a96 96 0 0096 96h0a96 96 0 0096-96v-16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/></svg><span class="badge" id="cart-count"></span></a>
       </div>
     </div>
   </nav>
@@ -205,13 +231,13 @@
 
     <section id="editor" hidden>
       <div class="ed-head">
-        <a class="addr" id="page-link" target="_blank" rel="noopener"><span id="page-addr"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
+        <a class="addr" id="page-link" target="_blank" rel="noopener"><span id="page-addr"></span><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M384 224v184a40 40 0 01-40 40H104a40 40 0 01-40-40V168a40 40 0 0140-40h167.48M336 64h112v112M224 288L440 72" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/></svg></a>
         <div class="ed-acts">
           <span class="saved" id="saved" aria-live="polite"></span>
           <button class="ghost pub" type="button" id="live"></button>
         </div>
       </div>
-      <button class="ghost pv-eye" type="button" id="pv-eye"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Preview page</button>
+      <button class="ghost pv-eye" type="button" id="pv-eye"><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M255.66 112c-77.94 0-157.89 45.11-220.83 135.33a16 16 0 00-.27 17.77C82.92 340.8 161.8 400 255.66 400c92.84 0 173.34-59.38 221.79-135.25a16.14 16.14 0 000-17.47C428.89 172.28 347.8 112 255.66 112z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/><circle cx="256" cy="256" r="80" fill="none" stroke="currentColor" stroke-miterlimit="10" stroke-width="32"/></svg>Preview page</button>
       <div class="ed">
         <div>
           <div class="seg tabs" id="tabs">
@@ -221,19 +247,19 @@
           </div>
           <div id="tab-blocks">
             <div class="blocks" id="blocks"></div>
-            <button class="add" type="button" id="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a block</button>
+            <button class="add" type="button" id="add"><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32" d="M256 112v288M400 256H112"/></svg>Add a block</button>
           </div>
           <div id="tab-design" class="design" hidden></div>
           <div id="tab-stats" hidden></div>
         </div>
-        <aside class="pv" id="pv"><div class="pv-in"><button class="icon-btn pv-back" type="button" id="pv-toggle" aria-label="Back to editing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><div class="phone"><iframe id="preview" title="Preview of your page"></iframe></div></div></aside>
+        <aside class="pv" id="pv"><div class="pv-in"><button class="icon-btn pv-back" type="button" id="pv-toggle" aria-label="Back to editing"><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M328 112L184 256l144 144"/></svg></button><div class="phone"><span class="vol up"></span><span class="vol down"></span><div class="glass"><div class="island"></div><iframe id="preview" title="Preview of your page"></iframe></div></div></div></aside>
       </div>
     </section>
   </main>
 
   <div class="sheet-bg" id="tpl-bg" role="dialog" aria-modal="true" aria-labelledby="tpl-title">
     <div class="sheet tpl">
-      <div class="sheet-h"><h3 id="tpl-title">Start with a template</h3><button class="ib" type="button" id="tpl-x" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="sheet-h"><h3 id="tpl-title">Start with a template</h3><button class="ib" type="button" id="tpl-x" aria-label="Close"><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M289.94 256l95-95A24 24 0 00351 127l-95 95-95-95a24 24 0 00-34 34l95 95-95 95a24 24 0 1034 34l95-95 95 95a24 24 0 0034-34z"/></svg></button></div>
       <p class="note" id="tpl-sub">Pick a look to start from. You can change everything after.</p>
       <div class="tpl-list" id="tpl-list"></div>
       <button class="ghost" type="button" id="tpl-blank">Start blank</button>
@@ -242,7 +268,7 @@
 
   <div class="sheet-bg" id="menu-bg" role="dialog" aria-modal="true" aria-labelledby="menu-title">
     <div class="sheet">
-      <div class="sheet-h"><h3 id="menu-title">Add a block</h3><button class="ib" type="button" id="menu-x" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="sheet-h"><h3 id="menu-title">Add a block</h3><button class="ib" type="button" id="menu-x" aria-label="Close"><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M289.94 256l95-95A24 24 0 00351 127l-95 95-95-95a24 24 0 00-34 34l95 95-95 95a24 24 0 1034 34l95-95 95 95a24 24 0 0034-34z"/></svg></button></div>
       <div class="menu" id="menu"></div>
     </div>
   </div>

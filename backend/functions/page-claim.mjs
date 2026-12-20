@@ -27,7 +27,7 @@ export default async (req, context) => {
       if (p.exists) throw Object.assign(new Error('That name is taken.'), { code: 409 });
       const profile = newBlock('profile'); profile.name = String(user.name || '').slice(0, 80);
       const now = FieldValue.serverTimestamp();
-      tx.create(pages.doc(slug), { uid: user.uid, slug, published: false, theme: { bg: '#000000', accent: '', btn: 'fill', radius: 'round', font: 'sans', align: 'center' },
+      tx.create(pages.doc(slug), { uid: user.uid, slug, published: false, theme: { bg: '#000000', accent: '', btn: 'fill', radius: 'round', font: 'modern', align: 'center' },
         blocks: [profile, newBlock('link')], createdAt: now, updatedAt: now });
       tx.create(owners.doc(user.uid), { slug, createdAt: now });
     });
