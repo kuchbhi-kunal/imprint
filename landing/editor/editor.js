@@ -13,7 +13,7 @@ const $ = (id) => document.getElementById(id);
 const SITE = 'ip.3ambuilds.com/';
 let user = null, page = null, imageOk = () => false, open = null;
 
-const views = ['loading', 'signin', 'claim', 'editor'];
+const views = ['loading', 'claim', 'editor'];
 const showView = (v) => views.forEach((x) => { $(x).hidden = x !== v; });
 
 const svg = (d, w = 2) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
@@ -546,8 +546,7 @@ onUser(async (u) => {
   user = u;
   if (!isMember(u)) {
     const name = new URLSearchParams(location.search).get('name');
-    $('signin-go').href = '/account/?next=' + encodeURIComponent('/editor/' + (name ? '?name=' + name : ''));
-    showView('signin'); return;
+    location.replace('/account/?next=' + encodeURIComponent('/editor/' + (name ? '?name=' + name : ''))); return;
   }
   started = true;
   try {

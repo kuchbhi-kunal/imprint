@@ -12,6 +12,7 @@ const C = window.ImprintCard;
 const $ = (id) => document.getElementById(id);
 const next = new URLSearchParams(location.search).get('next');
 const safeNext = next && /^\/(?!\/)[a-z0-9/_-]*(\?[a-z0-9=&_-]*)?$/i.test(next) ? next : null; // same-site paths only (not //other-host)
+const forPages = !!safeNext && safeNext.startsWith('/editor/'); // came from "Create your page"
 let tab = 'in';
 let forceAuth = false; // a guest who tapped "Create account"
 let busy = false; // mid sign-in: done() decides what to show, not the auth listener
@@ -25,7 +26,7 @@ function setTab(t) {
   f.elements.password.autocomplete = t === 'up' ? 'new-password' : 'current-password';
   f.elements.password.placeholder = t === 'up' ? 'Password (8+ characters)' : 'Password';
   $('auth-go').textContent = t === 'up' ? 'Create account' : 'Sign in';
-  $('auth-title').textContent = t === 'up' ? 'Create account' : 'Sign in';
+  $('auth-title').textContent = forPages ? (t === 'up' ? 'Create your free page' : 'Sign in to your page') : (t === 'up' ? 'Create account' : 'Sign in');
   $('forgot').hidden = t === 'up';
   authMsg('');
 }
@@ -137,6 +138,7 @@ async function show(u) {
   $('acct').hidden = needPhone || !(member || guestWithOrders);
   if (needPhone) return;
   if (!member && !guestWithOrders) {
+    $('auth-sub').hidden = forPages;
     $('auth-sub').textContent = forceAuth ? 'Your guest orders move into your new account.' : 'Track orders and check out faster.';
     return;
   }
@@ -156,8 +158,9 @@ async function show(u) {
 
 // /account/?create=1 (e.g. "Create account" on a guest's order page) opens straight on the sign-up form.
 const wantsCreate = new URLSearchParams(location.search).get('create') === '1';
-setTab(wantsCreate ? 'up' : 'in');
-if (wantsCreate) forceAuth = true;
+setTab(wantsCreate || forPages ? 'up' : 'in');
+if (wantsCreate || forPages) forceAuth = true;
+if (forPages) $('guest-note').hidden = true;
 if (!SHOP_OPEN) show(null);
 let shown = false;
 onUser((u) => {
