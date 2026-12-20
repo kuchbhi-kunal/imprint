@@ -151,6 +151,8 @@ export function cleanTheme(t) {
     radius: ['square', 'round', 'pill'].includes(t.radius) ? t.radius : 'round',
     font: ['sans', 'serif', 'mono'].includes(t.font) ? t.font : 'sans',
     align: ['center', 'left'].includes(t.align) ? t.align : 'center',
+    bgImg: typeof t.bgImg === 'string' && t.bgImg.length < 1000 ? t.bgImg : '', // an uploaded picture behind the page
+    tint: ['none', 'light', 'strong'].includes(t.tint) ? t.tint : 'light', // how much of the background colour covers it
   };
 }
 
@@ -276,8 +278,12 @@ function block(b, page, opts) {
   }
 }
 
-export function pageCss(theme) {
+// imageOk(url) says whether the background picture is one of ours; without it, no picture is used.
+export function pageCss(theme, imageOk) {
   const t = cleanTheme(theme);
+  const img = t.bgImg && imageOk && imageOk(t.bgImg) && /^[A-Za-z0-9%._~:\/?#&=+-]+$/.test(t.bgImg) ? t.bgImg : '';
+  const n = parseInt(t.bg.slice(1), 16), a = { none: 0, light: 0.35, strong: 0.65 }[t.tint];
+  const veil = 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
   const fg = onColor(t.bg), light = fg === '#111111';
   const accent = t.accent || fg, onAccent = onColor(accent);
   const r = { square: '6px', round: '16px', pill: '999px' }[t.radius];
@@ -294,7 +300,8 @@ export function pageCss(theme) {
 @font-face{font-family:"Suisse Intl";src:url(/fonts/SuisseIntl-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html{background:${t.bg}}
-body{min-height:100vh;min-height:100dvh;background:${t.bg};color:${fg};font-family:${font};font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column}
+${img ? `body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(${veil},${veil}),url("${img}") center/cover no-repeat}` : ''}
+body{min-height:100vh;min-height:100dvh;background:${img ? 'transparent' : t.bg};color:${fg};font-family:${font};font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column}
 main{width:100%;max-width:480px;margin:0 auto;padding:48px 20px 28px;display:flex;flex-direction:column;gap:12px;text-align:${t.align};flex:1;overflow-wrap:anywhere;min-width:0}
 a{color:inherit}
 .profile{display:flex;flex-direction:column;align-items:${t.align === 'center' ? 'center' : 'flex-start'};gap:6px;margin-bottom:10px}
@@ -397,7 +404,7 @@ export function renderPage(page, opts = {}) {
     + (m.image && (opts.imageOk || (() => false))(m.image) ? '<meta property="og:image" content="' + esc(m.image) + '">' : '')
     + '<meta name="twitter:card" content="summary">'
     + '<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="preload" href="/fonts/SuisseIntl-Regular.woff2" as="font" type="font/woff2" crossorigin>'
-    + '<style>' + pageCss(page.theme) + '</style></head><body>' + pageBody(page, opts) + beacon + '</body></html>';
+    + '<style>' + pageCss(page.theme, opts.imageOk) + '</style></head><body>' + pageBody(page, opts) + beacon + '</body></html>';
 }
 
 // A contact card (.vcf) from a Save contact block.

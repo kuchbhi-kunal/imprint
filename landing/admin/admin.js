@@ -86,6 +86,9 @@ async function start() {
     memUnsub = onSnapshot(collection(db, 'members'), (snap) => {
       members = snap.docs.map((d) => ({ uid: d.id, ...d.data() })); paintMembers(); paintActivity();
     }, (err) => console.error(err));
+    onSnapshot(collection(db, 'admins'), (snap) => {
+      admins = snap.docs.map((d) => ({ uid: d.id, ...d.data() })); paintMembers(); paintActivity();
+    }, (err) => console.error(err));
     const s = await getDocs(collection(db, 'stats'));
     s.forEach((d) => (stats[d.id] = d.data()));
     paintAll();
@@ -518,7 +521,7 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('settings').hi
 const formMsg = (id, cls, html) => { const m = $(id); m.className = cls; m.innerHTML = html || ''; m.hidden = !html; };
 
 /* promo codes */
-let promos = [], members = [], editing = null; // editing: code being edited, or null for a new one
+let promos = [], members = [], admins = [], editing = null; // editing: code being edited, or null for a new one
 const KIND_LABEL = { percent: 'Percent off', flat: 'Rupees off the order', each: 'Price per card (₹)' };
 const promoText = (p) => {
   const off = p.kind === 'each' ? `${money(p.value)} per card` : !p.value ? '' : p.kind === 'percent' ? `${p.value}% off` : `${money(p.value)} off`;
@@ -621,15 +624,23 @@ $('promo-form').addEventListener('submit', async (e) => {
 });
 
 /* members */
+// Admins first (the main admin at the top), then members. The main admin (no addedBy) and your own row have no buttons.
 function paintMembers() {
-  const list = members.slice().sort((a, b) => memberName(a).localeCompare(memberName(b)));
-  $('member-list').innerHTML = list.length ? list.map((m) => `<div class="set-row" data-uid="${esc(m.uid)}">
-      <div class="set-main"><div class="set-title"><b>${esc(memberName(m))}</b></div><p class="note">Username: <span class="mono">${esc(m.username || m.email)}</span>${m.addedAt ? ' · added ' + fmtDate(m.addedAt) : ''}</p><p class="note pw-out" hidden></p></div>
-      <div class="set-ctl"><button class="ghost sm" type="button" data-mp>New password</button><button class="ghost sm danger" type="button" data-mr>Remove</button></div>
-    </div>`).join('') : '<p class="note empty-set">No members yet.</p>';
+  const byName = (a, b) => memberName(a).localeCompare(memberName(b));
+  const list = [...admins.filter((a) => !a.addedBy), ...admins.filter((a) => a.addedBy).sort(byName), ...members.slice().sort(byName)];
+  $('member-list').innerHTML = list.map((m) => {
+    const isAdm = admins.includes(m), main = isAdm && !m.addedBy, mine = m.uid === me()?.uid;
+    const tag = main ? 'Main admin' : isAdm ? 'Admin' : 'Member';
+    const sub = m.username ? `Username: <span class="mono">${esc(m.username)}</span>` : '';
+    const added = m.addedAt ? (sub ? ' · ' : '') + 'added ' + fmtDate(m.addedAt) : '';
+    return `<div class="set-row" data-uid="${esc(m.uid)}">
+      <div class="set-main"><div class="set-title"><b>${esc(memberName(m) || 'Admin')}${mine ? ' (you)' : ''}</b><span class="tag">${tag}</span></div><p class="note">${sub}${added}</p><p class="note pw-out" hidden></p></div>
+      ${main || mine ? '' : `<div class="set-ctl"><button class="ghost sm" type="button" data-mp>New password</button><button class="ghost sm danger" type="button" data-mr>Remove</button></div>`}
+    </div>`;
+  }).join('') || '<p class="note empty-set">No members yet.</p>';
 }
 const genPassword = () => { const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from(crypto.getRandomValues(new Uint32Array(12)), (n) => a[n % a.length]).join(''); };
-const memberName = (m) => String(m.name || m.username || m.email || '');
+const memberName = (m) => String(m.name || m.username || m.email || m.label || '');
 const loginText = (user, pw) => `imprint dashboard\n${location.origin}/admin/\nUsername: ${user}\nPassword: ${pw}`;
 function credBox(user, pw) {
   return `Login ready. Send these to them:<br><span class="cred">${esc(location.origin)}/admin/<br>Username: ${esc(user)}<br>Password: ${esc(pw)}</span><button class="ghost sm" type="button" data-copy="${esc(loginText(user, pw))}">Copy login</button>`;
@@ -640,7 +651,7 @@ document.addEventListener('click', async (e) => {
 });
 $('member-list').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  const row = b.closest('[data-uid]'), m = members.find((x) => x.uid === row?.dataset.uid); if (!m) return;
+  const row = b.closest('[data-uid]'), m = [...members, ...admins].find((x) => x.uid === row?.dataset.uid); if (!m) return;
   if (b.hasAttribute('data-mr')) {
     if (!confirm(`Remove ${memberName(m)}? Their login is deleted and they lose access straight away.`)) return;
     await spin(b, async () => { try { await api('admin-members', { action: 'remove', uid: m.uid }); } catch (err) { alert(err.message); } });
@@ -658,7 +669,17 @@ $('member-list').addEventListener('click', async (e) => {
 $('member-new').addEventListener('click', () => {
   const f = $('member-form'); f.reset(); formMsg('member-form-msg', '', '');
   f.elements.password.value = genPassword(); f.hidden = false; $('member-new').hidden = true; f.elements.name.focus();
+  setRole('member');
 });
+// Access: Member or Admin
+let newRole = 'member';
+function setRole(r) {
+  newRole = r;
+  $('member-role').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.role === r)));
+  $('member-role-note').textContent = r === 'admin' ? 'Can do everything you can, except remove or change the main admin.' : 'Sees only the orders you share, and can update them.';
+  $('member-form').querySelector('[type=submit]').textContent = r === 'admin' ? 'Create admin login' : 'Create login';
+}
+$('member-role').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setRole(b.dataset.role); });
 $('member-gen').addEventListener('click', () => ($('member-form').elements.password.value = genPassword()));
 $('member-cancel').addEventListener('click', () => { $('member-form').hidden = true; $('member-new').hidden = false; });
 $('member-form').addEventListener('submit', async (e) => {
@@ -668,7 +689,8 @@ $('member-form').addEventListener('submit', async (e) => {
   if (pw.length < 8) return formMsg('member-form-msg', 'err', 'Use a password of at least 8 characters.');
   await spin(e.target.querySelector('[type=submit]'), async () => {
     try {
-      await api('admin-members', { action: 'add', username, password: pw, name: el.name.value.trim() });
+      if (newRole === 'admin' && !confirm('Make ' + (el.name.value.trim() || username) + ' an admin? They can see and change everything here, including customers, settings and promo codes.')) return;
+      await api('admin-members', { action: 'add', username, password: pw, name: el.name.value.trim(), role: newRole });
       $('member-form').hidden = true; $('member-new').hidden = false;
       const out = document.createElement('p'); out.className = 'note added-msg';
       out.innerHTML = credBox(username, pw);
@@ -698,6 +720,8 @@ function whoOf(l) {
   if (l.uid === me()?.uid) return ['You', ''];
   const m = members.find((x) => x.uid === l.uid);
   if (m) return [memberName(m), 'member'];
+  const a = admins.find((x) => x.uid === l.uid);
+  if (a) return [memberName(a) || l.who || 'Admin', a.addedBy ? 'admin' : 'main admin'];
   return [l.who || 'Someone', l.role === 'member' ? 'removed member' : l.role || ''];
 }
 function paintActivity() {

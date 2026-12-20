@@ -184,14 +184,15 @@
       </div>
 
       <div class="panel d-sec">
-        <div class="sec-head"><h3>Members</h3><button class="ghost sm" type="button" id="member-new">Add member</button></div>
-        <p class="note">Members sign in at this page with the username and password you give them. They can update status and tracking, and everything they do shows in Activity. They don’t see Overview, Customers, Activity or Settings.</p>
+        <div class="sec-head"><h3>Members and admins</h3><button class="ghost sm" type="button" id="member-new">Add member</button></div>
+        <p class="note">Everyone you add signs in at this page with the username and password you give them, and everything they do shows in Activity. Members can update status and tracking on the orders they see, and don’t see Overview, Customers, Activity or Settings. Admins can do everything you can, except remove or change the main admin account.</p>
         <div class="all-row"><div><b>Members see all orders</b><p class="note" id="all-note">Off: members only see orders you switch on one by one (the Members switch on each order).</p></div><button class="switch" type="button" role="switch" aria-checked="false" id="all-orders" aria-label="Members see all orders"></button></div>
         <form id="member-form" class="stack set-form" novalidate hidden>
           <div class="grid2">
             <label class="fld"><span>Name</span><input class="input" name="name" maxlength="60" autocomplete="off" /></label>
             <label class="fld"><span>Username (their login)</span><input class="input mono-in lower" name="username" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="printshop" /></label>
           </div>
+          <div class="fld"><span>Access</span><div class="seg" id="member-role"><button type="button" data-role="member" aria-pressed="true">Member</button><button type="button" data-role="admin" aria-pressed="false">Admin</button></div><p class="note" id="member-role-note">Sees only the orders you share, and can update them.</p></div>
           <label class="fld"><span>Password (at least 8 characters)</span><span class="pw-row"><input class="input" name="password" type="text" autocomplete="new-password" autocapitalize="off" spellcheck="false" /><button class="ghost sm" type="button" id="member-gen">Generate</button></span></label>
           <p class="note" id="member-form-msg" hidden></p>
           <div class="form-btns"><button class="ghost sm" type="button" id="member-cancel">Cancel</button><button class="primary sm-primary" type="submit">Create login</button></div>

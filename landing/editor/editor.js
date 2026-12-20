@@ -49,9 +49,9 @@ function preview(now) {
   pvT = setTimeout(() => {
     const f = $('preview'), d = f.contentDocument;
     const opts = { preview: true, imageOk };
-    if (d && d.getElementById('pv-style')) { d.getElementById('pv-style').textContent = pageCss(page.theme); d.body.innerHTML = pageBody(page, opts); return; }
+    if (d && d.getElementById('pv-style')) { d.getElementById('pv-style').textContent = pageCss(page.theme, imageOk); d.body.innerHTML = pageBody(page, opts); return; }
     f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank">'
-      + '<style id="pv-style">' + pageCss(page.theme) + '</style></head><body>' + pageBody(page, opts) + '</body></html>';
+      + '<style id="pv-style">' + pageCss(page.theme, imageOk) + '</style></head><body>' + pageBody(page, opts) + '</body></html>';
   }, now ? 0 : 250);
 }
 $('preview').addEventListener('load', () => {
@@ -150,7 +150,7 @@ function field(b, [key, kind, label, extra], refresh) {
     row.querySelector('button').onclick = async () => {
       const [f] = await pickFile(); if (!f) return;
       const btn = row.querySelector('button'); btn.disabled = true; btn.textContent = 'Uploading…'; err.hidden = true;
-      try { const old = b[key]; b[key] = await upload(f, b.type === 'profile' ? 640 : 1400); forget(old); changed(); refresh(); }
+      try { const old = b[key]; b[key] = await upload(f, b.type === 'profile' ? 640 : key === 'bgImg' ? 1800 : 1400); forget(old); changed(); refresh(); }
       catch (e) { err.textContent = e.message || 'Upload failed. Please try again.'; err.hidden = false; btn.disabled = false; btn.textContent = 'Upload'; }
     };
     const rm = row.querySelector('[data-rm]'); if (rm) rm.onclick = () => { forget(b[key]); b[key] = ''; changed(); refresh(); };
@@ -399,6 +399,7 @@ function openTemplates(fresh) {
     c.querySelector('iframe').srcdoc = '<!doctype html><html><head><meta charset="utf-8"><style>' + pageCss(t.theme) + '</style></head><body>' + pageBody(demo, { preview: true, imageOk }) + '</body></html>';
     c.onclick = async () => {
       if (!tplFresh && !(await ask('Use the ' + t.name + ' template?', 'This replaces the blocks and design on your page.', 'Use template'))) return;
+      if (page.theme && page.theme.bgImg) forget(page.theme.bgImg);
       page.blocks = tplBlocks(t); page.theme = cleanTheme(t.theme); open = null;
       closeTemplates(); changed(true);
       if (!$('tab-design').hidden) drawDesign();
@@ -442,7 +443,11 @@ function drawDesign() {
   };
   const upd = (k) => (v, live) => { t[k] = v; changed(); if (!live) drawDesign(); };
   const ts = section('Template'); const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'ghost'; tb.textContent = 'Browse templates'; tb.onclick = () => openTemplates(false); ts.appendChild(tb);
-  swatches(section('Background'), BG_PRESETS, t.bg, upd('bg'));
+  const bgs = section('Background');
+  swatches(bgs, BG_PRESETS, t.bg, upd('bg'));
+  bgs.appendChild(field(t, ['bgImg', 'image', 'Picture (optional)'], drawDesign)); // a photo behind the page, under a veil of the colour above
+  if (t.bgImg) { const tl = document.createElement('div'); tl.className = 'f'; tl.innerHTML = '<label>Colour over the picture</label>'; bgs.appendChild(tl);
+    seg(tl, [['none', 'None'], ['light', 'Light'], ['strong', 'Strong']], t.tint, upd('tint')); }
   swatches(section('Button colour'), ['#ffffff', '#000000'], t.accent, upd('accent'), true);
   seg(section('Button style'), [['fill', 'Filled'], ['soft', 'Soft'], ['outline', 'Outline']], t.btn, upd('btn'));
   seg(section('Corners'), [['square', 'Square'], ['round', 'Rounded'], ['pill', 'Pill']], t.radius, upd('radius'));

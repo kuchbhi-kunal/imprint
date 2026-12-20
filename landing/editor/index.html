@@ -89,6 +89,8 @@
     .menu button:hover { background: var(--surface-3); }
     .design { display: flex; flex-direction: column; gap: 32px; padding: 4px 0 8px; }
     .design .field-label { padding: 0 0 12px; }
+    .design .f { margin-top: 20px; } /* background picture + its tint, under the colour swatches */
+    .design .f .seg { align-self: flex-start; }
     .sw { display: flex; align-items: center; gap: 14px; padding: 5px; margin: -5px; }
     .sw button { width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); position: relative; }
     .sw button[aria-pressed="true"]::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; }

@@ -114,6 +114,7 @@ body.is-member .admin-only { display: none; }
 .sec-head h3 { margin: 0; }
 .set-form { margin-top: 14px; padding: 14px; border-radius: 12px; background: var(--surface-2); }
 .set-form .input { background: var(--bg); }
+.set-form .seg { display: grid; background: var(--bg); } /* Access: Member / Admin */
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .fld { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--secondary); min-width: 0; }
 .mono-in { text-transform: uppercase; font-family: ui-monospace, Menlo, monospace; }

@@ -54,7 +54,7 @@ service cloud.firestore {
 
     // Who can open /admin. Add people from the Firebase console (doc id = their user id).
     match /admins/{uid} {
-      allow read: if signedIn() && request.auth.uid == uid;
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin()); // admins see the team list in Settings
       allow write: if false;
     }
 
