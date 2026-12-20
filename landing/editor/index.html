@@ -35,20 +35,26 @@
     .switch[aria-checked="true"] { background: #30d158; }
     .switch[aria-checked="true"]::after { transform: translateX(18px); }
     .saved { font-size: 13px; color: var(--tertiary); }
-    .tabs { display: grid; width: 100%; max-width: 360px; margin-bottom: 28px; }
+    .tabs { display: grid; width: 100%; margin-bottom: 28px; }
     .tabs button { height: 36px; font-size: 15px; }
     .ed > div, .blk, .blk-h .t { min-width: 0; }
     .blocks { display: flex; flex-direction: column; gap: 10px; }
     .blk { background: var(--surface); border-radius: 16px; }
-    .blk-h { display: flex; align-items: center; gap: 10px; padding: 10px 16px; cursor: pointer; min-height: 60px; }
-    .blk-h .chev { width: 18px; height: 18px; color: var(--tertiary); flex: none; transition: transform 0.2s; }
-    .blk-h[aria-expanded="true"] .chev { transform: rotate(180deg); }
+    .blk-h { display: flex; align-items: center; gap: 4px; padding: 10px 10px 10px 16px; cursor: pointer; min-height: 60px; }
+    .blk-h .icon-btn { flex: none; border: 0; cursor: pointer; color: var(--secondary); background: none; }
+    .blk-h .icon-btn svg { width: 19px; height: 19px; }
+    .blk-h .icon-btn:hover, .blk-h .icon-btn[aria-expanded="true"] { background: var(--surface-2); color: var(--text); }
+    .blk-h .icon-btn.del:hover { color: var(--danger); }
     .blk-f { display: flex; align-items: center; gap: 4px; border-top: 0.5px solid var(--separator); margin: 4px -8px 0; padding-top: 12px; }
     .blk-f .ghost { background: none; color: var(--secondary); padding: 0 10px; gap: 6px; }
     .blk-f .ghost svg { width: 16px; height: 16px; }
     .blk-f .ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
     .blk-f .ghost:disabled { opacity: 0.3; cursor: default; }
-    .blk-f .del { margin-left: auto; color: var(--danger); }
+    .blk-f .save-acts { margin-left: auto; display: flex; gap: 8px; }
+    .blk-f .save-acts .ghost { background: var(--surface-2); color: var(--text); }
+    .blk-f .save-acts .ghost:hover { background: var(--surface-3); }
+    .blk-f .save-acts .ghost.go { background: #fff; color: #000; font-weight: 600; }
+    .blk-f .save-acts .ghost.go:hover { background: #fff; opacity: 0.9; }
     .blk-h .t { flex: 1; min-width: 0; }
     .blk-h b { display: block; font-size: 15px; font-weight: 600; }
     .blk-h small { display: block; font-size: 13px; color: var(--secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
@@ -107,14 +113,29 @@
     .pv { position: sticky; top: 84px; }
     .phone { width: 100%; max-width: 380px; aspect-ratio: 380 / 760; max-height: calc(100vh - 120px); border-radius: 44px; padding: 10px; background: #1c1c1e; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 30px 80px rgba(0, 0, 0, 0.6); margin: 0 auto; }
     .phone iframe { width: 100%; height: 100%; border: 0; border-radius: 34px; background: #000; display: block; }
-    .pv-bar { display: none; }
+    .pv-eye, .pv-back { display: none; }
     @media (max-width: 960px) {
       .ed { grid-template-columns: minmax(0, 1fr); }
-      .pv { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.85); display: none; align-items: center; justify-content: center; padding: 20px 20px 90px; }
+      main.wrap { padding-top: 24px; }
+      /* phones: address with Saved + Live beside it, then a full-width Preview page button */
+      .ed-head { margin-bottom: 14px; }
+      .ed-acts { margin-left: auto; gap: 10px; }
+      .pv-eye { display: flex; width: 100%; gap: 8px; margin-bottom: 20px; }
+      .pv-eye svg { width: 18px; height: 18px; }
+      /* the preview: a smaller phone, with a back button at its top corner */
+      .pv { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.9); display: none; align-items: center; justify-content: center; padding: 20px; }
       .pv.open { display: flex; }
-      .phone { height: 100%; width: auto; max-height: none; }
-      .pv-bar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, #000 40%); justify-content: center; pointer-events: none; }
-      .pv-bar button { pointer-events: auto; width: auto; padding: 0 28px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); }
+      .pv-in { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+      .pv-back { display: inline-flex; border: 0; cursor: pointer; background: var(--surface); }
+      .pv-back:hover { background: var(--surface-2); }
+      .phone { height: min(calc(100dvh - 120px), 620px); width: auto; max-height: none; }
+    }
+    /* narrow phones: "Saved" drops under the address so the row never wraps */
+    @media (max-width: 420px) {
+      .addr { font-size: 18px; } .addr svg { width: 16px; height: 16px; }
+      .pub { height: 36px; padding: 0 14px; font-size: 14px; }
+      .ed-head { position: relative; flex-wrap: nowrap; margin-bottom: 26px; }
+      .saved { position: absolute; left: 0; top: 100%; margin-top: 2px; font-size: 12px; }
     }
     @media (max-width: 560px) { .sw { gap: 16px; } .sw button, .sw .pick { width: 44px; height: 44px; } .sw .hex { height: 44px; flex: 1; min-width: 0; max-width: 120px; } .two { grid-template-columns: 1fr; } .soc-row { grid-template-columns: 136px minmax(0, 1fr) 36px; gap: 6px; } .soc-row select.input { padding-left: 12px; padding-right: 26px; } .ib { width: 40px; height: 40px; } .blk-h { gap: 2px; padding-right: 6px; } .gal div button { width: 32px; height: 32px; } .addr { font-size: 19px; } }
     #ask, #menu-bg, #tpl-bg { z-index: 70; }
@@ -188,6 +209,7 @@
           <button class="ghost pub" type="button" id="live"></button>
         </div>
       </div>
+      <button class="ghost pv-eye" type="button" id="pv-eye"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Preview page</button>
       <div class="ed">
         <div>
           <div class="seg tabs" id="tabs">
@@ -202,9 +224,8 @@
           <div id="tab-design" class="design" hidden></div>
           <div id="tab-stats" hidden></div>
         </div>
-        <aside class="pv" id="pv"><div class="phone"><iframe id="preview" title="Preview of your page"></iframe></div></aside>
+        <aside class="pv" id="pv"><div class="pv-in"><button class="icon-btn pv-back" type="button" id="pv-toggle" aria-label="Back to editing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><div class="phone"><iframe id="preview" title="Preview of your page"></iframe></div></div></aside>
       </div>
-      <div class="pv-bar"><button class="primary" type="button" id="pv-toggle">Preview</button></div>
     </section>
   </main>
 

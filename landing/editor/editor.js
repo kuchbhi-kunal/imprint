@@ -11,7 +11,7 @@ import { ref, uploadBytes, getDownloadURL, deleteObject } from 'https://www.gsta
 
 const $ = (id) => document.getElementById(id);
 const SITE = 'ip.3ambuilds.com/';
-let user = null, page = null, imageOk = () => false, open = null;
+let user = null, page = null, imageOk = () => false, open = null, snap = null; // snap: the open block as it was when opened (for Cancel)
 
 const views = ['loading', 'claim', 'editor'];
 const showView = (v) => views.forEach((x) => { $(x).hidden = x !== v; });
@@ -20,7 +20,7 @@ const svg = (d, w = 2) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentC
 const I = {
   up: svg('<path d="M6 15l6-6 6 6"/>'), down: svg('<path d="M6 9l6 6 6-6"/>'),
   del: svg('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>', 1.8), x: svg('<path d="M6 6l12 12M18 6L6 18"/>', 2.4),
-  chev: svg('<path d="M6 9l6 6 6-6"/>'),
+  edit: svg('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>', 1.8),
   img: svg('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>', 1.7),
 };
 
@@ -58,11 +58,12 @@ $('preview').addEventListener('load', () => {
   // Inside the preview, links open in a new tab; the "Save contact" button does nothing.
   $('preview').contentDocument.addEventListener('click', (e) => { const a = e.target.closest('a'); if (a && a.getAttribute('href') === '#') e.preventDefault(); });
 });
-$('pv-toggle').addEventListener('click', () => {
-  const o = $('pv').classList.toggle('open');
-  $('pv-toggle').textContent = o ? 'Back to editing' : 'Preview';
-  document.documentElement.style.overflow = o ? 'hidden' : '';
-});
+// Phones: "Preview page" opens the preview full screen; the back button closes it.
+const showPv = (o) => { $('pv').classList.toggle('open', o); document.documentElement.style.overflow = o ? 'hidden' : ''; };
+$('pv-eye').addEventListener('click', () => showPv(true));
+$('pv-toggle').addEventListener('click', () => showPv(false));
+$('pv').addEventListener('click', (e) => { if (e.target === $('pv')) showPv(false); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('pv').classList.contains('open')) showPv(false); });
 
 /* ---------- images: shrunk in the browser, then uploaded to pages/{uid}/ ---------- */
 async function shrink(file, max) {
@@ -284,7 +285,9 @@ function drawBlocks() {
   page.blocks.forEach((b, i) => {
     const t = BLOCK_TYPES[b.type]; if (!t) return;
     const el = document.createElement('div'); el.className = 'blk';
-    el.innerHTML = '<div class="blk-h" role="button" tabindex="0" aria-expanded="' + (open === b.id) + '"><div class="t"><b>' + esc(t.name) + '</b><small></small></div>' + I.chev.replace('<svg', '<svg class="chev"') + '</div>'
+    el.innerHTML = '<div class="blk-h"><div class="t"><b>' + esc(t.name) + '</b><small></small></div>'
+      + '<button class="icon-btn" type="button" data-a="edit" aria-label="Edit ' + esc(t.name) + '" aria-expanded="' + (open === b.id) + '">' + I.edit + '</button>'
+      + '<button class="icon-btn del" type="button" data-a="del" aria-label="Delete ' + esc(t.name) + '">' + I.del + '</button></div>'
       + '<div class="blk-b"' + (open === b.id ? '' : ' hidden') + '></div>';
     const small = el.querySelector('small'), body = el.querySelector('.blk-b');
     const sum = () => { small.textContent = summary(b); };
@@ -298,15 +301,26 @@ function drawBlocks() {
       const foot = document.createElement('div'); foot.className = 'blk-f';
       foot.innerHTML = '<button class="ghost sm" type="button" data-a="up"' + (i === 0 ? ' disabled' : '') + '>' + I.up + 'Move up</button>'
         + '<button class="ghost sm" type="button" data-a="down"' + (i === page.blocks.length - 1 ? ' disabled' : '') + '>' + I.down + 'Move down</button>'
-        + '<button class="ghost sm del" type="button" data-a="del">' + I.del + 'Delete</button>';
+        + '<div class="save-acts"><button class="ghost sm" type="button" data-a="cancel">Cancel</button><button class="ghost sm go" type="button" data-a="save">Save</button></div>';
       foot.addEventListener('click', act);
       body.appendChild(foot);
     };
     const head = el.querySelector('.blk-h');
-    const toggle = () => { open = open === b.id ? null : b.id; drawBlocks(); };
+    // Changes show and save as you type; Cancel puts the block back the way it was when it was opened.
+    const toggle = () => { open = open === b.id ? null : b.id; snap = open ? JSON.stringify(b) : null; drawBlocks(); };
     async function act(e) {
       const a = e.target.closest('[data-a]'); if (!a || a.disabled) return;
-      if (a.dataset.a === 'up' && i > 0) { [page.blocks[i - 1], page.blocks[i]] = [page.blocks[i], page.blocks[i - 1]]; changed(true); }
+      if (a.dataset.a === 'edit' || a.dataset.a === 'save') toggle();
+      else if (a.dataset.a === 'cancel') {
+        const was = snap && JSON.parse(snap); open = null; snap = null;
+        if (!was || JSON.stringify(b) === JSON.stringify(was)) { drawBlocks(); return; }
+        const kept = new Set(was.__new ? [] : [was.photo, was.src, was.pic, ...(was.images || []).map((x) => x.src)]);
+        [b.photo, b.src, b.pic, ...(b.images || []).map((x) => x.src)].forEach((u) => u && !kept.has(u) && forget(u)); // pictures added since opening
+        const at = page.blocks.indexOf(b);
+        if (at >= 0) { if (was.__new) page.blocks.splice(at, 1); else page.blocks[at] = was; } // cancelling a just-added block removes it
+        changed(true);
+      }
+      else if (a.dataset.a === 'up' && i > 0) { [page.blocks[i - 1], page.blocks[i]] = [page.blocks[i], page.blocks[i - 1]]; changed(true); }
       else if (a.dataset.a === 'down' && i < page.blocks.length - 1) { [page.blocks[i + 1], page.blocks[i]] = [page.blocks[i], page.blocks[i + 1]]; changed(true); }
       else if (a.dataset.a === 'del') {
         if (!(await ask('Delete this ' + t.name.toLowerCase() + ' block?', '', 'Delete', true))) return;
@@ -316,8 +330,7 @@ function drawBlocks() {
       }
     }
     if (open === b.id) fill();
-    head.addEventListener('click', toggle);
-    head.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === head) { e.preventDefault(); toggle(); } });
+    head.addEventListener('click', (e) => { if (e.target.closest('[data-a]')) act(e); else toggle(); }); // the name opens it too
     list.appendChild(el);
   });
   $('add').hidden = page.blocks.length >= MAX_BLOCKS;
@@ -329,9 +342,11 @@ const closeMenu = () => { $('menu-bg').classList.remove('open'); removeEventList
 const menuKey = (e) => { if (e.key === 'Escape') closeMenu(); };
 $('add').addEventListener('click', () => {
   const m = $('menu'); m.innerHTML = '';
-  [...ADD_ORDER, ...Object.keys(BLOCK_TYPES).filter((k) => !ADD_ORDER.includes(k))].filter((k) => BLOCK_TYPES[k]).forEach((k) => {
-    const x = document.createElement('button'); x.type = 'button'; x.textContent = BLOCK_TYPES[k].name;
-    x.onclick = () => { const b = newBlock(k); page.blocks.push(b); open = b.id; closeMenu(); changed(true);
+  const kinds = [...ADD_ORDER, ...Object.keys(BLOCK_TYPES).filter((k) => !ADD_ORDER.includes(k))].filter((k) => BLOCK_TYPES[k]).map((k) => [k, BLOCK_TYPES[k].name]);
+  kinds.splice(1, 0, ['link', 'Featured card', { style: 'card' }]); // the big picture link from the templates
+  kinds.forEach(([k, name, extra]) => {
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = name;
+    x.onclick = () => { const b = Object.assign(newBlock(k), extra); page.blocks.push(b); open = b.id; snap = '{"__new":true}'; closeMenu(); changed(true);
       requestAnimationFrame(() => $('blocks').lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'center' })); };
     m.appendChild(x);
   });
@@ -426,7 +441,7 @@ function drawDesign() {
     s.appendChild(g); window.imprintSeg && window.imprintSeg(g);
   };
   const upd = (k) => (v, live) => { t[k] = v; changed(); if (!live) drawDesign(); };
-  const ts = section('Template'); const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'ghost sm'; tb.textContent = 'Browse templates'; tb.onclick = () => openTemplates(false); ts.appendChild(tb);
+  const ts = section('Template'); const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'ghost'; tb.textContent = 'Browse templates'; tb.onclick = () => openTemplates(false); ts.appendChild(tb);
   swatches(section('Background'), BG_PRESETS, t.bg, upd('bg'));
   swatches(section('Button colour'), ['#ffffff', '#000000'], t.accent, upd('accent'), true);
   seg(section('Button style'), [['fill', 'Filled'], ['soft', 'Soft'], ['outline', 'Outline']], t.btn, upd('btn'));
@@ -509,11 +524,11 @@ $('claim-form').addEventListener('submit', async (e) => {
 });
 
 /* ---------- confirm sheet (instead of the browser's confirm box) ---------- */
-function ask(title, text, ok, danger) {
+function ask(title, text, ok, danger, alone) { // alone: a notice with just one button
   return new Promise((done) => {
     const bg = $('ask'), okb = $('ask-ok'), nob = $('ask-no');
     $('ask-title').textContent = title; $('ask-text').textContent = text || ''; $('ask-text').hidden = !text;
-    okb.textContent = ok || 'OK'; okb.classList.toggle('danger', !!danger);
+    okb.textContent = ok || 'OK'; okb.classList.toggle('danger', !!danger); nob.hidden = !!alone;
     const end = (v) => { bg.classList.remove('open'); removeEventListener('keydown', key); okb.onclick = nob.onclick = bg.onclick = null; done(v); };
     const key = (e) => { if (e.key === 'Escape') end(false); };
     okb.onclick = () => end(true); nob.onclick = () => end(false);
@@ -536,6 +551,7 @@ async function load(slug) {
   const url = (LOCAL ? location.origin + '/' : 'https://' + SITE) + slug;
   $('page-link').href = url; $('page-addr').textContent = SITE + slug;
   open = page.blocks.length && !page.blocks[0].name ? page.blocks[0].id : null;
+  snap = open ? JSON.stringify(page.blocks[0]) : null;
   drawLive(); drawBlocks(); preview(true); savedLabel('');
   showView('editor');
 }
@@ -551,7 +567,13 @@ onUser(async (u) => {
   started = true;
   try {
     const own = await getDoc(doc(db, 'pageOwners', u.uid));
-    if (own.exists()) { await load(own.data().slug); return; }
+    if (own.exists()) {
+      const slug = own.data().slug, want = (new URLSearchParams(location.search).get('name') || '').toLowerCase();
+      await load(slug);
+      if (want) history.replaceState(null, '', '/editor/');
+      if (want && want !== slug) ask('You already have a page', 'Each account gets one page, and yours is ' + SITE + slug + '. To claim /' + want + ', sign in with a different account.', 'OK', false, true);
+      return;
+    }
   } catch (e) { console.error(e); }
   showView('claim');
   const want = (new URLSearchParams(location.search).get('name') || '').toLowerCase();

@@ -18,14 +18,21 @@ const html = (status, body, cdnSeconds) => new Response(body, {
   },
 });
 
-function notFound(slug) {
+function notFound(slug, shop) {
   const free = slug && SLUG_RE.test(slug) && !RESERVED.has(slug);
   return html(404, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>imprint</title><meta name="robots" content="noindex"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/css/site.css">
-<style>main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:24px}main .primary{width:auto;padding:0 28px;margin-top:10px}</style></head>
+<style>main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:24px}main .primary{width:auto;padding:0 28px;margin-top:10px}main p{text-wrap:balance}</style></head>
 <body><main><p class="eyebrow">imprint pages</p><h1>${free ? 'This page isn’t set up yet.' : 'Page not found.'}</h1>
 <p class="muted">${free ? 'ip.3ambuilds.com/' + esc(slug) + ' is available. Make it yours.' : 'Check the link and try again.'}</p>
-<a class="primary" href="${free ? 'https://imprint.3ambuilds.com/editor/?name=' + encodeURIComponent(slug) : 'https://imprint.3ambuilds.com/'}">${free ? 'Create your page' : 'Go to imprint'}</a></main></body></html>`, 10);
+<a class="primary" href="${free ? shop + '/editor/?name=' + encodeURIComponent(slug) : shop + '/'}">${free ? 'Create your page' : 'Go to imprint'}</a></main></body></html>`, 10);
+}
+
+// The shop's own 404 page, for names that aren't live pages on imprint.3ambuilds.com.
+async function siteNotFound(req) {
+  let body = '<!doctype html><title>Not found · imprint</title><p>Page not found. <a href="/">Go to imprint</a></p>';
+  try { const r = await fetch(new URL('/404.html', req.url)); if (r.ok) body = await r.text(); } catch (_) {}
+  return html(404, body, 60);
 }
 
 export default async (req) => {
@@ -34,14 +41,21 @@ export default async (req) => {
   let raw = u.searchParams.get('slug') || '';
   if (!raw && !u.pathname.startsWith('/.netlify/')) { try { raw = decodeURIComponent(u.pathname.slice(1)); } catch (_) { raw = ''; } }
   const name = raw.replace(/\/+$/, '');
-  // Old-style links on the shop's domain (imprint.3ambuilds.com/<name>) move to the short address.
   const host = (req.headers.get('x-forwarded-host') || req.headers.get('host') || '').toLowerCase();
-  if (host === 'imprint.3ambuilds.com' && SLUG_RE.test(name.toLowerCase())) return Response.redirect('https://' + PAGE_HOST + '/' + name.toLowerCase(), 301);
-  if (SITE_DIRS.has(name.toLowerCase())) return Response.redirect('https://imprint.3ambuilds.com/' + name.toLowerCase() + '/', 301);
-  if (name !== name.toLowerCase() && SLUG_RE.test(name.toLowerCase())) return Response.redirect(new URL('/' + name.toLowerCase(), req.url), 301);
-  if (!SLUG_RE.test(name) || RESERVED.has(name)) return notFound(name);
+  // Only ip.3ambuilds.com offers unclaimed names; the shop's domain shows its normal 404.
+  // Local dev: open ip.localhost:8888/<name> to act as ip.3ambuilds.com.
+  const localIp = host.startsWith('ip.localhost');
+  const onPageHost = host === PAGE_HOST || localIp;
+  const shop = localIp ? 'http://' + host.replace(/^ip\./, '') : 'https://imprint.3ambuilds.com';
+  const lower = name.toLowerCase();
+  if (SITE_DIRS.has(lower)) return Response.redirect(shop + '/' + lower + '/', 301);
+  if (!onPageHost && (!SLUG_RE.test(lower) || RESERVED.has(lower))) return siteNotFound(req);
+  if (name !== lower && SLUG_RE.test(lower)) return Response.redirect(new URL('/' + lower, req.url), 301);
+  if (!SLUG_RE.test(name) || RESERVED.has(name)) return notFound(name, shop);
   const snap = await db().collection('pages').doc(name).get();
   const p = snap.exists ? snap.data() : null;
-  if (!p || p.published !== true) return notFound(name);
+  if (!p || p.published !== true) return onPageHost ? notFound(name, shop) : siteNotFound(req);
+  // A live page opened on the shop's domain moves to its short address (local dev has no second host, so it renders here).
+  if (host === 'imprint.3ambuilds.com') return Response.redirect('https://' + PAGE_HOST + '/' + name, 301);
   return html(200, renderPage({ slug: name, theme: p.theme, blocks: p.blocks }, { live: true, imageOk: imageOkFor(p.uid) }), 30);
 };
