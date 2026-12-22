@@ -112,6 +112,11 @@
     .sw .pick[aria-pressed="true"]::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
     .sw .pick input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
     .sw .hex { width: 112px; height: 40px; margin-left: 4px; font-size: 15px; }
+    .sw.duo { gap: 24px; flex-wrap: wrap; margin: 2px -5px 6px; } /* room for the selected ring above and below */
+    .sw.duo > .reset { width: auto; height: auto; border-radius: 0; box-shadow: none; background: none; padding: 4px 0; color: var(--secondary); font: inherit; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+    .sw.duo > .reset::after { content: none; }
+    .sw.duo > .reset:hover { color: var(--text); }
+    .duo-i { display: flex; align-items: center; gap: 14px; font-size: 15px; color: var(--secondary); }
     .design .seg { display: inline-grid; grid-auto-flow: column; }
     .share { background: var(--surface); border-radius: 20px; padding: 28px 20px 22px; text-align: center; }
     .share .qr { width: 168px; height: 168px; background: #fff; border-radius: 14px; padding: 10px; margin: 0 auto 18px; }

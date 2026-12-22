@@ -106,8 +106,8 @@ function pickFile(multiple) {
 
 /* ---------- blocks ---------- */
 const FIELDS = {
-  profile: [['photo', 'image', 'Photo'], ['name', 'text', 'Name'], ['title', 'text', 'Title or tagline', 'Founder · Mumbai'], ['bio', 'area', 'Bio'], ['shape', 'seg', 'Photo shape', [['circle', 'Round'], ['square', 'Square']]]],
-  link: [['url', 'url', 'Address', 'example.com'], ['label', 'text', 'Title', 'My portfolio'], ['sub', 'text', 'Note (optional)', 'One line under the title'], ['icon', 'select', 'Icon', LINK_ICONS], ['pic', 'image', 'Picture (optional)'], ['style', 'seg', 'Shown as', [['row', 'Row'], ['card', 'Featured card']]]],
+  profile: [['photo', 'image', 'Photo'], ['name', 'text', 'Name'], ['title', 'text', 'Title or tagline', 'Founder · Mumbai'], ['bio', 'area', 'Bio'], ['shape', 'seg', 'Photo shape', [['circle', 'Round'], ['square', 'Square']]], ['size', 'seg', 'Photo size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]]],
+  link: [['url', 'url', 'Address', 'example.com'], ['label', 'text', 'Title', 'My portfolio'], ['sub', 'text', 'Note (optional)', 'One line under the title'], ['icon', 'select', 'Icon', LINK_ICONS], ['tile', 'colors', 'Icon colours', [['tileBg', 'Background'], ['tileFg', 'Icon']]], ['pic', 'image', 'Picture (optional)'], ['style', 'seg', 'Shown as', [['row', 'Row'], ['card', 'Featured card']]]],
   contact: [['phone', 'tel', 'Phone (for Call)', '98765 43210'], ['whatsapp', 'tel', 'WhatsApp number', '98765 43210'], ['email', 'email', 'Email', 'you@example.com'], ['sms', 'tel', 'Phone (for text message)', '98765 43210']],
   vcard: [['label', 'text', 'Button text', 'Save contact'], ['name', 'text', 'Full name'], ['org', 'text', 'Company'], ['title', 'text', 'Job title'], ['phone', 'tel', 'Phone'], ['email', 'email', 'Email'], ['url', 'url', 'Website'], ['address', 'text', 'Address']],
   heading: [['text', 'text', 'Heading']],
@@ -173,7 +173,7 @@ function field(b, [key, kind, label, extra], refresh) {
     t.oninput = () => { b[key] = t.value; changed(); sum(); }; wrap.appendChild(t);
   } else if (kind === 'seg') {
     const s = document.createElement('div'); s.className = 'seg';
-    extra.forEach(([v, l]) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = l; x.setAttribute('aria-pressed', String((b[key] || extra[0][0]) === v)); x.onclick = () => { b[key] = v; s.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === x))); changed(); const th = wrap.parentNode && wrap.parentNode.querySelector('.imgpick .th'); if (key === 'shape' && th) th.classList.toggle('round', v !== 'square'); }; s.appendChild(x); });
+    extra.forEach(([v, l]) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = l; x.setAttribute('aria-pressed', String((b[key] || (BLOCK_TYPES[b.type].make() || {})[key] || extra[0][0]) === v)); x.onclick = () => { b[key] = v; s.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === x))); changed(); const th = wrap.parentNode && wrap.parentNode.querySelector('.imgpick .th'); if (key === 'shape' && th) th.classList.toggle('round', v !== 'square'); }; s.appendChild(x); });
     const w = document.createElement('div'); w.appendChild(s); wrap.appendChild(w); requestAnimationFrame(() => window.imprintSeg && window.imprintSeg(s));
   } else if (kind === 'select') {
     const sel = document.createElement('select'); sel.className = 'input';
@@ -194,6 +194,21 @@ function field(b, [key, kind, label, extra], refresh) {
     inp.oninput = () => put(inp.value.toLowerCase());
     hexIn.oninput = () => { let v = hexIn.value.trim(); if (!v) return put(''); if (v[0] !== '#') v = '#' + v; if (/^#[0-9a-f]{6}$/i.test(v)) put(v.toLowerCase()); };
     pick.appendChild(inp); w.append(auto, pick, hexIn); wrap.appendChild(w); show();
+  } else if (kind === 'colors') {
+    // Several colours in one compact row: a circle each (tap to pick), plus Reset once any is set.
+    const w = document.createElement('div'); w.className = 'sw duo';
+    const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'reset'; reset.textContent = 'Reset';
+    const shows = extra.map(([k, l]) => {
+      const it = document.createElement('div'); it.className = 'duo-i';
+      const pick = document.createElement('label'); pick.className = 'pick'; pick.title = l;
+      const inp = document.createElement('input'); inp.type = 'color'; inp.setAttribute('aria-label', l + ' colour');
+      inp.oninput = () => { b[k] = inp.value.toLowerCase(); paint(); changed(); sum(); };
+      pick.appendChild(inp); const t = document.createElement('span'); t.textContent = l; it.append(pick, t); w.appendChild(it);
+      return () => { const v = b[k] || ''; pick.setAttribute('aria-pressed', String(!!v)); if (v) pick.style.setProperty('--c', v); else pick.style.removeProperty('--c'); inp.value = v || '#888888'; };
+    });
+    const paint = () => { shows.forEach((f) => f()); reset.hidden = !extra.some(([k]) => b[k]); };
+    reset.onclick = () => { extra.forEach(([k]) => { b[k] = ''; }); paint(); changed(); sum(); };
+    w.appendChild(reset); wrap.appendChild(w); paint();
   } else if (kind === 'toggle') {
     wrap.style.flexDirection = 'row'; wrap.style.alignItems = 'center'; wrap.style.justifyContent = 'space-between';
     wrap.innerHTML = '<span style="font-size:15px;line-height:1.2">' + esc(label) + '</span><button class="switch" type="button" role="switch" aria-checked="' + (b[key] !== false) + '"></button>';
@@ -599,6 +614,7 @@ onUser(async (u) => {
     }
   } catch (e) { console.error(e); }
   showView('claim');
+  api('page-claim', { warm: true }).catch(() => {}); // start the server early so the name check answers quickly
   const want = (new URLSearchParams(location.search).get('name') || '').toLowerCase();
   if (want) { $('claim-in').value = want; $('claim-in').dispatchEvent(new Event('input')); }
   $('claim-in').focus();

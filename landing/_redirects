@@ -14,6 +14,11 @@ https://ip.3ambuilds.com/reset/*  https://imprint.3ambuilds.com/reset/:splat  30
 https://ip.3ambuilds.com/shipping/*  https://imprint.3ambuilds.com/shipping/:splat  301!
 https://ip.3ambuilds.com/terms/*  https://imprint.3ambuilds.com/terms/:splat  301!
 
+# Hand-made pages we host on ip.3ambuilds.com (files in landing/<name>/). Their names are also in RESERVED in js/page-render.js.
+https://ip.3ambuilds.com/soumya   /soumya/index.html  200!
+https://imprint.3ambuilds.com/soumya    https://ip.3ambuilds.com/soumya  301!
+https://imprint.3ambuilds.com/soumya/*  https://ip.3ambuilds.com/soumya/:splat  301!
+
 /how-it-works  /?watch  302
 /how-it-works/  /?watch  302
 /shop    /    301

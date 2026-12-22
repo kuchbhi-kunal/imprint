@@ -20,8 +20,22 @@ if (LOCAL) {
   connectStorageEmulator(storage, '127.0.0.1', 9199);
 }
 
+// A saved sign-in that can't be renewed any more (password changed elsewhere, account removed, or a
+// reset local test database). Firebase keeps showing it as signed in, so we sign it out ourselves.
+const DEAD = ['auth/invalid-refresh-token', 'auth/user-token-expired', 'auth/user-not-found', 'auth/user-disabled', 'auth/invalid-user-token'];
+const dead = (e) => DEAD.includes(e && e.code);
+async function token(u) {
+  try { return await u.getIdToken(); } catch (e) {
+    if (dead(e)) { await fbSignOut(auth).catch(() => {}); throw new Error('Your sign-in has expired. Please sign in again.'); }
+    throw e;
+  }
+}
+
 // Resolves once Firebase knows who's here (signed in, guest, or nobody).
-export const ready = new Promise((ok) => { const off = onAuthStateChanged(auth, (u) => { off(); ok(u); }); });
+export const ready = new Promise((ok) => { const off = onAuthStateChanged(auth, (u) => {
+  off(); ok(u);
+  if (u) u.getIdToken().catch((e) => { if (dead(e)) fbSignOut(auth).catch(() => {}); }); // pages then see "signed out"
+}); });
 export const onUser = (cb) => onAuthStateChanged(auth, cb);
 export const isMember = (u) => !!u && !u.isAnonymous;
 
@@ -35,7 +49,7 @@ export async function api(name, body) {
   const u = auth.currentUser;
   const res = await fetch('/.netlify/functions/' + name, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...(u ? { authorization: 'Bearer ' + (await u.getIdToken()) } : {}) },
+    headers: { 'content-type': 'application/json', ...(u ? { authorization: 'Bearer ' + (await token(u)) } : {}) },
     body: JSON.stringify(body || {}),
   });
   const data = await res.json().catch(() => ({}));

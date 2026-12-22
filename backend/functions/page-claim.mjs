@@ -2,38 +2,41 @@
 // Claims ip.3ambuilds.com/<name> for the signed-in account (one page per account; the address never changes).
 // With check: true it only says whether the name is free.
 import { db, userFrom, FieldValue } from './lib/firebase.mjs';
-import { json, fail, readJson, allow, clientIp } from './lib/http.mjs';
+import { json, fail, readJson, allowHere, clientIp } from './lib/http.mjs';
 import { slugProblem, newBlock } from '../../landing/js/page-render.js';
 
 export default async (req, context) => {
   if (req.method !== 'POST') return fail(405, 'POST only');
+  const body = (await readJson(req)) || {};
+  // Sent when the claim screen opens: starts the function and its database connection early.
+  if (body.warm) { await db().collection('pages').doc('_warm').get().catch(() => {}); return new Response(null, { status: 204 }); }
   const user = await userFrom(req);
   if (!user || user.firebase?.sign_in_provider === 'anonymous') return fail(401, 'Sign in to create your page.');
-  const { name, check } = (await readJson(req)) || {};
+  const { name, check } = body;
   const slug = String(name || '').trim().toLowerCase();
   const problem = slugProblem(slug);
   if (problem) return json(200, { ok: false, error: problem });
-  if (!(await allow('page-claim|' + (check ? 'c|' : '') + user.uid + '|' + clientIp(req, context), check ? 120 : 10, 600))) return fail(429, 'Too many tries. Please wait a few minutes.');
+  // In-memory limit: a database-backed one would add three slow round trips to every keystroke check.
+  if (!allowHere('page-claim|' + (check ? 'c|' : '') + user.uid + '|' + clientIp(req, context), check ? 120 : 10, 600)) return fail(429, 'Too many tries. Please wait a few minutes.');
 
   const pages = db().collection('pages'), owners = db().collection('pageOwners');
   if (check) {
-    const [p, mine] = await Promise.all([pages.doc(slug).get(), owners.doc(user.uid).get()]);
-    return json(200, { ok: !p.exists, error: p.exists ? 'That name is taken.' : '', hasPage: mine.exists ? mine.data().slug : null });
+    const p = await pages.doc(slug).get();
+    return json(200, { ok: !p.exists, error: p.exists ? 'That name is taken.' : '' });
   }
-  try {
-    await db().runTransaction(async (tx) => {
-      const [p, mine] = await Promise.all([tx.get(pages.doc(slug)), tx.get(owners.doc(user.uid))]);
-      if (mine.exists) throw Object.assign(new Error('You already have a page: ip.3ambuilds.com/' + mine.data().slug), { code: 409 });
-      if (p.exists) throw Object.assign(new Error('That name is taken.'), { code: 409 });
-      const profile = newBlock('profile'); profile.name = String(user.name || '').slice(0, 80);
-      const now = FieldValue.serverTimestamp();
-      tx.create(pages.doc(slug), { uid: user.uid, slug, published: false, theme: { bg: '#000000', accent: '', btn: 'fill', radius: 'round', font: 'modern', align: 'center' },
-        blocks: [profile, newBlock('link')], createdAt: now, updatedAt: now });
-      tx.create(owners.doc(user.uid), { slug, createdAt: now });
-    });
-  } catch (e) {
-    if (e.code === 409) return json(200, { ok: false, error: e.message });
-    throw e;
+  // One batch with two creates: it fails as a whole if either document already exists, so it's as safe
+  // as a transaction but takes one round trip instead of three.
+  const profile = newBlock('profile'); profile.name = String(user.name || '').slice(0, 80);
+  const now = FieldValue.serverTimestamp();
+  const batch = db().batch();
+  batch.create(pages.doc(slug), { uid: user.uid, slug, published: false, theme: { bg: '#000000', accent: '', btn: 'fill', radius: 'round', font: 'modern', align: 'center' },
+    blocks: [profile, newBlock('link')], createdAt: now, updatedAt: now });
+  batch.create(owners.doc(user.uid), { slug, createdAt: now });
+  try { await batch.commit(); } catch (e) {
+    if (e.code !== 6 && !/ALREADY_EXISTS|already exists/i.test(e.message || '')) throw e;
+    // Something already exists: say which (only on this rare path).
+    const mine = await owners.doc(user.uid).get();
+    return json(200, { ok: false, error: mine.exists ? 'You already have a page: ip.3ambuilds.com/' + mine.data().slug : 'That name is taken.' });
   }
   return json(200, { ok: true, slug });
 };

@@ -13,7 +13,7 @@ export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/; // 3–30: lette
 export const RESERVED = new Set(('about account admin api app apps assets auth blog cart checkout contact css dashboard docs '
   + 'download editor edit faq favicon fonts help home how-it-works imprint index js legal llms login logout new news '
   + 'order orders p page pages pay payment privacy refunds register reset robots search settings shipping shop signin '
-  + 'signup sitemap static status store support team terms user users vendor video videos www 3am 3ambuilds netlify').split(' '));
+  + 'signup sitemap soumya static status store support team terms user users vendor video videos www 3am 3ambuilds netlify').split(' '));
 export const slugProblem = (s) => {
   s = String(s || '');
   if (s.length < 3) return 'Use at least 3 characters.';
@@ -70,6 +70,7 @@ const ICONS = {
   play: '<path d="M448 256c0-106-86-192-192-192S64 150 64 256s86 192 192 192 192-86 192-192z" fill="none" stroke="currentColor" stroke-miterlimit="10" stroke-width="32"/><path d="M216.32 334.44l114.45-69.14a10.89 10.89 0 000-18.6l-114.45-69.14a10.78 10.78 0 00-16.32 9.31v138.26a10.78 10.78 0 0016.32 9.31z"/>',
   star: '<path d="M480 208H308L256 48l-52 160H32l140 96-54 160 138-100 138 100-54-160z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="32"/>',
   heart: '<path d="M352.92 80C288 80 256 144 256 144s-32-64-96.92-64c-52.76 0-94.54 44.14-95.08 96.81-1.1 109.33 86.73 187.08 183 252.42a16 16 0 0018 0c96.26-65.34 184.09-143.09 183-252.42-.54-52.67-42.32-96.81-95.08-96.81z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/>',
+  go: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M112 244l144-144 144 144M256 120v292"/>', // drawn rotated 45° as ↗ on link buttons
 };
 // Icons a link button can show (editor dropdown). 'auto' picks one from the address.
 export const LINK_ICONS = [['auto', 'Automatic'], ['none', 'No icon'], ['link', 'Link'], ['website', 'Website'], ['bag', 'Shop'], ['calendar', 'Calendar'], ['file', 'Document'], ['play', 'Video'], ['star', 'Star'], ['heart', 'Heart'], ['map', 'Location'], ['phone', 'Phone'], ['email', 'Email'], ['sms', 'Message'], ['whatsapp', 'WhatsApp'], ['instagram', 'Instagram'], ['linkedin', 'LinkedIn'], ['x', 'X'], ['youtube', 'YouTube'], ['facebook', 'Facebook'], ['github', 'GitHub'], ['behance', 'Behance'], ['dribbble', 'Dribbble'], ['threads', 'Threads'], ['spotify', 'Spotify'], ['telegram', 'Telegram']];
@@ -143,6 +144,11 @@ function lum(c) {
   return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
 }
 const onColor = (bg) => (lum(bg) > 0.4 ? '#111111' : '#ffffff');
+// A link button's own icon tile colours (optional). With only a background, the icon picks black or white to stay readable.
+const tileStyle = (b) => {
+  const bg = hex(b.tileBg, ''), fg = hex(b.tileFg, '') || (bg ? onColor(bg) : '');
+  return bg || fg ? ' style="' + (bg ? 'background:' + bg + ';' : '') + (fg ? 'color:' + fg : '') + '"' : '';
+};
 
 export const BG_PRESETS = ['#000000', '#ffffff', '#f3eee6'];
 export const DEFAULT_THEME = { bg: '#000000', accent: '', btn: 'fill', radius: 'round', font: 'modern', align: 'center' };
@@ -172,7 +178,7 @@ export function cleanTheme(t) {
 
 /* ---------- blocks ---------- */
 export const BLOCK_TYPES = {
-  profile: { name: 'Profile', hint: 'Photo, name, title and a short bio', make: () => ({ photo: '', name: '', title: '', bio: '', shape: 'circle' }) },
+  profile: { name: 'Profile', hint: 'Photo, name, title and a short bio', make: () => ({ photo: '', name: '', title: '', bio: '', shape: 'circle', size: 's' }) },
   link: { name: 'Link button', hint: 'A button to any website', make: () => ({ label: '', url: '', sub: '', icon: 'auto', pic: '', style: 'row' }) },
   product: { name: 'Product card', hint: 'A product with a picture, price and a button', make: () => ({ src: '', name: '', sub: '', price: '', desc: '', btn: 'Buy now', url: '' }) },
   menu: { name: 'Menu', hint: 'Items with prices', make: () => ({ title: '', items: [{ name: '', price: '', note: '' }] }) },
@@ -205,7 +211,8 @@ function block(b, page, opts) {
   const ok = opts.imageOk || (() => false);
   switch (b.type) {
     case 'profile': {
-      const photo = ok(b.photo) ? '<img class="av ' + (b.shape === 'square' ? 'sq' : '') + '" src="' + esc(b.photo) + '" alt="" width="104" height="104">' : '';
+      const size = ['m', 'l'].includes(b.size) ? ' ' + b.size : ''; // photo size: small (default, 104px), medium 144px, large 192px
+      const photo = ok(b.photo) ? '<img class="av' + (b.shape === 'square' ? ' sq' : '') + size + '" src="' + esc(b.photo) + '" alt="" width="104" height="104">' : '';
       if (!photo && !b.name && !b.title && !b.bio) return '';
       return '<header class="b profile">' + photo + (b.name ? '<h1>' + esc(str(b.name, 80)) + '</h1>' : '')
         + (b.title ? '<p class="sub">' + esc(str(b.title, 120)) + '</p>' : '') + (b.bio ? '<p class="bio">' + lines(str(b.bio, 600)) + '</p>' : '') + '</header>';
@@ -218,11 +225,15 @@ function block(b, page, opts) {
       const ext = /^https?:/i.test(u) ? ' target="_blank" rel="noopener nofollow"' : '';
       const text = '<span class="bt"><span>' + esc(label) + '</span>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>';
       if (b.style === 'card') {
-        return '<a class="b card feat" href="' + esc(u) + '" data-b="' + esc(b.id) + '"' + ext + '>' + (pic ? '<img src="' + esc(pic) + '" alt="" loading="lazy">' : '')
-          + '<span class="ct">' + (ic && !pic ? icon(ic) : '') + text + '</span></a>';
+        // Picture on top, or the icon centred on a banner in the icon background colour; then the title row with an arrow.
+        const top = pic ? '<img src="' + esc(pic) + '" alt="" loading="lazy">' : ic ? '<span class="cb"' + tileStyle(b) + '>' + icon(ic) + '</span>' : '';
+        return '<a class="b card feat" href="' + esc(u) + '" data-b="' + esc(b.id) + '"' + ext + '>' + top
+          + '<span class="ct">' + text + icon('go', 'ic go') + '</span></a>';
       }
-      return '<div class="b"><a class="btn' + (pic ? ' has-th' : '') + '" href="' + esc(u) + '" data-b="' + esc(b.id) + '"' + ext + '>'
-        + (pic ? '<img class="th" src="' + esc(pic) + '" alt="" loading="lazy">' : ic ? icon(ic) : '') + text + '</a></div>';
+      // A left-aligned row: picture or icon in a tile, the label, and an arrow.
+      const tile = pic ? '<span class="tile"><img src="' + esc(pic) + '" alt="" loading="lazy"></span>' : ic ? '<span class="tile"' + tileStyle(b) + '>' + icon(ic) + '</span>' : '';
+      return '<div class="b"><a class="btn row' + (tile ? '' : ' bare') + '" href="' + esc(u) + '" data-b="' + esc(b.id) + '"' + ext + '>'
+        + tile + text + icon('go', 'ic go') + '</a></div>';
     }
     case 'menu': {
       const items = (Array.isArray(b.items) ? b.items : []).filter((x) => x && x.name).slice(0, 60);
@@ -312,11 +323,15 @@ export function pageCss(theme) {
   const mute = light ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.65)';
   const line = light ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.14)';
   const soft = light ? 'rgba(0,0,0,.06)' : 'rgba(255,255,255,.1)';
+  // outline (not box-shadow) so it paints over pictures and coloured areas inside the card
+  const ring = 'outline:1.5px solid ' + (t.accent || (light ? 'rgba(0,0,0,.8)' : 'rgba(255,255,255,.85)')) + ';outline-offset:-1.5px;';
   const btnCss = {
     fill: 'background:' + accent + ';color:' + onAccent + ';',
     soft: 'background:' + soft + ';color:' + fg + ';',
-    outline: 'background:transparent;color:' + fg + ';box-shadow:inset 0 0 0 1.5px ' + (t.accent || (light ? 'rgba(0,0,0,.8)' : 'rgba(255,255,255,.85)')) + ';',
+    outline: 'background:transparent;color:' + fg + ';' + ring,
   }[t.btn];
+  // cards (image, product, map) follow the button style: outlined when buttons are outlined
+  const boxCss = t.btn === 'outline' ? 'background:transparent;' + ring : 'background:' + soft + ';';
   return `@font-face{font-family:"Suisse Intl";src:url(/fonts/SuisseIntl-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Suisse Intl";src:url(/fonts/SuisseIntl-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
 ${F.face || ''}
@@ -327,7 +342,7 @@ main{width:100%;max-width:480px;margin:0 auto;padding:48px 20px 28px;display:fle
 a{color:inherit}
 .profile{display:flex;flex-direction:column;align-items:${t.align === 'center' ? 'center' : 'flex-start'};gap:6px;margin-bottom:10px}
 .av{width:104px;height:104px;border-radius:50%;object-fit:cover;margin-bottom:10px;background:${soft}}
-.av.sq{border-radius:${t.radius === 'sharp' ? '0' : t.radius === 'square' ? '8px' : '24px'}}
+.av.m{width:144px;height:144px}.av.l{width:192px;height:192px}.av.sq{border-radius:${t.radius === 'sharp' ? '0' : t.radius === 'square' ? '8px' : '23%'}}
 h1{font-size:26px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
 .sub{color:${mute};font-size:16px}
 .bio{margin-top:6px;font-size:15px;color:${mute};max-width:400px}
@@ -335,7 +350,7 @@ h2{font-size:19px;font-weight:600;letter-spacing:-.01em;line-height:1.2;margin-t
 .text{font-size:15px;color:${mute}}
 .btn{display:flex;align-items:center;justify-content:${t.align === 'center' ? 'center' : 'flex-start'};gap:10px;min-height:56px;padding:10px 20px;border-radius:${r};${btnCss}text-decoration:none;font-weight:600;font-size:16px;transition:transform .15s,opacity .15s;position:relative}
 .btn:active{transform:scale(.98);opacity:.85}
-.prod{display:grid;grid-template-columns:38% minmax(0,1fr);border-radius:${t.radius === 'pill' ? '22px' : r};background:${soft};overflow:hidden;text-align:left}.prod.no-img{grid-template-columns:1fr}
+.prod{display:grid;grid-template-columns:38% minmax(0,1fr);border-radius:${t.radius === 'pill' ? '22px' : r};${boxCss}overflow:hidden;text-align:left}.prod.no-img{grid-template-columns:1fr}
 .prod .pt{padding:16px 16px 18px;display:flex;flex-direction:column;gap:2px;min-width:0}.prod h3{font-size:17px;font-weight:600;line-height:1.2}.prod .ps{font-size:13px;color:${mute}}
 .prod .pp{font-size:16px;font-weight:600;margin-top:4px}.prod .pd{font-size:14px;color:${mute};margin-top:4px;white-space:pre-line}
 .prod .pb{min-height:40px;padding:8px 16px;font-size:14px;align-self:flex-start;justify-content:center;margin-top:10px}
@@ -349,13 +364,13 @@ h2{font-size:19px;font-weight:600;letter-spacing:-.01em;line-height:1.2;margin-t
 .soc{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;color:${fg};transition:background .15s}
 .soc:hover{background:${soft}}.soc .ic{width:30px;height:30px}
 .img img,.gallery img{display:block;width:100%;border-radius:${t.radius === 'pill' ? '22px' : r};object-fit:cover;background:${soft}}
-.card{display:block;overflow:hidden;border-radius:${t.radius === 'pill' ? '22px' : r};background:${soft};color:${fg};text-decoration:none;transition:transform .15s,opacity .15s}.card:active{transform:scale(.98);opacity:.85}
-.card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}.card>span:not(.ct){display:block;padding:14px 18px;font-weight:600;font-size:16px}
+.card{display:block;overflow:hidden;border-radius:${t.radius === 'pill' ? '22px' : r};${boxCss}color:${fg};text-decoration:none;transition:transform .15s,opacity .15s}.card:active{transform:scale(.98);opacity:.85}
+.card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}.card>span:not(.ct):not(.cb){display:block;padding:14px 18px;font-weight:600;font-size:16px}
 .ph{opacity:.45;pointer-events:none}.ph-box{display:grid;place-items:center;aspect-ratio:16/9;border-radius:${t.radius === 'pill' ? '22px' : r};background:${soft};color:${mute};font-size:14px}.ph-box.short{aspect-ratio:auto;height:120px}.ph-box.sq{aspect-ratio:1}
 .ph-card .ph-box{border-radius:0}
 .prod .ph-box{aspect-ratio:auto;border-radius:0;min-height:150px}
-.btn.has-th{padding-left:64px;padding-right:64px;min-height:64px}.btn .th{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:48px;height:48px;object-fit:cover;border-radius:${t.radius === 'pill' ? '50%' : t.radius === 'sharp' ? '0' : t.radius === 'square' ? '4px' : '10px'}}
-.feat .ct{display:flex;align-items:center;gap:10px;justify-content:${t.align === 'center' ? 'center' : 'flex-start'};padding:16px 18px;font-weight:600}.feat .ct .ic{width:20px;height:20px;flex:none}.feat .bt small{font-weight:400;font-size:13px;opacity:.7;margin-top:2px}
+.btn.row{justify-content:flex-start;text-align:left;gap:14px;min-height:64px;padding:10px 18px 10px 10px}.btn.row.bare{padding-left:20px}.btn.row .bt{flex:1;align-items:flex-start}.tile{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:${t.radius === 'pill' ? '50%' : t.radius === 'sharp' ? '0' : t.radius === 'square' ? '4px' : '10px'};background:color-mix(in srgb,currentColor 8%,transparent);overflow:hidden}.tile img{width:100%;height:100%;object-fit:cover}.btn .ic.go{width:18px;height:18px;opacity:.6;transform:rotate(45deg)}
+.feat{${btnCss}}.feat .cb{display:grid;place-items:center;height:132px;background:color-mix(in srgb,currentColor 6%,transparent)}.feat .cb .ic{width:36px;height:36px}.feat .ct{display:flex;align-items:center;gap:12px;justify-content:flex-start;text-align:left;padding:16px 18px;font-weight:600}.feat .ct .bt{flex:1;align-items:flex-start}.feat .ct .ic.go{width:18px;height:18px;flex:none;opacity:.6;transform:rotate(45deg)}.feat .bt small{font-weight:400;font-size:13px;opacity:.7;margin-top:2px}
 .mnu{display:flex;flex-direction:column;text-align:left}.mnu h2{text-align:${t.align};margin:14px 0 4px}.mi{padding:12px 0;border-bottom:1px solid ${line}}.mi:last-child{border-bottom:0}.mn{display:flex;justify-content:space-between;align-items:baseline;gap:14px;font-weight:600}.mp{white-space:nowrap;font-variant-numeric:tabular-nums}.mi p{font-size:14px;color:${mute};margin-top:2px}
 .gallery{display:grid;gap:8px}.gallery.g2{grid-template-columns:1fr 1fr}.gallery.g3{grid-template-columns:1fr 1fr 1fr}.gallery img{aspect-ratio:1}
 .embed{border-radius:${t.radius === 'pill' ? '22px' : r};overflow:hidden;background:${soft}}
@@ -363,7 +378,7 @@ h2{font-size:19px;font-weight:600;letter-spacing:-.01em;line-height:1.2;margin-t
 .video iframe{aspect-ratio:16/9;height:auto}
 .music iframe{height:152px}.music.tall iframe{height:352px}
 .map{display:flex;flex-direction:column;gap:8px}
-.map iframe{width:100%;height:200px;border:0;border-radius:${t.radius === 'pill' ? '22px' : r};background:${soft};filter:${light ? 'none' : 'grayscale(.2)'}}
+.map iframe{outline-offset:0 !important;width:100%;height:200px;border:0;border-radius:${t.radius === 'pill' ? '22px' : r};${boxCss}filter:${light ? 'none' : 'grayscale(.2)'}}
 hr{border:0;height:1px;background:${line};margin:10px 0;border-radius:2px}
 .sp.s{height:8px}.sp.m{height:24px}.sp.l{height:56px}
 .empty{color:${mute};text-align:center;padding:80px 0;font-size:15px}
@@ -387,7 +402,7 @@ function placeholder(b) {
     case 'link': {
       const t = '<span class="bt"><span>' + esc(str(b.label, 80) || 'Link button') + '</span>' + (b.sub ? '<small>' + esc(str(b.sub, 120)) + '</small>' : '') + '</span>';
       const ic = b.icon && b.icon !== 'none' && b.icon !== 'auto' && ICONS[b.icon] ? icon(b.icon) : '';
-      return b.style === 'card' ? '<div class="b card feat ph"><div class="ph-box"><span>Picture</span></div><span class="ct">' + t + '</span></div>' : '<div class="b ph"><span class="btn">' + ic + t + '</span></div>';
+      return b.style === 'card' ? '<div class="b card feat ph">' + (ic ? '<span class="cb"' + tileStyle(b) + '>' + ic + '</span>' : '<div class="ph-box"><span>Picture</span></div>') + '<span class="ct">' + t + icon('go', 'ic go') + '</span></div>' : '<div class="b ph"><span class="btn row' + (ic ? '' : ' bare') + '">' + (ic ? '<span class="tile"' + tileStyle(b) + '>' + ic + '</span>' : '') + t + icon('go', 'ic go') + '</span></div>';
     }
     case 'vcard': return '<div class="b ph"><span class="btn">' + icon('contact') + '<span class="bt"><span>' + esc(str(b.label, 60) || 'Save contact') + '</span></span></span></div>';
     case 'contact': return '<div class="b contact ph">' + ['phone', 'whatsapp', 'email', 'sms'].map((k) => '<span class="cico">' + icon(k) + '</span>').join('') + '</div>';
@@ -415,10 +430,8 @@ export function pageBody(page, opts = {}) {
 // Who the page is about, for the browser tab and link previews.
 export function pageMeta(page) {
   const p = (page.blocks || []).find((b) => b && b.type === 'profile') || {};
-  const t = (page.blocks || []).find((b) => b && b.type === 'text');
   return {
     title: str(p.name, 80) || page.slug || 'imprint',
-    description: str(p.title || p.bio || (t && t.text) || 'On imprint', 200).replace(/\s+/g, ' '),
     image: p.photo || '',
   };
 }
@@ -430,9 +443,9 @@ export function renderPage(page, opts = {}) {
   const t = cleanTheme(page.theme);
   const beacon = opts.live ? `<script>(function(){var s=${JSON.stringify(page.slug)},k="iv-"+s,send=function(o){o.slug=s;try{navigator.sendBeacon("/.netlify/functions/page-hit",JSON.stringify(o))}catch(e){}};try{if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,"1");send({kind:"view"})}}catch(e){send({kind:"view"})}document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("[data-b]");if(a)send({kind:"click",b:a.getAttribute("data-b")})},true)})()</script>` : '';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
-    + '<title>' + esc(m.title) + '</title><meta name="description" content="' + esc(m.description) + '">'
+    + '<title>' + esc(m.title) + '</title>'
     + '<meta name="theme-color" content="' + t.bg + '"><link rel="canonical" href="' + esc(url) + '">'
-    + '<meta property="og:type" content="profile"><meta property="og:title" content="' + esc(m.title) + '"><meta property="og:description" content="' + esc(m.description) + '"><meta property="og:url" content="' + esc(url) + '">'
+    + '<meta property="og:type" content="profile"><meta property="og:title" content="' + esc(m.title) + '"><meta property="og:url" content="' + esc(url) + '">'
     + (m.image && (opts.imageOk || (() => false))(m.image) ? '<meta property="og:image" content="' + esc(m.image) + '">' : '')
     + '<meta name="twitter:card" content="summary">'
     + '<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="preload" href="/fonts/SuisseIntl-Regular.woff2" as="font" type="font/woff2" crossorigin>'

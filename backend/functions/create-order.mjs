@@ -20,7 +20,8 @@ export default async (req, context) => {
   }
 
   // Stops scripts from creating piles of unpaid orders (and uploads).
-  if (!(await allow('order:' + user.uid, 10, 3600)) || !(await allow('order-ip:' + clientIp(req, context), 30, 3600)))
+  const [okUser, okIp] = await Promise.all([allow('order:' + user.uid, 10, 3600), allow('order-ip:' + clientIp(req, context), 30, 3600)]);
+  if (!okUser || !okIp)
     return fail(429, 'Too many checkout attempts. Please wait a while and try again.');
 
   const body = await readJson(req);
