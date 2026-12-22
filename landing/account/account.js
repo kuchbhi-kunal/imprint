@@ -2,7 +2,7 @@
 import { spin } from '/js/spin.js';
 import {
   SHOP_OPEN, auth, onUser, isMember, signUp, signIn, signInWithGoogle, signOut, changePassword, resetPassword,
-  profileOf, savePhone, hasPassword, db,
+  profileOf, savePhone, hasPassword, db, api,
 } from '/js/fb.js';
 import { money } from '/js/pricing.js';
 import { collection, query, where, orderBy, getDocs } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
@@ -82,6 +82,28 @@ $('google').addEventListener('click', async () => {
   busy = false;
 });
 
+// A yes/no question in the site's own dialog.
+function ask(title, text, ok, danger) {
+  return new Promise((done) => {
+    const bg = $('ask'), okb = $('ask-ok'), nob = $('ask-no');
+    $('ask-title').textContent = title; $('ask-text').textContent = text || '';
+    okb.textContent = ok || 'OK'; okb.classList.toggle('danger', !!danger);
+    const end = (v) => { bg.classList.remove('open'); removeEventListener('keydown', key); okb.onclick = nob.onclick = bg.onclick = null; done(v); };
+    const key = (e) => { if (e.key === 'Escape') end(false); };
+    okb.onclick = () => end(true); nob.onclick = () => end(false);
+    bg.onclick = (e) => { if (e.target === bg) end(false); };
+    addEventListener('keydown', key);
+    bg.classList.add('open'); nob.focus();
+  });
+}
+$('del-acct').addEventListener('click', async () => {
+  const yes = await ask('Delete your account?', 'Your sign-in, saved details and your imprint page (with its photos) will be deleted. This can’t be undone. Past orders are kept for our records.', 'Delete account', true);
+  if (!yes) return;
+  await spin($('del-acct'), async () => {
+    try { await api('account-delete', {}); await signOut().catch(() => {}); location.href = '/'; }
+    catch (e) { await ask('Couldn’t delete your account', e.message || 'Please try again.', 'OK'); }
+  });
+});
 $('signout').addEventListener('click', () => spin($('signout'), async () => { await signOut(); location.href = '/'; }));
 $('guest-create').addEventListener('click', () => { forceAuth = true; setTab('up'); show(window.__user); });
 
@@ -146,6 +168,7 @@ async function show(u) {
   $('acct-id').textContent = member ? [u.email, fmtPhone(profile.phone)].filter(Boolean).join(' · ') : 'Orders placed on this device';
   $('pw-toggle').hidden = !hasPassword(u);
   $('signout').hidden = !member;
+  $('danger').hidden = !member;
   const list = await loadOrders(u);
   if (member && localStorage.getItem('imprint-claim-failed')) {
     const n = document.createElement('p'); n.className = 'note'; n.style.marginTop = '12px';

@@ -37,6 +37,15 @@
     .pw-form .err, .pw-form .note { flex-basis: 100%; margin: 0; }
     .guest-box { margin-top: 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
     @media (max-width: 640px) { .order { grid-template-columns: 88px 1fr; } .order-right { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; align-items: center; } }
+    /* confirm dialog, the same as the page editor's */
+    .ask h3 { text-align: center; margin: 4px 0 8px; }
+    .ask p { text-align: center; margin-bottom: 22px; overflow-wrap: anywhere; }
+    .ask-actions { display: grid; gap: 10px; }
+    .ask-actions .ghost { width: 100%; height: 50px; border-radius: 25px; }
+    .ask .primary.danger { background: var(--danger); color: #fff; }
+    .danger-zone { margin-top: 56px; padding-top: 24px; border-top: 0.5px solid var(--separator); display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
+    .danger-zone h3 { font-size: 16px; }
+    .danger-zone .note { margin-top: 4px; max-width: 46ch; }
   </style>
   <!-- modulepreload:start -->
   <link rel="modulepreload" href="/js/cart.js" />
@@ -126,11 +135,22 @@
       </div>
       <h2 style="margin-top:36px">Orders</h2>
       <div class="orders" id="orders"></div>
+      <div class="danger-zone" id="danger" hidden>
+        <div><h3>Delete account</h3><p class="note">Deletes your sign-in, saved details and your imprint page. Past orders are kept for our records.</p></div>
+        <button class="ghost danger" type="button" id="del-acct">Delete account</button>
+      </div>
     </section>
   </main>
 
   <footer class="site"><a href="/">Shop</a><a href="/app/">App</a><a href="/account/">Your orders</a><a href="https://3ambuilds.com">A product of 3AM Builds</a>
     <div class="legal-links"><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/refunds/">Returns &amp; refunds</a><a href="/shipping/">Shipping</a></div></footer>
+  <div class="sheet-bg" id="ask" role="dialog" aria-modal="true" aria-labelledby="ask-title">
+    <div class="sheet ask">
+      <h3 id="ask-title"></h3>
+      <p class="muted" id="ask-text"></p>
+      <div class="ask-actions"><button class="primary" type="button" id="ask-ok">OK</button><button class="ghost" type="button" id="ask-no">Cancel</button></div>
+    </div>
+  </div>
   <script src="/vendor/qrcode/qrcode.js"></script>
   <script src="/js/card-render.js"></script>
   <script src="/js/motion.js" defer></script>

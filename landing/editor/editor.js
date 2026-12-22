@@ -72,6 +72,15 @@ $('preview').addEventListener('load', () => {
 // Phones: "Preview page" opens the preview full screen; the back button closes it.
 const showPv = (o) => { $('pv').classList.toggle('open', o); document.documentElement.style.overflow = o ? 'hidden' : ''; };
 $('pv-eye').addEventListener('click', () => showPv(true));
+// Delete the whole page: its blocks, photos and visit counts. The name becomes free for anyone.
+$('del-page').innerHTML = I.del;
+$('del-page').addEventListener('click', async () => {
+  const yes = await ask('Delete your page?', SITE + page.slug + ' and everything on it will be deleted, including photos and visit counts. The name becomes free, so anyone could claim it, and NFC cards with this link would open their page. This can’t be undone.', 'Delete page', true);
+  if (!yes) return;
+  clearTimeout(saveT); await saving.catch(() => {}); // let any save in flight finish first
+  try { await api('page-delete', {}); location.replace('/editor/'); }
+  catch (e) { ask('Couldn’t delete your page', e.message || 'Please try again.', 'OK', false, true); }
+});
 $('pv-toggle').addEventListener('click', () => showPv(false));
 $('pv').addEventListener('click', (e) => { if (e.target === $('pv')) showPv(false); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('pv').classList.contains('open')) showPv(false); });

@@ -28,6 +28,9 @@
     .addr svg { width: 18px; height: 18px; flex: none; color: var(--secondary); }
     .addr:hover svg { color: var(--text); }
     .ed-acts { display: flex; align-items: center; gap: 12px; }
+    .addr-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .del-page { color: var(--secondary); flex: none; } .del-page:hover { color: var(--danger); }
+    .del-page svg { width: 19px; height: 19px; }
     .pub:not(.on) { background: #fff; color: #000; font-weight: 600; }
     .pub:not(.on):hover { opacity: 0.9; }
     .pub.on::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
@@ -111,7 +114,7 @@
     .font-grid button[aria-pressed="true"] { outline-color: #fff; }
     .font-grid b { font-size: 26px; font-weight: 600; line-height: 1.1; }
     .font-grid span { font-size: 12px; color: var(--secondary); }
-    .sw { display: flex; align-items: center; gap: 14px; padding: 5px; margin: -5px; }
+    .sw { display: flex; align-items: center; gap: 14px; padding: 5px; margin: -5px -5px -5px 2px; } /* first swatch sits 7px in, so its selected ring lines up with the label */
     /* in a block, the colour circles sit 12px under their label, the same as in the Design tab */
     .f > .sw:not(.duo) { margin-top: 1px; }
     .sw button { width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); position: relative; }
@@ -123,7 +126,7 @@
     .sw .pick[aria-pressed="true"]::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
     .sw .pick input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
     .sw .hex { width: 112px; height: 40px; margin-left: 4px; font-size: 15px; }
-    .sw.duo { gap: 24px; flex-wrap: wrap; margin: 2px -5px 6px; } /* room for the selected ring above and below */
+    .sw.duo { gap: 24px; flex-wrap: wrap; margin: 2px -5px 6px 2px; } /* room for the selected ring above and below */
     .sw.duo > .reset { width: auto; height: auto; border-radius: 0; box-shadow: none; background: none; padding: 4px 0; color: var(--secondary); font: inherit; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
     .sw.duo > .reset::after { content: none; }
     .sw.duo > .reset:hover { color: var(--text); }
@@ -158,11 +161,11 @@
     @media (max-width: 960px) {
       .ed { grid-template-columns: minmax(0, 1fr); }
       main.wrap { padding-top: 24px; }
-      /* phones: address with Saved + Live beside it, then a full-width Preview page button */
-      .ed-head { margin-bottom: 14px; }
-      .ed-acts { margin-left: auto; gap: 10px; }
-      .pv-eye { display: flex; width: 100%; gap: 8px; margin-bottom: 20px; }
-      .pv-eye svg { width: 18px; height: 18px; }
+      /* phones: the address (with delete) on its own line, then Preview page with Saved + Live beside it */
+      .ed-head { margin-bottom: 20px; flex-wrap: wrap; }
+      .addr-row { flex-basis: 100%; }
+      .ed-acts { gap: 10px; margin-left: auto; } /* Saving… grows to the left; Preview and Publish never move */
+      .pv-eye { display: inline-flex; flex: none; }
       /* the preview: a smaller phone, with a back button at its top corner */
       .pv { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.9); display: none; align-items: center; justify-content: center; padding: 20px; }
       .pv.open { display: flex; }
@@ -174,12 +177,11 @@
       .phone .glass { border-radius: 39px; border-width: 7px; }
       .phone .island { height: 20px; top: 8px; }
     }
-    /* narrow phones: "Saved" drops under the address so the row never wraps */
+    /* narrow phones: a smaller address and a tighter row */
     @media (max-width: 420px) {
       .addr { font-size: 18px; } .addr svg { width: 16px; height: 16px; }
-      .pub { height: 36px; padding: 0 14px; font-size: 14px; }
-      .ed-head { position: relative; flex-wrap: nowrap; margin-bottom: 26px; }
-      .saved { position: absolute; left: 0; top: 100%; margin-top: 2px; font-size: 12px; }
+      .ed-acts { gap: 8px; }
+      .saved { font-size: 12px; }
     }
     @media (max-width: 560px) { .sw { gap: 16px; } .sw button, .sw .pick { width: 44px; height: 44px; } .sw .hex { height: 44px; flex: 1; min-width: 0; max-width: 120px; } .two { grid-template-columns: 1fr; } .soc-row { grid-template-columns: 136px minmax(0, 1fr) 36px; gap: 6px; } .soc-row select.input { padding-left: 12px; padding-right: 26px; } .ib { width: 40px; height: 40px; } .blk-h { gap: 2px; padding-right: 6px; } .gal div button { width: 32px; height: 32px; } .addr { font-size: 19px; } }
     #ask, #menu-bg, #tpl-bg { z-index: 70; }
@@ -247,13 +249,13 @@
 
     <section id="editor" hidden>
       <div class="ed-head">
-        <a class="addr" id="page-link" target="_blank" rel="noopener"><span id="page-addr"></span><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M384 224v184a40 40 0 01-40 40H104a40 40 0 01-40-40V168a40 40 0 0140-40h167.48M336 64h112v112M224 288L440 72" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/></svg></a>
+        <div class="addr-row"><a class="addr" id="page-link" target="_blank" rel="noopener"><span id="page-addr"></span><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M384 224v184a40 40 0 01-40 40H104a40 40 0 01-40-40V168a40 40 0 0140-40h167.48M336 64h112v112M224 288L440 72" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/></svg></a><button class="icon-btn del-page" type="button" id="del-page" aria-label="Delete page" title="Delete page"></button></div>
+        <button class="ghost pv-eye" type="button" id="pv-eye">Preview</button>
         <div class="ed-acts">
           <span class="saved" id="saved" aria-live="polite"></span>
           <button class="ghost pub" type="button" id="live"></button>
         </div>
       </div>
-      <button class="ghost pv-eye" type="button" id="pv-eye"><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M255.66 112c-77.94 0-157.89 45.11-220.83 135.33a16 16 0 00-.27 17.77C82.92 340.8 161.8 400 255.66 400c92.84 0 173.34-59.38 221.79-135.25a16.14 16.14 0 000-17.47C428.89 172.28 347.8 112 255.66 112z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/><circle cx="256" cy="256" r="80" fill="none" stroke="currentColor" stroke-miterlimit="10" stroke-width="32"/></svg>Preview page</button>
       <div class="ed">
         <div>
           <div class="seg tabs" id="tabs">
