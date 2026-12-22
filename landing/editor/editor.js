@@ -51,7 +51,7 @@ function preview(now) {
   clearTimeout(pvT);
   pvT = setTimeout(() => {
     const f = $('preview'), d = f.contentDocument;
-    const opts = { preview: true, placeholders: true, imageOk }; // empty blocks show faded here; the live page hides them
+    const opts = { preview: true, imageOk }; // same as the live page: empty blocks don't show (only the template picker shows placeholders)
     if (d && d.getElementById('pv-style')) { d.getElementById('pv-style').textContent = pageCss(page.theme); d.body.innerHTML = pageBody(page, opts); return; }
     f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank">'
       + '<style id="pv-style">' + pageCss(page.theme) + '</style>'
@@ -77,19 +77,21 @@ $('pv').addEventListener('click', (e) => { if (e.target === $('pv')) showPv(fals
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('pv').classList.contains('open')) showPv(false); });
 
 /* ---------- images: shrunk in the browser, then uploaded to pages/{uid}/ ---------- */
-async function shrink(file, max) {
-  if (file.type === 'image/gif') return file; // keep animations
+async function shrink(file, max, jpeg) {
+  if (file.type === 'image/gif' && !jpeg) return file; // keep animations
   const bmp = await createImageBitmap(file).catch(() => null);
   if (!bmp) throw new Error('That file isn’t an image we can read.');
   const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  if (jpeg) { const x = c.getContext('2d'); x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82)); }
   const blob = await new Promise((ok) => c.toBlob(ok, 'image/webp', 0.85));
   return blob && blob.type === 'image/webp' ? blob : await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.86));
 }
-async function upload(file, max) {
+// jpeg: for contact cards, which phones only read as JPEG
+async function upload(file, max, jpeg) {
   if (!/^image\//.test(file.type)) throw new Error('Choose an image file.');
-  const blob = await shrink(file, max);
+  const blob = await shrink(file, max, jpeg);
   if (blob.size > 5 * 1024 * 1024) throw new Error('That image is too large (5 MB max).');
   const ext = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif' }[blob.type] || 'jpg';
   const r = ref(storage, 'pages/' + user.uid + '/' + Date.now().toString(36) + newId() + '.' + ext);
@@ -109,9 +111,19 @@ const FIELDS = {
   profile: [['photo', 'image', 'Photo'], ['name', 'text', 'Name'], ['title', 'text', 'Title or tagline', 'Founder · Mumbai'], ['bio', 'area', 'Bio'], ['shape', 'seg', 'Photo shape', [['circle', 'Round'], ['square', 'Square']]], ['size', 'seg', 'Photo size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]]],
   link: [['url', 'url', 'Address', 'example.com'], ['label', 'text', 'Title', 'My portfolio'], ['sub', 'text', 'Note (optional)', 'One line under the title'], ['icon', 'select', 'Icon', LINK_ICONS], ['tile', 'colors', 'Icon colours', [['tileBg', 'Background'], ['tileFg', 'Icon']]], ['pic', 'image', 'Picture (optional)'], ['style', 'seg', 'Shown as', [['row', 'Row'], ['card', 'Featured card']]]],
   contact: [['phone', 'tel', 'Phone (for Call)', '98765 43210'], ['whatsapp', 'tel', 'WhatsApp number', '98765 43210'], ['email', 'email', 'Email', 'you@example.com'], ['sms', 'tel', 'Phone (for text message)', '98765 43210']],
-  vcard: [['label', 'text', 'Button text', 'Save contact'], ['name', 'text', 'Full name'], ['org', 'text', 'Company'], ['title', 'text', 'Job title'], ['phone', 'tel', 'Phone'], ['email', 'email', 'Email'], ['url', 'url', 'Website'], ['address', 'text', 'Address']],
-  heading: [['text', 'text', 'Heading']],
-  text: [['text', 'area', 'Text']],
+  vcard: [['photo', 'image', 'Contact photo (optional)'], ['label', 'text', 'Button text', 'Save contact'], ['name', 'text', 'Full name'], ['org', 'text', 'Company'], ['title', 'text', 'Job title'], ['phone', 'tel', 'Phone'], ['email', 'email', 'Email'], ['url', 'url', 'Website'], ['address', 'text', 'Address']],
+  heading: [['text', 'text', 'Heading'], ['font', 'select', 'Font', [['', 'Page font'], ...Object.entries(PAGE_FONTS).map(([k, f]) => [k, f.name])]],
+    ['size', 'seg', 'Size', [['s', 'Small'], ['m', 'Normal'], ['l', 'Large'], ['xl', 'Huge']]],
+    ['style', 'styles', 'Style', [['bold', 'Bold', 'font-weight:700', 'B', true], ['italic', 'Italic', 'font-style:italic', 'I'], ['underline', 'Underline', 'text-decoration:underline', 'U'], ['strike', 'Strikethrough', 'text-decoration:line-through', 'S']]],
+    ['caps', 'seg', 'Letter case', [['normal', 'Normal'], ['upper', 'ALL CAPS']]],
+    ['spacing', 'seg', 'Letter spacing', [['normal', 'Normal'], ['wide', 'Wide'], ['wider', 'Wider']]],
+    ['align', 'seg', 'Alignment', [['', 'Auto'], ['left', 'Left'], ['center', 'Centre'], ['right', 'Right']]],
+    ['color', 'color', 'Colour']],
+  text: [['text', 'area', 'Text'], ['font', 'select', 'Font', [['', 'Page font'], ...Object.entries(PAGE_FONTS).map(([k, f]) => [k, f.name])]],
+    ['size', 'seg', 'Size', [['s', 'Small'], ['m', 'Normal'], ['l', 'Large'], ['xl', 'Huge']]],
+    ['style', 'styles', 'Style', [['bold', 'Bold', 'font-weight:700', 'B'], ['italic', 'Italic', 'font-style:italic', 'I'], ['underline', 'Underline', 'text-decoration:underline', 'U'], ['strike', 'Strikethrough', 'text-decoration:line-through', 'S']]],
+    ['align', 'seg', 'Alignment', [['', 'Auto'], ['left', 'Left'], ['center', 'Centre'], ['right', 'Right']]],
+    ['color', 'color', 'Colour']],
   product: [['src', 'image', 'Picture'], ['name', 'text', 'Product name', 'Linen shirt'], ['sub', 'text', 'Subtitle (optional)', 'Handmade in Jaipur'], ['price', 'text', 'Price (optional)', '₹1,499'], ['desc', 'area', 'Description (optional)'], ['btn', 'text', 'Button text', 'Buy now'], ['url', 'url', 'Button link (optional)', 'example.com/shop']],
   image: [['src', 'image', 'Image'], ['alt', 'text', 'Describe the image (for screen readers)'], ['link', 'url', 'Link when tapped (optional)', 'example.com']],
   imglink: [['src', 'image', 'Image'], ['url', 'url', 'Link', 'example.com'], ['label', 'text', 'Title (optional)', 'My latest project']],
@@ -163,11 +175,17 @@ function field(b, [key, kind, label, extra], refresh) {
     row.querySelector('button').onclick = async () => {
       const [f] = await pickFile(); if (!f) return;
       const btn = row.querySelector('button'); btn.disabled = true; btn.textContent = 'Uploading…'; err.hidden = true;
-      try { const old = b[key]; b[key] = await upload(f, b.type === 'profile' ? 640 : 1400); forget(old); changed(); refresh(); }
+      try {
+        const old = b[key];
+        b[key] = b.type === 'vcard' ? await upload(f, 400, true) // contact cards need a small JPEG
+          : await upload(f, b.type === 'profile' ? 640 : 1400);
+        forget(old); changed(); refresh();
+      }
       catch (e) { err.textContent = e.message || 'Upload failed. Please try again.'; err.hidden = false; btn.disabled = false; btn.textContent = 'Upload'; }
     };
     const rm = row.querySelector('[data-rm]'); if (rm) rm.onclick = () => { forget(b[key]); b[key] = ''; changed(); refresh(); };
     wrap.appendChild(row);
+    if (extra) { const n = document.createElement('p'); n.className = 'note'; n.textContent = extra; wrap.appendChild(n); }
   } else if (kind === 'area') {
     const t = document.createElement('textarea'); t.className = 'input'; t.value = b[key] || ''; t.maxLength = b.type === 'text' ? 2000 : 600;
     t.oninput = () => { b[key] = t.value; changed(); sum(); }; wrap.appendChild(t);
@@ -209,10 +227,25 @@ function field(b, [key, kind, label, extra], refresh) {
     const paint = () => { shows.forEach((f) => f()); reset.hidden = !extra.some(([k]) => b[k]); };
     reset.onclick = () => { extra.forEach(([k]) => { b[k] = ''; }); paint(); changed(); sum(); };
     w.appendChild(reset); wrap.appendChild(w); paint();
+  } else if (kind === 'styles') {
+    // B / I / U / S: each one turns on or off by itself
+    const g = document.createElement('div'); g.className = 'seg styles';
+    extra.forEach(([k, l, css, ch, dflt]) => {
+      // dflt: on unless turned off (a heading's Bold)
+      const on = () => (dflt ? b[k] !== false : b[k] === true);
+      const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', l); x.title = l;
+      x.innerHTML = '<span style="' + css + '">' + ch + '</span>'; x.setAttribute('aria-pressed', String(on()));
+      x.onclick = () => { b[k] = !on(); x.setAttribute('aria-pressed', String(on())); changed(); sum(); };
+      g.appendChild(x);
+    });
+    const w = document.createElement('div'); w.appendChild(g); wrap.appendChild(w);
   } else if (kind === 'toggle') {
     wrap.style.flexDirection = 'row'; wrap.style.alignItems = 'center'; wrap.style.justifyContent = 'space-between';
-    wrap.innerHTML = '<span style="font-size:15px;line-height:1.2">' + esc(label) + '</span><button class="switch" type="button" role="switch" aria-checked="' + (b[key] !== false) + '"></button>';
-    const sw = wrap.querySelector('button'); sw.onclick = () => { b[key] = b[key] === false; sw.setAttribute('aria-checked', String(b[key] !== false)); changed(); };
+    wrap.innerHTML = '<span style="font-size:15px;line-height:1.2">' + esc(label) + '</span><button class="switch" type="button" role="switch"></button>';
+    // extra === false: the switch is off unless turned on (otherwise on unless turned off)
+    const on = () => (extra === false ? b[key] === true : b[key] !== false);
+    const sw = wrap.querySelector('button'); sw.setAttribute('aria-checked', String(on()));
+    sw.onclick = () => { b[key] = !on(); sw.setAttribute('aria-checked', String(on())); changed(); };
   } else {
     const i = document.createElement('input'); i.className = 'input'; i.value = b[key] || '';
     i.type = kind === 'email' ? 'email' : kind === 'tel' ? 'tel' : kind === 'url' ? 'url' : 'text';
@@ -280,6 +313,17 @@ function menuEditor(b, body, sum) {
   draw(); body.appendChild(box);
 }
 
+// A photo's width and height (for the masonry layout); {} if it can't be read.
+function photoSize(src) {
+  return new Promise((ok) => { const i = new Image(); i.onload = () => ok(i.naturalWidth ? { w: i.naturalWidth, h: i.naturalHeight } : {}); i.onerror = () => ok({}); i.src = src; });
+}
+// Galleries saved before photo sizes were recorded: measure them once and save.
+async function measureGalleries() {
+  const todo = page.blocks.filter((b) => b.type === 'gallery').flatMap((b) => (b.images || []).filter((x) => x && x.src && !(x.w > 0)));
+  if (!todo.length) return;
+  await Promise.all(todo.map(async (x) => Object.assign(x, await photoSize(x.src))));
+  if (todo.some((x) => x.w > 0)) changed();
+}
 function galleryEditor(b, body, sum) {
   const box = document.createElement('div'); box.style.display = 'flex'; box.style.flexDirection = 'column'; box.style.gap = '10px';
   const draw = () => {
@@ -298,7 +342,7 @@ function galleryEditor(b, body, sum) {
       add.disabled = true; err.hidden = true;
       for (const [n, f] of files.entries()) {
         add.textContent = 'Uploading ' + (n + 1) + ' of ' + files.length + '…';
-        try { b.images.push({ src: await upload(f, 1200), alt: '' }); changed(); sum(); }
+        try { const src = await upload(f, 1200); b.images.push({ src, alt: '', ...(await photoSize(src)) }); changed(); sum(); }
         catch (e) { err.textContent = e.message || 'Upload failed.'; err.hidden = false; }
       }
       draw();
@@ -308,12 +352,66 @@ function galleryEditor(b, body, sum) {
   draw(); body.appendChild(box);
 }
 
+/* ---------- drag to reorder ----------
+   Grab a block's title bar and drag. With a mouse it starts once the pointer moves; on a touch screen,
+   after holding still for a moment (so a normal swipe still scrolls the page). */
+let drag = null, dragged = false;
+function dragStart(e, el) {
+  if (e.button !== 0 || e.target.closest('[data-a]') || page.blocks.length < 2) return;
+  drag = { el, id: e.pointerId, y0: e.clientY, y: e.clientY, on: false, touch: e.pointerType !== 'mouse' };
+  if (drag.touch) drag.timer = setTimeout(() => drag && dragOn(), 350);
+  addEventListener('pointermove', dragMove); addEventListener('pointerup', dragEnd); addEventListener('pointercancel', dragEnd);
+}
+function dragOn() {
+  const r = drag.el.getBoundingClientRect();
+  drag.on = true; drag.grab = drag.y - r.top;
+  drag.el.classList.add('dragging'); document.body.classList.add('drag-on');
+  if (navigator.vibrate) navigator.vibrate(10);
+}
+function dragMove(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  drag.y = e.clientY;
+  if (!drag.on) {
+    if (Math.abs(drag.y - drag.y0) < 6) return;
+    if (drag.touch) { dragStop(); return; } // moved before the hold: it's a scroll
+    dragOn();
+  }
+  const el = drag.el, list = el.parentNode;
+  const place = () => { const ty = parseFloat(el.dataset.ty || 0), top = el.getBoundingClientRect().top - ty; const v = drag.y - drag.grab - top; el.dataset.ty = v; el.style.transform = 'translateY(' + v + 'px)'; };
+  place();
+  const prev = el.previousElementSibling, next = el.nextElementSibling;
+  if (prev && drag.y < prev.getBoundingClientRect().top + prev.offsetHeight / 2) { list.insertBefore(el, prev); place(); }
+  else if (next && drag.y > next.getBoundingClientRect().top + next.offsetHeight / 2) { list.insertBefore(next, el); place(); }
+  if (drag.y < 90) scrollBy(0, -10); else if (drag.y > innerHeight - 70) scrollBy(0, 10); // near the edges, scroll along
+}
+function dragStop() {
+  clearTimeout(drag && drag.timer);
+  removeEventListener('pointermove', dragMove); removeEventListener('pointerup', dragEnd); removeEventListener('pointercancel', dragEnd);
+  drag = null;
+}
+function dragEnd() {
+  if (!drag) return;
+  const was = drag.on, list = drag.el.parentNode;
+  drag.el.classList.remove('dragging'); drag.el.style.transform = ''; drag.el.dataset.ty = 0; document.body.classList.remove('drag-on');
+  dragStop();
+  if (!was) return;
+  dragged = true; setTimeout(() => { dragged = false; }, 0); // not a tap: don't open the block
+  const order = [...list.children].map((c) => c.dataset.id);
+  const before = page.blocks.map((b) => b.id).join();
+  page.blocks.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  if (page.blocks.map((b) => b.id).join() !== before) changed(true); else drawBlocks();
+}
+// while dragging on a touch screen, the page must not scroll under the finger
+addEventListener('touchmove', (e) => { if (drag && drag.on) e.preventDefault(); }, { passive: false });
+
 function drawBlocks() {
   const list = $('blocks'); list.innerHTML = '';
   page.blocks.forEach((b, i) => {
     const t = BLOCK_TYPES[b.type]; if (!t) return;
-    const el = document.createElement('div'); el.className = 'blk';
+    const el = document.createElement('div'); el.className = 'blk'; el.dataset.id = b.id;
     el.innerHTML = '<div class="blk-h"><div class="t"><b>' + esc(t.name) + '</b><small></small></div>'
+      + '<button class="icon-btn mv" type="button" data-a="up" aria-label="Move up"' + (i === 0 ? ' disabled' : '') + '>' + I.up + '</button>'
+      + '<button class="icon-btn mv" type="button" data-a="down" aria-label="Move down"' + (i === page.blocks.length - 1 ? ' disabled' : '') + '>' + I.down + '</button>'
       + '<button class="icon-btn" type="button" data-a="edit" aria-label="Edit ' + esc(t.name) + '" aria-expanded="' + (open === b.id) + '">' + I.edit + '</button>'
       + '<button class="icon-btn del" type="button" data-a="del" aria-label="Delete ' + esc(t.name) + '">' + I.del + '</button></div>'
       + '<div class="blk-b"' + (open === b.id ? '' : ' hidden') + '></div>';
@@ -323,13 +421,15 @@ function drawBlocks() {
     const fill = () => {
       body.innerHTML = '';
       if (b.type === 'socials') socialsEditor(b, body, sum);
-      else if (b.type === 'gallery') galleryEditor(b, body, sum);
+      else if (b.type === 'gallery') {
+        galleryEditor(b, body, sum);
+        // layout settings under the photos
+        GALLERY_FIELDS.forEach((f) => { const w = field(b, f, () => { fill(); sum(); }); w.setSum(sum); body.appendChild(w); });
+      }
       else if (b.type === 'menu') menuEditor(b, body, sum);
       else (FIELDS[b.type] || []).forEach((f) => { const w = field(b, f, () => { fill(); sum(); }); w.setSum(sum); body.appendChild(w); });
       const foot = document.createElement('div'); foot.className = 'blk-f';
-      foot.innerHTML = '<button class="ghost sm" type="button" data-a="up"' + (i === 0 ? ' disabled' : '') + '>' + I.up + 'Move up</button>'
-        + '<button class="ghost sm" type="button" data-a="down"' + (i === page.blocks.length - 1 ? ' disabled' : '') + '>' + I.down + 'Move down</button>'
-        + '<div class="save-acts"><button class="ghost sm" type="button" data-a="cancel">Cancel</button><button class="ghost sm go" type="button" data-a="save">Save</button></div>';
+      foot.innerHTML = '<div class="save-acts"><button class="ghost danger" type="button" data-a="cancel">Cancel</button><button class="ghost go" type="button" data-a="save">Save</button></div>';
       foot.addEventListener('click', act);
       body.appendChild(foot);
     };
@@ -358,13 +458,16 @@ function drawBlocks() {
       }
     }
     if (open === b.id) fill();
-    head.addEventListener('click', (e) => { if (e.target.closest('[data-a]')) act(e); else toggle(); }); // the name opens it too
+    head.addEventListener('click', (e) => { if (dragged) return; if (e.target.closest('[data-a]')) act(e); else toggle(); }); // the name opens it too
+    head.addEventListener('pointerdown', (e) => dragStart(e, el));
     list.appendChild(el);
   });
   $('add').hidden = page.blocks.length >= MAX_BLOCKS;
 }
 
 // most-used first
+const GALLERY_FIELDS = [['layout', 'seg', 'Layout', [['grid', 'Grid'], ['masonry', 'Masonry']]],
+  ['cols', 'seg', 'Columns', [['auto', 'Auto'], ['1', '1'], ['2', '2'], ['3', '3']]]];
 const ADD_ORDER = ['link', 'imglink', 'product', 'menu', 'socials', 'contact', 'vcard', 'text', 'heading', 'image', 'gallery', 'video', 'music', 'map', 'profile', 'divider', 'spacer'];
 const closeMenu = () => { $('menu-bg').classList.remove('open'); removeEventListener('keydown', menuKey); };
 const menuKey = (e) => { if (e.key === 'Escape') closeMenu(); };
@@ -583,6 +686,7 @@ async function load(slug) {
   page.blocks = Array.isArray(page.blocks) ? page.blocks.filter((b) => b && BLOCK_TYPES[b.type]) : [];
   page.blocks.forEach((b) => { if (!b.id) b.id = newId(); });
   page.theme = cleanTheme(page.theme);
+  setTimeout(() => measureGalleries().catch(() => {}), 1500);
   const prefix = (LOCAL ? 'http://127.0.0.1:9199' : 'https://firebasestorage.googleapis.com') + '/v0/b/' + FIREBASE.storageBucket + '/o/' + encodeURIComponent('pages/' + user.uid + '/');
   mine = (u) => typeof u === 'string' && u.startsWith(prefix); // uploaded by this person (safe to delete)
   imageOk = (u) => mine(u) || (typeof u === 'string' && u.startsWith(STOCK));

@@ -46,13 +46,21 @@
     .blk-h .icon-btn svg { width: 19px; height: 19px; }
     .blk-h .icon-btn:hover, .blk-h .icon-btn[aria-expanded="true"] { background: var(--surface-2); color: var(--text); }
     .blk-h .icon-btn.del:hover { color: var(--danger); }
+    .blk-h .icon-btn:disabled { opacity: 0.3; cursor: default; background: none; color: var(--secondary); }
+    .blk-h .icon-btn.mv svg { width: 17px; height: 17px; }
+    .blk.dragging .blk-b { display: none; } /* an open block folds to its title while it moves */
+    .blk-h { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    .blk.dragging { position: relative; z-index: 5; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); background: var(--surface-2); }
+    body.drag-on, body.drag-on * { user-select: none; -webkit-user-select: none; cursor: grabbing !important; }
     .blk-f { display: flex; align-items: center; gap: 4px; border-top: 0.5px solid var(--separator); margin: 4px -8px 0; padding-top: 12px; }
     .blk-f .ghost { background: none; color: var(--secondary); padding: 0 10px; gap: 6px; }
     .blk-f .ghost svg { width: 16px; height: 16px; }
     .blk-f .ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
     .blk-f .ghost:disabled { opacity: 0.3; cursor: default; }
-    .blk-f .save-acts { margin-left: auto; display: flex; gap: 8px; }
-    .blk-f .save-acts .ghost { background: var(--surface-2); color: var(--text); }
+    .blk-f .save-acts { margin-left: auto; display: flex; gap: 10px; }
+    /* full-size buttons, as elsewhere on the site (44px tall) */
+    .blk-f .save-acts .ghost { background: var(--surface-2); color: var(--text); padding: 0 22px; min-width: 96px; }
+    .blk-f .save-acts .ghost.danger { color: var(--danger); }
     .blk-f .save-acts .ghost:hover { background: var(--surface-3); }
     .blk-f .save-acts .ghost.go { background: #fff; color: #000; font-weight: 600; }
     .blk-f .save-acts .ghost.go:hover { background: #fff; opacity: 0.9; }
@@ -71,6 +79,7 @@
     .blk-b[hidden] { display: none; }
     .blk-b { gap: 14px; }
     .blk-b .seg { justify-self: start; }
+    .seg.styles button { width: 44px; padding: 0; font-size: 16px; }
     .blk-b textarea.input { min-height: 90px; resize: vertical; }
     .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .soc-row { display: grid; grid-template-columns: 140px 1fr 34px; gap: 8px; align-items: center; }
@@ -103,6 +112,8 @@
     .font-grid b { font-size: 26px; font-weight: 600; line-height: 1.1; }
     .font-grid span { font-size: 12px; color: var(--secondary); }
     .sw { display: flex; align-items: center; gap: 14px; padding: 5px; margin: -5px; }
+    /* in a block, the colour circles sit 12px under their label, the same as in the Design tab */
+    .f > .sw:not(.duo) { margin-top: 1px; }
     .sw button { width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); position: relative; }
     .sw button[aria-pressed="true"]::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
     .sw .auto { background: conic-gradient(#fff 0 50%, #000 0); }

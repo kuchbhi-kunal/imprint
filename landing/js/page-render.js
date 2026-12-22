@@ -185,11 +185,11 @@ export const BLOCK_TYPES = {
   socials: { name: 'Social icons', hint: 'Instagram, LinkedIn, X and more', make: () => ({ items: [{ net: 'instagram', value: '' }] }) },
   contact: { name: 'Call, WhatsApp, email', hint: 'Buttons to reach you', make: () => ({ phone: '', whatsapp: '', email: '', sms: '' }) },
   vcard: { name: 'Save contact', hint: 'Adds you to their phone’s contacts', make: () => ({ label: 'Save contact', name: '', org: '', title: '', phone: '', email: '', url: '', address: '' }) },
-  heading: { name: 'Heading', hint: 'A section title', make: () => ({ text: '' }) },
-  text: { name: 'Text', hint: 'A paragraph', make: () => ({ text: '' }) },
+  heading: { name: 'Heading', hint: 'A section title', make: () => ({ text: '', font: '', size: 'm', bold: true, italic: false, underline: false, strike: false, caps: 'normal', spacing: 'normal', align: '', color: '' }) },
+  text: { name: 'Text', hint: 'A paragraph', make: () => ({ text: '', font: '', size: 'm', bold: false, italic: false, underline: false, strike: false, align: '', color: '' }) },
   image: { name: 'Image', hint: 'A photo, optionally linked', make: () => ({ src: '', alt: '', link: '' }) },
   imglink: { name: 'Image link', hint: 'A picture that opens a link', make: () => ({ src: '', url: '', label: '' }) },
-  gallery: { name: 'Gallery', hint: 'Several photos in a grid', make: () => ({ images: [] }) },
+  gallery: { name: 'Gallery', hint: 'Several photos in a grid', make: () => ({ images: [], layout: 'grid', cols: 'auto' }) },
   video: { name: 'Video', hint: 'YouTube or Vimeo', make: () => ({ url: '' }) },
   music: { name: 'Spotify', hint: 'A song, album, playlist or podcast', make: () => ({ url: '' }) },
   map: { name: 'Location', hint: 'An address with directions', make: () => ({ label: '', address: '', embed: true }) },
@@ -261,8 +261,16 @@ function block(b, page, opts) {
       const href = opts.preview ? '#' : '/.netlify/functions/page-vcard?slug=' + encodeURIComponent(page.slug || '') + '&b=' + encodeURIComponent(b.id);
       return '<div class="b">' + btn(b, href, str(b.label, 60) || 'Save contact', '', 'contact', ' download') + '</div>';
     }
-    case 'heading': return b.text ? '<h2 class="b">' + esc(str(b.text, 120)) + '</h2>' : '';
-    case 'text': return b.text ? '<p class="b text">' + lines(str(b.text, 2000)) + '</p>' : '';
+    case 'heading': {
+      if (!b.text) return '';
+      const [face, st] = textStyle(b, true);
+      return face + '<h2 class="b"' + st + '>' + esc(str(b.text, 120)) + '</h2>';
+    }
+    case 'text': {
+      if (!b.text) return '';
+      const [face, st] = textStyle(b, false);
+      return face + '<p class="b text"' + st + '>' + lines(str(b.text, 2000)) + '</p>';
+    }
     case 'image': {
       if (!ok(b.src)) return '';
       const img = '<img src="' + esc(b.src) + '" alt="' + esc(str(b.alt, 200)) + '" loading="lazy">';
@@ -276,7 +284,7 @@ function block(b, page, opts) {
       const ext = u && /^https?:/i.test(u) ? ' target="_blank" rel="noopener nofollow"' : '';
       return '<section class="b prod' + (pic ? '' : ' no-img') + '"><div class="pt">' + (name ? '<h3>' + esc(name) + '</h3>' : '') + (sub ? '<p class="ps">' + esc(sub) + '</p>' : '')
         + (price ? '<p class="pp">' + esc(price) + '</p>' : '') + (desc ? '<p class="pd">' + esc(desc) + '</p>' : '')
-        + (u ? '<a class="btn pb" href="' + esc(u) + '" data-b="' + esc(b.id) + '"' + ext + '>' + esc(label) + '</a>' : opts.placeholders ? '<span class="btn pb">' + esc(label) + '</span>' : '') + '</div>'
+        + (u ? '<a class="btn pb" href="' + esc(u) + '" data-b="' + esc(b.id) + '"' + ext + '>' + esc(label) + '</a>' : '') + '</div>' // the button only shows once it has a link, in the preview too
         + (pic ? '<img src="' + esc(pic) + '" alt="' + esc(name) + '" loading="lazy">' : '') + '</section>';
     }
     case 'imglink': {
@@ -288,7 +296,19 @@ function block(b, page, opts) {
     case 'gallery': {
       const imgs = (Array.isArray(b.images) ? b.images : []).filter((x) => ok(x && x.src)).slice(0, 12);
       if (!imgs.length) return '';
-      return '<div class="b gallery g' + Math.min(imgs.length, 3) + '">' + imgs.map((x) => '<img src="' + esc(x.src) + '" alt="' + esc(str(x.alt, 200)) + '" loading="lazy">').join('') + '</div>';
+      // Grid: equal square tiles.
+      // Masonry: a grid of squares where a tall photo takes two squares stacked and a wide one two side by side
+      // (from the photo's saved size), gaps filled in. With 1 column, photos keep their own shape.
+      // Columns: 1–3, or auto (grid: up to 3, by photo count; masonry: 2).
+      const mas = b.layout === 'masonry';
+      const cols = ['1', '2', '3'].includes(String(b.cols)) ? +b.cols : mas ? Math.min(imgs.length, 2) : Math.min(imgs.length, 3);
+      const span = (x) => {
+        const r = x.w > 0 && x.h > 0 ? x.w / x.h : 1;
+        return !mas || cols < 2 ? '' : r < 0.8 ? ' class="tall"' : r > 1.3 ? ' class="wide"' : '';
+      };
+      const cls = (mas ? 'mas c' : 'g') + cols;
+      const grid = '<div class="gallery ' + cls + '">' + imgs.map((x) => '<img' + span(x) + ' src="' + esc(x.src) + '" alt="' + esc(str(x.alt, 200)) + '" loading="lazy">').join('') + '</div>';
+      return mas ? '<div class="b galw">' + grid + '</div>' : grid.replace('<div class="gallery', '<div class="b gallery');
     }
     case 'video': {
       const src = videoEmbed(b.url);
@@ -303,7 +323,7 @@ function block(b, page, opts) {
       if (!a) return '';
       const q = encodeURIComponent(a);
       return '<div class="b map">' + (b.embed !== false ? '<iframe src="https://www.google.com/maps?q=' + q + '&amp;output=embed" title="Map" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>' : '')
-        + btn(b, 'https://www.google.com/maps/search/?api=1&query=' + q, str(b.label, 80) || 'Get directions', a, 'map') + '</div>';
+        + btn(b, 'https://www.google.com/maps/search/?api=1&query=' + q, str(b.label, 80) || 'Get directions', '', 'map') + '</div>'; // just the button text, no address under it
     }
     case 'divider': {
       const h = { thin: 1, medium: 2, thick: 4 }[b.size] || 1, c = hex(b.color, '');
@@ -333,6 +353,7 @@ export function pageCss(theme) {
   // cards (image, product, map) follow the button style: outlined when buttons are outlined
   const boxCss = t.btn === 'outline' ? 'background:transparent;' + ring : 'background:' + soft + ';';
   return `@font-face{font-family:"Suisse Intl";src:url(/fonts/SuisseIntl-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Suisse Intl";src:url(/fonts/SuisseIntl-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
 @font-face{font-family:"Suisse Intl";src:url(/fonts/SuisseIntl-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
 ${F.face || ''}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
@@ -373,6 +394,8 @@ h2{font-size:19px;font-weight:600;letter-spacing:-.01em;line-height:1.2;margin-t
 .feat{${btnCss}}.feat .cb{display:grid;place-items:center;height:132px;background:color-mix(in srgb,currentColor 6%,transparent)}.feat .cb .ic{width:36px;height:36px}.feat .ct{display:flex;align-items:center;gap:12px;justify-content:flex-start;text-align:left;padding:16px 18px;font-weight:600}.feat .ct .bt{flex:1;align-items:flex-start}.feat .ct .ic.go{width:18px;height:18px;flex:none;opacity:.6;transform:rotate(45deg)}.feat .bt small{font-weight:400;font-size:13px;opacity:.7;margin-top:2px}
 .mnu{display:flex;flex-direction:column;text-align:left}.mnu h2{text-align:${t.align};margin:14px 0 4px}.mi{padding:12px 0;border-bottom:1px solid ${line}}.mi:last-child{border-bottom:0}.mn{display:flex;justify-content:space-between;align-items:baseline;gap:14px;font-weight:600}.mp{white-space:nowrap;font-variant-numeric:tabular-nums}.mi p{font-size:14px;color:${mute};margin-top:2px}
 .gallery{display:grid;gap:8px}.gallery.g2{grid-template-columns:1fr 1fr}.gallery.g3{grid-template-columns:1fr 1fr 1fr}.gallery img{aspect-ratio:1}
+.galw{container-type:inline-size}.gallery.mas{grid-auto-flow:dense}.gallery.mas img{aspect-ratio:auto;height:100%}.gallery.mas.c1 img{height:auto}
+.gallery.mas.c2{grid-template-columns:1fr 1fr;grid-auto-rows:calc((100cqw - 8px) / 2)}.gallery.mas.c3{grid-template-columns:1fr 1fr 1fr;grid-auto-rows:calc((100cqw - 16px) / 3)}.gallery.mas .tall{grid-row:span 2}.gallery.mas .wide{grid-column:span 2}
 .embed{border-radius:${t.radius === 'pill' ? '22px' : r};overflow:hidden;background:${soft}}
 .embed iframe{display:block;width:100%;border:0}
 .video iframe{aspect-ratio:16/9;height:auto}
@@ -384,15 +407,16 @@ hr{border:0;height:1px;background:${line};margin:10px 0;border-radius:2px}
 .empty{color:${mute};text-align:center;padding:80px 0;font-size:15px}
 h1,h2,h3{font-family:${F.head || font}${F.headWeight ? ';font-weight:' + F.headWeight : ''}}
 ${F.bodyWeight ? 'main{font-weight:' + F.bodyWeight + '}' : ''}
-footer{text-align:center;padding:8px 20px calc(12px + env(safe-area-inset-bottom));font-family:${SUISSE};font-size:15px;font-weight:600;letter-spacing:-.01em}
-footer a{text-decoration:none;color:${fg};display:inline-flex;align-items:center;gap:6px;padding:12px 4px;opacity:.75}
+footer{text-align:center;padding:8px 20px calc(12px + env(safe-area-inset-bottom));font-family:${SUISSE};font-size:17px;font-weight:600;letter-spacing:-.01em}
+footer a{text-decoration:none;color:${fg};display:inline-flex;align-items:center;gap:7px;padding:12px 4px;opacity:.75}
 footer a:hover{opacity:1}
-footer svg{width:12px;height:15px;flex:none}`;
+footer .by{font-weight:400;opacity:.7;margin-left:-1px}
+footer svg{width:14px;height:17.5px;flex:none}`;
 }
 
 const MARK = '<svg viewBox="330 280 362 462" fill="none" stroke="currentColor" stroke-width="40" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M513 298H412Q348 298 348 362V650"/><path d="M612 298Q675 306 675 368V660Q675 725 610 725H486Q420 725 420 660V572"/><path d="M420 452V428Q420 380 466 380H566Q602 380 602 418V600Q602 642 560 642H526Q494 642 494 612V510"/><rect x="456" y="478" width="70" height="56" rx="9" fill="currentColor" stroke="none"/></svg>';
 
-// Editor and template previews only (opts.placeholders): a faint stand-in for a block that isn't
+// Template picker only (opts.placeholders): a faint stand-in for a block that isn't
 // filled in yet, so people see the layout. Never used on the public page.
 function placeholder(b) {
   const box = (label, cls) => '<div class="b ph-box' + (cls ? ' ' + cls : '') + '"><span>' + label + '</span></div>';
@@ -424,7 +448,7 @@ export function pageBody(page, opts = {}) {
   const blocks = (Array.isArray(page.blocks) ? page.blocks : []).slice(0, MAX_BLOCKS);
   const html = blocks.map((b) => (b && BLOCK_TYPES[b.type] ? (block(b, page, opts) || (opts.placeholders ? placeholder(b) : '')) : '')).join('');
   return '<main>' + (html || '<p class="empty">' + (opts.preview ? 'Add a block to start your page.' : 'This page is empty.') + '</p>') + '</main>'
-    + '<footer><a href="https://imprint.3ambuilds.com/?ref=page" data-b="imprint" aria-label="imprint">' + MARK + 'imprint</a></footer>';
+    + '<footer><a href="https://imprint.3ambuilds.com/?ref=page" data-b="imprint" aria-label="imprint by 3AM Builds">' + MARK + 'imprint<span class="by">by 3AM Builds</span></a></footer>';
 }
 
 // Who the page is about, for the browser tab and link previews.
@@ -453,7 +477,27 @@ export function renderPage(page, opts = {}) {
 }
 
 // A contact card (.vcf) from a Save contact block.
-export function vcard(b) {
+// Optional styling for Text and Heading blocks; nothing set = the page's normal look.
+// Headings are bold unless turned off; text is regular unless turned on.
+// Returns [the font's @font-face if it needs one, the style="" attribute].
+function textStyle(b, heading) {
+  const F = PAGE_FONTS[b.font], st = [];
+  if (F) st.push('font-family:' + (F.head || F.body));
+  const px = (heading ? { s: 16, l: 24, xl: 30 } : { s: 13, l: 18, xl: 22 })[b.size]; if (px) st.push('font-size:' + px + 'px');
+  if (heading) { if (b.bold === false) st.push('font-weight:400'); else if (F) st.push('font-weight:' + (F.headWeight || 600)); }
+  else if (b.bold === true) st.push('font-weight:700');
+  if (b.italic === true) st.push('font-style:italic');
+  const deco = [b.underline === true && 'underline', b.strike === true && 'line-through'].filter(Boolean);
+  if (deco.length) st.push('text-decoration:' + deco.join(' ') + ';text-underline-offset:3px');
+  if (heading && b.caps === 'upper') st.push('text-transform:uppercase');
+  const ls = { wide: '.08em', wider: '.18em' }[b.spacing]; if (heading && ls) st.push('letter-spacing:' + ls);
+  if (['left', 'center', 'right'].includes(b.align)) st.push('text-align:' + b.align);
+  const c = hex(b.color, ''); if (c) st.push('color:' + c);
+  return [F && F.face ? '<style>' + F.face + '</style>' : '', st.length ? ' style="' + esc(st.join(';')) + '"' : ''];
+}
+
+// photo: an optional JPEG, base64, for the contact's picture. slug: the page it was saved from (goes in the notes).
+export function vcard(b, photo, slug) {
   const v = (s) => String(s || '').replace(/[\r\n]+/g, ' ').replace(/([,;\\])/g, '\\$1').slice(0, 200);
   const name = String(b.name || '').trim();
   const parts = name.split(/\s+/);
@@ -465,6 +509,12 @@ export function vcard(b) {
   if (/@/.test(b.email || '')) out.push('EMAIL:' + v(String(b.email).trim()));
   const u = safeUrl(b.url); if (/^https?:/.test(u)) out.push('URL:' + u);
   if (b.address) out.push('ADR;TYPE=WORK:;;' + v(b.address) + ';;;;');
+  // notes on the saved contact: where it came from (\n is a line break inside the note)
+  if (slug && SLUG_RE.test(slug)) out.push('NOTE:Source: https://' + PAGE_HOST + '/' + slug + '\\nBy: imprint.3ambuilds.com');
+  // and the page link as a website too (iPhones often drop notes, never websites), labelled "imprint page" on iPhone
+  if (slug && SLUG_RE.test(slug)) out.push('item1.URL:https://' + PAGE_HOST + '/' + slug, 'item1.X-ABLabel:imprint page');
+  // long lines are folded: a line break plus a space, as the format requires
+  if (photo) out.push(('PHOTO;ENCODING=b;TYPE=JPEG:' + photo).replace(/(.{74})(?=.)/g, '$1\r\n '));
   out.push('END:VCARD');
   return out.join('\r\n') + '\r\n';
 }
