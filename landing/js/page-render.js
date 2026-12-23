@@ -13,7 +13,7 @@ export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/; // 3–30: lette
 export const RESERVED = new Set(('about account admin api app apps assets auth blog cart checkout contact css dashboard docs '
   + 'download editor edit faq favicon fonts help home how-it-works imprint index js legal llms login logout new news '
   + 'order orders p page pages pay payment privacy refunds register reset robots search settings shipping shop signin '
-  + 'signup sitemap soumya static status store support team terms user users vendor video videos www 3am 3ambuilds netlify').split(' '));
+  + 'signup sitemap soumya soumyaeow static status store support team terms user users vendor video videos www 3am 3ambuilds netlify').split(' '));
 export const slugProblem = (s) => {
   s = String(s || '');
   if (s.length < 3) return 'Use at least 3 characters.';
