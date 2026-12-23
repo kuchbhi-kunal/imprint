@@ -16,13 +16,9 @@ https://ip.3ambuilds.com/terms/*  https://imprint.3ambuilds.com/terms/:splat  30
 
 # Hand-made pages we host on ip.3ambuilds.com (files in landing/<name>/). Their names are also in RESERVED in js/page-render.js.
 https://ip.3ambuilds.com/soumyaeow   /soumyaeow/index.html  200!
-https://imprint.3ambuilds.com/soumyaeow    https://ip.3ambuilds.com/soumyaeow  301!
-https://imprint.3ambuilds.com/soumyaeow/*  https://ip.3ambuilds.com/soumyaeow/:splat  301!
-# Old address, so links already shared still work
-https://ip.3ambuilds.com/soumya    https://ip.3ambuilds.com/soumyaeow  301!
-https://ip.3ambuilds.com/soumya/*  https://ip.3ambuilds.com/soumyaeow  301!
-https://imprint.3ambuilds.com/soumya    https://ip.3ambuilds.com/soumyaeow  301!
-https://imprint.3ambuilds.com/soumya/*  https://ip.3ambuilds.com/soumyaeow  301!
+# They exist only on ip, so on imprint.3ambuilds.com they're a plain 404.
+https://imprint.3ambuilds.com/soumyaeow    /404.html  404!
+https://imprint.3ambuilds.com/soumyaeow/*  /404.html  404!
 
 /how-it-works  /?watch  302
 /how-it-works/  /?watch  302
