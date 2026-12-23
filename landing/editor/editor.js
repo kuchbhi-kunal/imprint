@@ -86,9 +86,20 @@ $('pv').addEventListener('click', (e) => { if (e.target === $('pv')) showPv(fals
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('pv').classList.contains('open')) showPv(false); });
 
 /* ---------- images: shrunk in the browser, then uploaded to pages/{uid}/ ---------- */
+// iPhone photos (HEIC). Safari opens them itself; other browsers get them converted by heic2any, loaded only when needed.
+const isHeic = (f) => /image\/hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name || '');
+let heicLib;
+function loadHeic() {
+  return heicLib || (heicLib = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/vendor/heic2any/heic2any.min.js'; s.onload = () => ok(window.heic2any); s.onerror = () => { heicLib = null; no(new Error('Couldn’t load the photo converter. Try again.')); }; document.head.appendChild(s); }));
+}
 async function shrink(file, max, jpeg) {
   if (file.type === 'image/gif' && !jpeg) return file; // keep animations
-  const bmp = await createImageBitmap(file).catch(() => null);
+  let bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp && isHeic(file)) {
+    const conv = await (await loadHeic())({ blob: file, toType: 'image/jpeg', quality: 0.9 }).catch(() => null);
+    const one = Array.isArray(conv) ? conv[0] : conv;
+    if (one) bmp = await createImageBitmap(one).catch(() => null);
+  }
   if (!bmp) throw new Error('That file isn’t an image we can read.');
   const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
@@ -99,7 +110,7 @@ async function shrink(file, max, jpeg) {
 }
 // jpeg: for contact cards, which phones only read as JPEG
 async function upload(file, max, jpeg) {
-  if (!/^image\//.test(file.type)) throw new Error('Choose an image file.');
+  if (!/^image\//.test(file.type) && !isHeic(file)) throw new Error('Choose an image file.');
   const blob = await shrink(file, max, jpeg);
   if (blob.size > 5 * 1024 * 1024) throw new Error('That image is too large (5 MB max).');
   const ext = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif' }[blob.type] || 'jpg';
@@ -110,7 +121,7 @@ async function upload(file, max, jpeg) {
 const forget = (url) => { if (mine(url)) deleteObject(ref(storage, url)).catch(() => {}); };
 function pickFile(multiple) {
   return new Promise((ok) => {
-    const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = !!multiple;
+    const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*,.heic,.heif'; i.multiple = !!multiple;
     i.onchange = () => ok([...i.files]); i.click();
   });
 }
