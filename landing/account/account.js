@@ -181,7 +181,7 @@ async function show(u) {
 
 // /account/?create=1 (e.g. "Create account" on a guest's order page) opens straight on the sign-up form.
 const wantsCreate = new URLSearchParams(location.search).get('create') === '1';
-setTab(wantsCreate || forPages ? 'up' : 'in');
+setTab(wantsCreate ? 'up' : 'in'); // "Create your page" opens on Sign in too; new people switch to Create account
 if (wantsCreate || forPages) forceAuth = true;
 if (forPages) $('guest-note').hidden = true;
 if (!SHOP_OPEN) show(null);
