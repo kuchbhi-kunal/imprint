@@ -1,8 +1,11 @@
 // GET ip.3ambuilds.com/<name>  (rewritten to /.netlify/functions/page?slug=<name> in landing/_redirects)
 // Serves an imprint page. Pages are cached at the edge for 30 seconds, so edits show up within half a minute.
-import { db } from './lib/firebase.mjs';
+import { db, usingEmulators } from './lib/firebase.mjs';
 import { imageOkFor } from './lib/pages.mjs';
 import { renderPage, RESERVED, SLUG_RE, PAGE_HOST, esc } from '../../landing/js/page-render.js';
+
+// Local only (emulators): reload the page when scripts/dev-reload.mjs reports a change.
+const DEV_RELOAD = "<script>let l;setInterval(async()=>{const v=await fetch('/dev-stamp.txt',{cache:'no-store'}).then(r=>r.ok?r.text():null).catch(()=>null);if(v&&l&&v!==l)location.reload();if(v)l=v},1000)</script>";
 
 // Folders of the website itself: send /about to /about/ instead of treating it as a page name.
 const SITE_DIRS = new Set(['about', 'account', 'admin', 'app', 'cart', 'contact', 'editor', 'order', 'privacy', 'refunds', 'reset', 'shipping', 'terms']);
@@ -57,5 +60,6 @@ export default async (req) => {
   if (!p || p.published !== true) return onPageHost ? notFound(name, shop) : siteNotFound(req);
   // A live page opened on the shop's domain moves to its short address (local dev has no second host, so it renders here).
   if (host === 'imprint.3ambuilds.com') return Response.redirect('https://' + PAGE_HOST + '/' + name, 301);
-  return html(200, renderPage({ slug: name, theme: p.theme, blocks: p.blocks }, { live: true, imageOk: imageOkFor(p.uid) }), 30);
+  const out = renderPage({ slug: name, theme: p.theme, blocks: p.blocks }, { live: true, imageOk: imageOkFor(p.uid) });
+  return html(200, usingEmulators ? out.replace('</body>', DEV_RELOAD + '</body>') : out, 30);
 };

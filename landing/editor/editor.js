@@ -128,7 +128,7 @@ function pickFile(multiple) {
 
 /* ---------- blocks ---------- */
 const FIELDS = {
-  profile: [['photo', 'image', 'Photo'], ['name', 'text', 'Name'], ['title', 'text', 'Title or tagline', 'Founder · Mumbai'], ['bio', 'area', 'Bio'], ['shape', 'seg', 'Photo shape', [['circle', 'Round'], ['square', 'Square']]], ['size', 'seg', 'Photo size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]]],
+  profile: [['photo', 'image', 'Photo'], ['size', 'seg', 'Photo size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]], ['shape', 'seg', 'Photo shape', [['circle', 'Round'], ['square', 'Square'], ['banner', 'Banner']]], ['name', 'text', 'Name'], ['title', 'text', 'Title or tagline', 'Founder · Mumbai'], ['bio', 'area', 'Bio']],
   link: [['url', 'url', 'Address', 'example.com'], ['label', 'text', 'Title', 'My portfolio'], ['sub', 'text', 'Note (optional)', 'One line under the title'], ['icon', 'select', 'Icon', LINK_ICONS], ['tile', 'colors', 'Icon colours', [['tileBg', 'Background'], ['tileFg', 'Icon']]], ['pic', 'image', 'Picture (optional)'], ['style', 'seg', 'Shown as', [['row', 'Row'], ['card', 'Featured card']]]],
   contact: [['phone', 'tel', 'Phone (for Call)', '98765 43210'], ['whatsapp', 'tel', 'WhatsApp number', '98765 43210'], ['email', 'email', 'Email', 'you@example.com'], ['sms', 'tel', 'Phone (for text message)', '98765 43210']],
   vcard: [['photo', 'image', 'Contact photo (optional)'], ['label', 'text', 'Button text', 'Save contact'], ['name', 'text', 'Full name'], ['org', 'text', 'Company'], ['title', 'text', 'Job title'], ['phone', 'tel', 'Phone'], ['email', 'email', 'Email'], ['url', 'url', 'Website'], ['address', 'text', 'Address']],
@@ -145,7 +145,7 @@ const FIELDS = {
     ['align', 'seg', 'Alignment', [['', 'Auto'], ['left', 'Left'], ['center', 'Centre'], ['right', 'Right']]],
     ['color', 'color', 'Colour']],
   product: [['src', 'image', 'Picture'], ['name', 'text', 'Product name', 'Linen shirt'], ['sub', 'text', 'Subtitle (optional)', 'Handmade in Jaipur'], ['price', 'text', 'Price (optional)', '₹1,499'], ['desc', 'area', 'Description (optional)'], ['btn', 'text', 'Button text', 'Buy now'], ['url', 'url', 'Button link (optional)', 'example.com/shop']],
-  image: [['src', 'image', 'Image'], ['alt', 'text', 'Describe the image (for screen readers)'], ['link', 'url', 'Link when tapped (optional)', 'example.com']],
+  image: [['src', 'image', 'Image'], ['shape', 'seg', 'Shape', [['', 'Original'], ['rect', 'Rectangle'], ['square', 'Square']]], ['caption', 'text', 'Caption (optional)', 'Shown under the image'], ['capAlign', 'seg', 'Caption alignment', [['', 'Auto'], ['left', 'Left'], ['center', 'Centre'], ['right', 'Right']]], ['alt', 'text', 'Describe the image (for screen readers)'], ['link', 'url', 'Link when tapped (optional)', 'example.com']],
   imglink: [['src', 'image', 'Image'], ['url', 'url', 'Link', 'example.com'], ['label', 'text', 'Title (optional)', 'My latest project']],
   video: [['url', 'url', 'YouTube or Vimeo link', 'youtube.com/watch?v=…']],
   music: [['url', 'url', 'Spotify link', 'open.spotify.com/track/…']],
@@ -158,6 +158,7 @@ function summary(b) {
   switch (b.type) {
     case 'profile': return [b.name, b.title].filter(Boolean).join(' · ') || 'Add your name';
     case 'link': return b.label || b.url || 'Add a link';
+    case 'experience': { const n = (b.items || []).filter((x) => x.role || x.org).length; return (b.title ? b.title + ' · ' : '') + n + ' role' + (n === 1 ? '' : 's'); }
     case 'menu': { const n = (b.items || []).filter((x) => x.name).length; return (b.title ? b.title + ' · ' : '') + n + ' item' + (n === 1 ? '' : 's'); }
     case 'socials': return (b.items || []).filter((x) => x.value).map((x) => SOCIALS[x.net]?.name).join(', ') || 'Add your profiles';
     case 'contact': return ['phone', 'whatsapp', 'email', 'sms'].filter((k) => b[k]).map((k) => ({ phone: 'Call', whatsapp: 'WhatsApp', email: 'Email', sms: 'Message' })[k]).join(', ') || 'Add a number or email';
@@ -176,7 +177,19 @@ function summary(b) {
   }
 }
 
+// Phone numbers are saved as "+<code> <number>"; numbers saved without a code are Indian (the page adds +91).
+const CODES = [['IN', '+91'], ['US', '+1'], ['GB', '+44'], ['AE', '+971'], ['SA', '+966'], ['QA', '+974'], ['KW', '+965'], ['OM', '+968'], ['BH', '+973'], ['SG', '+65'], ['MY', '+60'], ['AU', '+61'], ['NZ', '+64'], ['CA', '+1'], ['DE', '+49'], ['FR', '+33'], ['NL', '+31'], ['IT', '+39'], ['ES', '+34'], ['IE', '+353'], ['CH', '+41'], ['SE', '+46'], ['JP', '+81'], ['KR', '+82'], ['CN', '+86'], ['HK', '+852'], ['ID', '+62'], ['TH', '+66'], ['PH', '+63'], ['VN', '+84'], ['BD', '+880'], ['LK', '+94'], ['NP', '+977'], ['PK', '+92'], ['ZA', '+27'], ['NG', '+234'], ['KE', '+254'], ['BR', '+55'], ['MX', '+52']];
+function splitTel(v) {
+  v = String(v || '').trim();
+  if (!v.startsWith('+')) return { cc: '+91', num: v };
+  const d = v.replace(/[^\d]/g, '');
+  const c = [...new Set(CODES.map((x) => x[1]))].sort((a, b) => b.length - a.length).find((c) => d.startsWith(c.slice(1)));
+  return c ? { cc: c, num: v.replace(/^\+\s*/, '').replace(new RegExp('^' + c.slice(1).split('').join('[^\\d]*') + '[^\\d]*'), '') } : { cc: '+91', num: v };
+}
+const EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
+
 function hint(b, key) {
+  if (key === 'email' && b.email && !EMAIL_RE.test(String(b.email).trim())) return 'That email doesn’t look right. It should look like name@example.com.';
   if ((b.type === 'link' || b.type === 'imglink' || b.type === 'product') && key === 'url' && b.url && !safeUrl(b.url)) return 'That doesn’t look like a web address.';
   if (b.type === 'video' && b.url && !videoEmbed(b.url)) return 'Paste a YouTube or Vimeo video link.';
   if (b.type === 'music' && b.url && !musicEmbed(b.url)) return 'Paste a Spotify link to a song, album, playlist or podcast.';
@@ -198,7 +211,7 @@ function field(b, [key, kind, label, extra], refresh) {
       try {
         const old = b[key];
         b[key] = b.type === 'vcard' ? await upload(f, 400, true) // contact cards need a small JPEG
-          : await upload(f, b.type === 'profile' ? 640 : 1400);
+          : await upload(f, b.type === 'profile' ? 1200 : 1400); // profile photos can be a full-width banner
         forget(old); changed(); refresh();
       }
       catch (e) { err.textContent = e.message || 'Upload failed. Please try again.'; err.hidden = false; btn.disabled = false; btn.textContent = 'Upload'; }
@@ -266,6 +279,27 @@ function field(b, [key, kind, label, extra], refresh) {
     const on = () => (extra === false ? b[key] === true : b[key] !== false);
     const sw = wrap.querySelector('button'); sw.setAttribute('aria-checked', String(on()));
     sw.onclick = () => { b[key] = !on(); sw.setAttribute('aria-checked', String(on())); changed(); };
+  } else if (kind === 'tel') {
+    // country code + number
+    const row = document.createElement('div'); row.className = 'tel-row';
+    const sel = document.createElement('select'); sel.className = 'input'; sel.setAttribute('aria-label', label + ' country code');
+    CODES.forEach(([c, n]) => { const o = document.createElement('option'); o.value = n; o.textContent = c + ' ' + n; sel.appendChild(o); });
+    const i = document.createElement('input'); i.className = 'input'; i.type = 'tel'; i.inputMode = 'tel'; i.maxLength = 20; if (extra) i.placeholder = extra;
+    const h = document.createElement('p'); h.className = 'f-err'; h.style.color = 'var(--warn)'; h.hidden = true;
+    const show = () => { const t = splitTel(b[key]); sel.value = t.cc; i.value = t.num; };
+    const check = () => {
+      const n = i.value.replace(/\D/g, '');
+      const m = !n ? '' : sel.value === '+91' && n.length !== 10 ? 'Indian mobile numbers have 10 digits.' : n.length < 6 || n.length > 14 ? 'That number doesn’t look right.' : '';
+      h.textContent = m; h.hidden = !m;
+    };
+    const save = () => {
+      if (i.value.trim().startsWith('+')) { b[key] = i.value.trim(); show(); } // they typed the code themselves
+      else b[key] = i.value.trim() ? sel.value + ' ' + i.value.trim() : '';
+      changed(); sum(); check();
+    };
+    let left = !!i.value;
+    i.oninput = () => { save(); if (!left) h.hidden = true; }; i.onblur = () => { left = true; check(); }; sel.onchange = save;
+    show(); row.appendChild(sel); row.appendChild(i); wrap.appendChild(row); wrap.appendChild(h); check();
   } else {
     const i = document.createElement('input'); i.className = 'input'; i.value = b[key] || '';
     i.type = kind === 'email' ? 'email' : kind === 'tel' ? 'tel' : kind === 'url' ? 'url' : 'text';
@@ -273,7 +307,9 @@ function field(b, [key, kind, label, extra], refresh) {
     i.maxLength = kind === 'url' ? 600 : 200; if (extra) i.placeholder = extra;
     const h = document.createElement('p'); h.className = 'f-err'; h.style.color = 'var(--warn)'; h.hidden = true;
     const check = () => { const m = hint(b, key); h.textContent = m; h.hidden = !m; };
-    i.oninput = () => { b[key] = i.value; changed(); sum(); check(); };
+    // email: warn once they leave the field, not while they're still typing
+    i.oninput = () => { b[key] = i.value; changed(); sum(); if (kind !== 'email' || !hint(b, key)) check(); };
+    if (kind === 'email') i.onblur = check;
     wrap.appendChild(i); wrap.appendChild(h); check();
   }
   let sum = () => {};
@@ -305,6 +341,37 @@ function socialsEditor(b, body, sum) {
     }
   };
   draw(); body.appendChild(list);
+}
+
+function experienceEditor(b, body, sum) {
+  const box = document.createElement('div'); box.className = 'stack'; box.style.gap = '14px';
+  const t = document.createElement('div'); t.className = 'f'; t.innerHTML = '<label>Section title</label>';
+  const ti = document.createElement('input'); ti.className = 'input'; ti.maxLength = 80; ti.placeholder = 'Experience'; ti.value = b.title || '';
+  ti.oninput = () => { b.title = ti.value; changed(); sum(); }; t.appendChild(ti); box.appendChild(t);
+  const list = document.createElement('div'); list.className = 'stack'; box.appendChild(list);
+  const draw = () => {
+    list.innerHTML = '';
+    (b.items = b.items || []).forEach((it, i) => {
+      const row = document.createElement('div'); row.className = 'mrow xrow';
+      row.innerHTML = '<div class="f"><label>Role or title</label><input class="input" maxlength="80" placeholder="Designer"></div>'
+        + '<div class="f"><label>Years</label><input class="input" maxlength="40" placeholder="2022 – now"></div>'
+        + '<button class="ib" type="button" aria-label="Remove role">' + I.x + '</button>'
+        + '<div class="f wide"><label>Company or organisation</label><input class="input" maxlength="80" placeholder="Company name"></div>'
+        + '<div class="f wide"><label>What you did (optional)</label><input class="input" maxlength="400" placeholder="One line about the role"></div>';
+      const [r, y, o, d] = [...row.querySelectorAll('input')], x = row.querySelector('.ib');
+      r.value = it.role || ''; y.value = it.years || ''; o.value = it.org || ''; d.value = it.note || '';
+      r.oninput = () => { it.role = r.value; changed(); sum(); }; y.oninput = () => { it.years = y.value; changed(); };
+      o.oninput = () => { it.org = o.value; changed(); sum(); }; d.oninput = () => { it.note = d.value; changed(); };
+      x.onclick = () => { b.items.splice(i, 1); changed(); sum(); draw(); };
+      list.appendChild(row);
+    });
+    if (b.items.length < 40) {
+      const add = document.createElement('button'); add.type = 'button'; add.className = 'ghost sm'; add.textContent = 'Add role'; add.style.alignSelf = 'flex-start';
+      add.onclick = () => { b.items.push({ role: '', org: '', years: '', note: '' }); changed(); draw(); list.querySelector('.mrow:last-of-type input')?.focus(); };
+      list.appendChild(add);
+    }
+  };
+  draw(); body.appendChild(box);
 }
 
 function menuEditor(b, body, sum) {
@@ -447,6 +514,7 @@ function drawBlocks() {
         GALLERY_FIELDS.forEach((f) => { const w = field(b, f, () => { fill(); sum(); }); w.setSum(sum); body.appendChild(w); });
       }
       else if (b.type === 'menu') menuEditor(b, body, sum);
+      else if (b.type === 'experience') experienceEditor(b, body, sum);
       else (FIELDS[b.type] || []).forEach((f) => { const w = field(b, f, () => { fill(); sum(); }); w.setSum(sum); body.appendChild(w); });
       const foot = document.createElement('div'); foot.className = 'blk-f';
       foot.innerHTML = '<div class="save-acts"><button class="ghost danger" type="button" data-a="cancel">Cancel</button><button class="ghost go" type="button" data-a="save">Save</button></div>';
@@ -488,7 +556,7 @@ function drawBlocks() {
 // most-used first
 const GALLERY_FIELDS = [['layout', 'seg', 'Layout', [['grid', 'Grid'], ['masonry', 'Masonry']]],
   ['cols', 'seg', 'Columns', [['auto', 'Auto'], ['1', '1'], ['2', '2'], ['3', '3']]]];
-const ADD_ORDER = ['link', 'imglink', 'product', 'menu', 'socials', 'contact', 'vcard', 'text', 'heading', 'image', 'gallery', 'video', 'music', 'map', 'profile', 'divider', 'spacer'];
+const ADD_ORDER = ['link', 'imglink', 'product', 'menu', 'experience', 'socials', 'contact', 'vcard', 'text', 'heading', 'image', 'gallery', 'video', 'music', 'map', 'profile', 'divider', 'spacer'];
 const closeMenu = () => { $('menu-bg').classList.remove('open'); removeEventListener('keydown', menuKey); };
 const menuKey = (e) => { if (e.key === 'Escape') closeMenu(); };
 $('add').addEventListener('click', () => {
@@ -607,7 +675,7 @@ function drawDesign() {
   Object.entries(PAGE_FONTS).forEach(([k, f]) => { const x = document.createElement('button'); x.type = 'button'; x.dataset.font = k; x.setAttribute('aria-pressed', String(t.font === k));
     x.innerHTML = '<b>Aa</b><span>' + esc(f.name) + '</span>'; x.onclick = () => { fg.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === x))); t.font = k; changed(); }; fg.appendChild(x); });
   section('Font').appendChild(fg);
-  seg(section('Alignment'), [['center', 'Centre'], ['left', 'Left']], t.align, upd('align'));
+  seg(section('Alignment'), [['left', 'Left'], ['center', 'Centre'], ['right', 'Right']], t.align, upd('align'));
 }
 
 /* ---------- share ---------- */

@@ -46,3 +46,13 @@ if (bar && links.length && icons) {
   document.addEventListener('click', (e) => { if (!bar.contains(e.target)) set(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
 }
+
+// Local only: reload when a file changes (scripts/dev-reload.mjs writes /dev-stamp.txt).
+if (/(^|\.)localhost$|^127\.0\.0\.1$/.test(location.hostname)) {
+  let last = null;
+  setInterval(async () => {
+    const v = await fetch('/dev-stamp.txt', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : null)).catch(() => null);
+    if (v && last && v !== last) location.reload();
+    if (v) last = v;
+  }, 1000);
+}

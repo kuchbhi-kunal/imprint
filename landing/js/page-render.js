@@ -154,11 +154,12 @@ export const BG_PRESETS = ['#000000', '#ffffff', '#f3eee6'];
 export const DEFAULT_THEME = { bg: '#000000', accent: '', btn: 'fill', radius: 'round', font: 'modern', align: 'center' };
 // The same six fonts as the card designer. body: the whole page; head: names and headings (Bold only changes those).
 const SUISSE = '"Suisse Intl", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-const FACE = (fam, file, w) => '@font-face{font-family:"' + fam + '";src:url(/fonts/' + file + ') format("woff2");font-weight:' + w + ';font-display:swap}';
+// adjust: scales a font whose letters run small next to Suisse Intl at the same font-size (size-adjust), so text sizes match across fonts
+const FACE = (fam, file, w, adjust) => '@font-face{font-family:"' + fam + '";src:url(/fonts/' + file + ') format("woff2");font-weight:' + w + ';font-display:swap' + (adjust ? ';size-adjust:' + adjust + '%' : '') + '}';
 export const PAGE_FONTS = {
   modern: { name: 'Modern', body: SUISSE },
-  classic: { name: 'Classic', body: '"Instrument Serif", Georgia, serif', face: FACE('Instrument Serif', 'InstrumentSerif-Regular.woff2', 400), headWeight: 400 },
-  elegant: { name: 'Elegant', body: '"Cormorant Garamond", Georgia, serif', face: FACE('Cormorant Garamond', 'CormorantGaramond-VF.woff2', '500 600'), bodyWeight: 500 },
+  classic: { name: 'Classic', body: '"Instrument Serif", Georgia, serif', face: FACE('Instrument Serif', 'InstrumentSerif-Regular.woff2', 400, 114), headWeight: 400 },
+  elegant: { name: 'Elegant', body: '"Cormorant Garamond", Georgia, serif', face: FACE('Cormorant Garamond', 'CormorantGaramond-VF.woff2', '500 600', 124), bodyWeight: 500 },
   mono: { name: 'Mono', body: '"JetBrains Mono", ui-monospace, Menlo, monospace', face: FACE('JetBrains Mono', 'JetBrainsMono-VF.woff2', '400 600') },
   bold: { name: 'Bold', body: SUISSE, head: '"Archivo Black", ' + SUISSE, face: FACE('Archivo Black', 'ArchivoBlack-Regular.woff2', 400), headWeight: 400 },
   friendly: { name: 'Friendly', body: '"Nunito", ' + SUISSE, face: FACE('Nunito', 'Nunito-VF.woff2', '600 800'), bodyWeight: 600, headWeight: 800 },
@@ -172,7 +173,7 @@ export function cleanTheme(t) {
     btn: ['fill', 'soft', 'outline'].includes(t.btn) ? t.btn : 'fill',
     radius: ['sharp', 'square', 'round', 'pill'].includes(t.radius) ? t.radius : 'round',
     font: PAGE_FONTS[OLD_FONTS[t.font] || t.font] ? OLD_FONTS[t.font] || t.font : 'modern',
-    align: ['center', 'left'].includes(t.align) ? t.align : 'center',
+    align: ['center', 'left', 'right'].includes(t.align) ? t.align : 'center',
   };
 }
 
@@ -182,9 +183,10 @@ export const BLOCK_TYPES = {
   link: { name: 'Link button', hint: 'A button to any website', make: () => ({ label: '', url: '', sub: '', icon: 'auto', pic: '', style: 'row' }) },
   product: { name: 'Product card', hint: 'A product with a picture, price and a button', make: () => ({ src: '', name: '', sub: '', price: '', desc: '', btn: 'Buy now', url: '' }) },
   menu: { name: 'Menu', hint: 'Items with prices', make: () => ({ title: '', items: [{ name: '', price: '', note: '' }] }) },
+  experience: { name: 'Experience', hint: 'Roles, where and when', make: () => ({ title: 'Experience', items: [{ role: '', org: '', years: '', note: '' }] }) },
   socials: { name: 'Social icons', hint: 'Instagram, LinkedIn, X and more', make: () => ({ items: [{ net: 'instagram', value: '' }] }) },
-  contact: { name: 'Call, WhatsApp, email', hint: 'Buttons to reach you', make: () => ({ phone: '', whatsapp: '', email: '', sms: '' }) },
-  vcard: { name: 'Save contact', hint: 'Adds you to their phone’s contacts', make: () => ({ label: 'Save contact', name: '', org: '', title: '', phone: '', email: '', url: '', address: '' }) },
+  contact: { name: 'Contact', hint: 'Call, WhatsApp, email and message buttons', make: () => ({ phone: '', whatsapp: '', email: '', sms: '' }) },
+  vcard: { name: 'Contact card', hint: 'Adds you to their phone’s contacts', make: () => ({ label: 'Save contact', name: '', org: '', title: '', phone: '', email: '', url: '', address: '' }) },
   heading: { name: 'Heading', hint: 'A section title', make: () => ({ text: '', font: '', size: 'm', bold: true, italic: false, underline: false, strike: false, caps: 'normal', spacing: 'normal', align: '', color: '' }) },
   text: { name: 'Text', hint: 'A paragraph', make: () => ({ text: '', font: '', size: 'm', bold: false, italic: false, underline: false, strike: false, align: '', color: '' }) },
   image: { name: 'Image', hint: 'A photo, optionally linked', make: () => ({ src: '', alt: '', link: '' }) },
@@ -211,8 +213,11 @@ function block(b, page, opts) {
   const ok = opts.imageOk || (() => false);
   switch (b.type) {
     case 'profile': {
-      const size = ['m', 'l'].includes(b.size) ? ' ' + b.size : ''; // photo size: small (default, 104px), medium 144px, large 192px
-      const photo = ok(b.photo) ? '<img class="av' + (b.shape === 'square' ? ' sq' : '') + size + '" src="' + esc(b.photo) + '" alt="" width="104" height="104">' : '';
+      // photo size: small (default, 104px), medium 144px, large 192px. Shape: round, square, or banner, a full-width landscape picture
+      // whose size sets its height: small 3:1, medium 16:9, large 4:3
+      const banner = b.shape === 'banner' || b.size === 'banner', size = ['m', 'l'].includes(b.size) ? ' ' + b.size : '';
+      const photo = !ok(b.photo) ? '' : banner ? '<img class="av banner' + size + '" src="' + esc(b.photo) + '" alt="" width="1200" height="675">'
+        : '<img class="av' + (b.shape === 'square' ? ' sq' : '') + size + '" src="' + esc(b.photo) + '" alt="" width="104" height="104">';
       if (!photo && !b.name && !b.title && !b.bio) return '';
       return '<header class="b profile">' + photo + (b.name ? '<h1>' + esc(str(b.name, 80)) + '</h1>' : '')
         + (b.title ? '<p class="sub">' + esc(str(b.title, 120)) + '</p>' : '') + (b.bio ? '<p class="bio">' + lines(str(b.bio, 600)) + '</p>' : '') + '</header>';
@@ -234,6 +239,14 @@ function block(b, page, opts) {
       const tile = pic ? '<span class="tile"><img src="' + esc(pic) + '" alt="" loading="lazy"></span>' : ic ? '<span class="tile"' + tileStyle(b) + '>' + icon(ic) + '</span>' : '';
       return '<div class="b"><a class="btn row' + (tile ? '' : ' bare') + '" href="' + esc(u) + '" data-b="' + esc(b.id) + '"' + ext + '>'
         + tile + text + icon('go', 'ic go') + '</a></div>';
+    }
+    case 'experience': {
+      // a titled list of roles: role and years on one line, the organisation under it, then an optional note
+      const items = (Array.isArray(b.items) ? b.items : []).filter((x) => x && (x.role || x.org)).slice(0, 40);
+      if (!items.length) return '';
+      return '<section class="b exp">' + (b.title ? '<h2>' + esc(str(b.title, 80)) + '</h2>' : '') + items.map((x) => '<div class="xi"><div class="xr"><span class="xt">' + esc(str(x.role || x.org, 80)) + '</span>'
+        + (x.years ? '<span class="xy">' + esc(str(x.years, 40)) + '</span>' : '') + '</div>' + (x.role && x.org ? '<p class="xo">' + esc(str(x.org, 80)) + '</p>' : '')
+        + (x.note ? '<p class="xn">' + lines(str(x.note, 400)) + '</p>' : '') + '</div>').join('') + '</section>';
     }
     case 'menu': {
       const items = (Array.isArray(b.items) ? b.items : []).filter((x) => x && x.name).slice(0, 60);
@@ -273,9 +286,12 @@ function block(b, page, opts) {
     }
     case 'image': {
       if (!ok(b.src)) return '';
+      // shape: original (as uploaded), rect (4:3 landscape) or square, cropped to fill; caption under it
+      const shape = b.shape === 'rect' || b.shape === 'square' ? ' ' + b.shape : '';
       const img = '<img src="' + esc(b.src) + '" alt="' + esc(str(b.alt, 200)) + '" loading="lazy">';
-      const u = safeUrl(b.link);
-      return '<figure class="b img">' + (u ? '<a href="' + esc(u) + '" data-b="' + esc(b.id) + '" target="_blank" rel="noopener nofollow">' + img + '</a>' : img) + '</figure>';
+      const u = safeUrl(b.link), cap = str(b.caption, 200), ca = ['left', 'center', 'right'].includes(b.capAlign) ? ' style="text-align:' + b.capAlign + '"' : '';
+      return '<figure class="b img' + shape + '">' + (u ? '<a href="' + esc(u) + '" data-b="' + esc(b.id) + '" target="_blank" rel="noopener nofollow">' + img + '</a>' : img)
+        + (cap ? '<figcaption' + ca + '>' + esc(cap) + '</figcaption>' : '') + '</figure>';
     }
     case 'product': {
       const name = str(b.name, 80), pic = ok(b.src) ? b.src : '';
@@ -340,6 +356,9 @@ export function pageCss(theme) {
   const accent = t.accent || fg, onAccent = onColor(accent);
   const r = { sharp: '0', square: '6px', round: '16px', pill: '999px' }[t.radius];
   const F = PAGE_FONTS[t.font], font = F.body;
+  // Type scale for blocks: 17px main text and buttons, 15px secondary text (bio, notes, captions), 13px small print.
+  // Headings sit above it (name 26px, section titles 19px); the Text and Heading blocks' own Size option can override.
+  const flex = t.align === 'center' ? 'center' : t.align === 'right' ? 'flex-end' : 'flex-start'; // page alignment for flex rows
   const mute = light ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.65)';
   const line = light ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.14)';
   const soft = light ? 'rgba(0,0,0,.06)' : 'rgba(255,255,255,.1)';
@@ -358,41 +377,44 @@ export function pageCss(theme) {
 ${F.face || ''}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html{background:${t.bg}}
-body{min-height:100vh;min-height:100dvh;background:${t.bg};color:${fg};font-family:${font};font-size:16px;line-height:1.35;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column}
+body{min-height:100vh;min-height:100dvh;background:${t.bg};color:${fg};font-family:${font};font-size:17px;line-height:1.35;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column}
 main{width:100%;max-width:480px;margin:0 auto;padding:48px 20px 28px;display:flex;flex-direction:column;gap:12px;text-align:${t.align};flex:1;overflow-wrap:anywhere;min-width:0}
 a{color:inherit}
-.profile{display:flex;flex-direction:column;align-items:${t.align === 'center' ? 'center' : 'flex-start'};gap:6px;margin-bottom:10px}
+.profile{display:flex;flex-direction:column;align-items:${flex};gap:6px;margin-bottom:10px}
 .av{width:104px;height:104px;border-radius:50%;object-fit:cover;margin-bottom:10px;background:${soft}}
-.av.m{width:144px;height:144px}.av.l{width:192px;height:192px}.av.sq{border-radius:${t.radius === 'sharp' ? '0' : t.radius === 'square' ? '8px' : '23%'}}
+.av.m{width:144px;height:144px}.av.l{width:192px;height:192px}
+.av.banner{width:100%;height:auto;aspect-ratio:3/1;margin-bottom:14px;border-radius:${t.radius === 'sharp' ? '0' : t.radius === 'square' ? '8px' : '20px'}}
+.av.banner.m{aspect-ratio:16/9}.av.banner.l{aspect-ratio:4/3}.av.sq{border-radius:${t.radius === 'sharp' ? '0' : t.radius === 'square' ? '8px' : '23%'}}
 h1{font-size:26px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
-.sub{color:${mute};font-size:16px}
+.sub{color:${mute};font-size:17px}
 .bio{margin-top:6px;font-size:15px;color:${mute};max-width:400px}
 h2{font-size:19px;font-weight:600;letter-spacing:-.01em;line-height:1.2;margin-top:14px}
 .text{font-size:15px;color:${mute}}
-.btn{display:flex;align-items:center;justify-content:${t.align === 'center' ? 'center' : 'flex-start'};gap:10px;min-height:56px;padding:10px 20px;border-radius:${r};${btnCss}text-decoration:none;font-weight:600;font-size:16px;transition:transform .15s,opacity .15s;position:relative}
+.btn{display:flex;align-items:center;justify-content:${flex};gap:10px;min-height:56px;padding:10px 20px;border-radius:${r};${btnCss}text-decoration:none;font-weight:500;font-size:17px;transition:transform .15s,opacity .15s;position:relative}
 .btn:active{transform:scale(.98);opacity:.85}
 .prod{display:grid;grid-template-columns:38% minmax(0,1fr);border-radius:${t.radius === 'pill' ? '22px' : r};${boxCss}overflow:hidden;text-align:left}.prod.no-img{grid-template-columns:1fr}
-.prod .pt{padding:16px 16px 18px;display:flex;flex-direction:column;gap:2px;min-width:0}.prod h3{font-size:17px;font-weight:600;line-height:1.2}.prod .ps{font-size:13px;color:${mute}}
-.prod .pp{font-size:16px;font-weight:600;margin-top:4px}.prod .pd{font-size:14px;color:${mute};margin-top:4px;white-space:pre-line}
-.prod .pb{min-height:40px;padding:8px 16px;font-size:14px;align-self:flex-start;justify-content:center;margin-top:10px}
+.prod .pt{padding:16px 16px 18px;display:flex;flex-direction:column;gap:2px;min-width:0}.prod h3{font-size:17px;font-weight:600;line-height:1.2}.prod .ps{font-size:15px;color:${mute}}
+.prod .pp{font-size:17px;font-weight:600;margin-top:4px}.prod .pd{font-size:15px;color:${mute};margin-top:4px;white-space:pre-line}
+.prod .pb{min-height:40px;padding:8px 16px;font-size:15px;align-self:flex-start;justify-content:center;margin-top:10px}
 .prod img{width:100%;height:100%;min-height:150px;object-fit:cover;display:block;grid-column:1;grid-row:1}.prod .pt{grid-column:2;grid-row:1}.prod.no-img .pt{grid-column:1}.prod .ph-box{grid-column:1;grid-row:1}
 .btn .ic{width:20px;height:20px;flex:none}
-.bt{display:flex;flex-direction:column;align-items:${t.align === 'center' ? 'center' : 'flex-start'};min-width:0}
+.bt{display:flex;flex-direction:column;align-items:${flex};min-width:0}
 .bt small{font-weight:400;font-size:13px;opacity:.7;margin-top:2px;overflow-wrap:anywhere}
-.contact{display:flex;flex-wrap:wrap;gap:14px;justify-content:${t.align === 'center' ? 'center' : 'flex-start'};margin:6px 0}
+.contact{display:flex;flex-wrap:wrap;gap:14px;justify-content:${flex};margin:6px 0}
 .cico{width:60px;height:60px;border-radius:${t.radius === 'sharp' ? '0' : t.radius === 'square' ? '14px' : '50%'};display:grid;place-items:center;${btnCss}text-decoration:none;transition:transform .15s,opacity .15s}.cico:active{transform:scale(.94);opacity:.85}.cico .ic{width:26px;height:26px}
-.socials{display:flex;flex-wrap:wrap;gap:8px;justify-content:${t.align === 'center' ? 'center' : 'flex-start'};margin:4px 0}
+.socials{display:flex;flex-wrap:wrap;gap:8px;justify-content:${flex};margin:4px 0}
 .soc{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;color:${fg};transition:background .15s}
 .soc:hover{background:${soft}}.soc .ic{width:30px;height:30px}
-.img img,.gallery img{display:block;width:100%;border-radius:${t.radius === 'pill' ? '22px' : r};object-fit:cover;background:${soft}}
+.img img,.gallery img{display:block;width:100%;border-radius:${t.radius === 'pill' ? '22px' : r};object-fit:cover;background:${soft}}.img.rect img{aspect-ratio:4/3;object-fit:cover}.img.square img{aspect-ratio:1;object-fit:cover}.img figcaption{font-size:15px;color:${mute};margin-top:8px;text-align:${t.align}}
 .card{display:block;overflow:hidden;border-radius:${t.radius === 'pill' ? '22px' : r};${boxCss}color:${fg};text-decoration:none;transition:transform .15s,opacity .15s}.card:active{transform:scale(.98);opacity:.85}
-.card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}.card>span:not(.ct):not(.cb){display:block;padding:14px 18px;font-weight:600;font-size:16px}
-.ph{opacity:.45;pointer-events:none}.ph-box{display:grid;place-items:center;aspect-ratio:16/9;border-radius:${t.radius === 'pill' ? '22px' : r};background:${soft};color:${mute};font-size:14px}.ph-box.short{aspect-ratio:auto;height:120px}.ph-box.sq{aspect-ratio:1}
+.card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}.card>span:not(.ct):not(.cb){display:block;padding:14px 18px;font-weight:500;font-size:17px}
+.ph{opacity:.45;pointer-events:none}.ph-box{display:grid;place-items:center;aspect-ratio:16/9;border-radius:${t.radius === 'pill' ? '22px' : r};background:${soft};color:${mute};font-size:13px}.ph-box.short{aspect-ratio:auto;height:120px}.ph-box.sq{aspect-ratio:1}
 .ph-card .ph-box{border-radius:0}
 .prod .ph-box{aspect-ratio:auto;border-radius:0;min-height:150px}
 .btn.row{justify-content:flex-start;text-align:left;gap:14px;min-height:64px;padding:10px 18px 10px 10px}.btn.row.bare{padding-left:20px}.btn.row .bt{flex:1;align-items:flex-start;font-weight:500}.tile{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:${t.radius === 'pill' ? '50%' : t.radius === 'sharp' ? '0' : t.radius === 'square' ? '4px' : '10px'};background:color-mix(in srgb,currentColor 8%,transparent);overflow:hidden}.tile img{width:100%;height:100%;object-fit:cover}.btn .ic.go{width:18px;height:18px;opacity:.6;transform:rotate(45deg)}
 .feat{${btnCss}}.feat .cb{display:grid;place-items:center;height:132px;background:color-mix(in srgb,currentColor 6%,transparent)}.feat .cb .ic{width:36px;height:36px}.feat .ct{display:flex;align-items:center;gap:12px;justify-content:flex-start;text-align:left;padding:16px 18px;font-weight:500}.feat .ct .bt{flex:1;align-items:flex-start}.feat .ct .ic.go{width:18px;height:18px;flex:none;opacity:.6;transform:rotate(45deg)}.feat .bt small{font-weight:400;font-size:13px;opacity:.7;margin-top:2px}
-.mnu{display:flex;flex-direction:column;text-align:left}.mnu h2{text-align:${t.align};margin:14px 0 4px}.mi{padding:12px 0;border-bottom:1px solid ${line}}.mi:last-child{border-bottom:0}.mn{display:flex;justify-content:space-between;align-items:baseline;gap:14px;font-weight:600}.mp{white-space:nowrap;font-variant-numeric:tabular-nums}.mi p{font-size:14px;color:${mute};margin-top:2px}
+.exp{display:flex;flex-direction:column;text-align:left}.exp h2{text-align:${t.align};margin:14px 0 4px}.xi{padding:12px 0;border-bottom:1px solid ${line}}.xi:last-child{border-bottom:0}.xr{display:flex;justify-content:space-between;align-items:baseline;gap:14px}.xt{font-weight:500}.xy{font-size:15px;color:${mute};white-space:nowrap;font-variant-numeric:tabular-nums}.xo{font-size:15px;color:${mute};margin-top:2px}.xn{font-size:15px;color:${mute};margin-top:6px}
+.mnu{display:flex;flex-direction:column;text-align:left}.mnu h2{text-align:${t.align};margin:14px 0 4px}.mi{padding:12px 0;border-bottom:1px solid ${line}}.mi:last-child{border-bottom:0}.mn{display:flex;justify-content:space-between;align-items:baseline;gap:14px;font-weight:600}.mp{white-space:nowrap;font-variant-numeric:tabular-nums}.mi p{font-size:15px;color:${mute};margin-top:2px}
 .gallery{display:grid;gap:8px}.gallery.g2{grid-template-columns:1fr 1fr}.gallery.g3{grid-template-columns:1fr 1fr 1fr}.gallery img{aspect-ratio:1}
 .galw{container-type:inline-size}.gallery.mas{grid-auto-flow:dense}.gallery.mas img{aspect-ratio:auto;height:100%}.gallery.mas.c1 img{height:auto}
 .gallery.mas.c2{grid-template-columns:1fr 1fr;grid-auto-rows:calc((100cqw - 8px) / 2)}.gallery.mas.c3{grid-template-columns:1fr 1fr 1fr;grid-auto-rows:calc((100cqw - 16px) / 3)}.gallery.mas .tall{grid-row:span 2}.gallery.mas .wide{grid-column:span 2}
@@ -428,6 +450,7 @@ function placeholder(b) {
       const ic = b.icon && b.icon !== 'none' && b.icon !== 'auto' && ICONS[b.icon] ? icon(b.icon) : '';
       return b.style === 'card' ? '<div class="b card feat ph">' + (ic ? '<span class="cb"' + tileStyle(b) + '>' + ic + '</span>' : '<div class="ph-box"><span>Picture</span></div>') + '<span class="ct">' + t + icon('go', 'ic go') + '</span></div>' : '<div class="b ph"><span class="btn row' + (ic ? '' : ' bare') + '">' + (ic ? '<span class="tile"' + tileStyle(b) + '>' + ic + '</span>' : '') + t + icon('go', 'ic go') + '</span></div>';
     }
+    case 'experience': return '<section class="b exp ph">' + (b.title ? '<h2>' + esc(str(b.title, 80)) + '</h2>' : '') + '<div class="xi"><div class="xr"><span class="xt">Role</span><span class="xy">2022 – now</span></div><p class="xo">Company</p></div></section>';
     case 'vcard': return '<div class="b ph"><span class="btn">' + icon('contact') + '<span class="bt"><span>' + esc(str(b.label, 60) || 'Save contact') + '</span></span></span></div>';
     case 'contact': return '<div class="b contact ph">' + ['phone', 'whatsapp', 'email', 'sms'].map((k) => '<span class="cico">' + icon(k) + '</span>').join('') + '</div>';
     case 'socials': {
@@ -476,14 +499,14 @@ export function renderPage(page, opts = {}) {
     + '<style>' + pageCss(page.theme) + '</style></head><body>' + pageBody(page, opts) + beacon + '</body></html>';
 }
 
-// A contact card (.vcf) from a Save contact block.
+// A contact card (.vcf) from a Contact card block.
 // Optional styling for Text and Heading blocks; nothing set = the page's normal look.
 // Headings are bold unless turned off; text is regular unless turned on.
 // Returns [the font's @font-face if it needs one, the style="" attribute].
 function textStyle(b, heading) {
   const F = PAGE_FONTS[b.font], st = [];
   if (F) st.push('font-family:' + (F.head || F.body));
-  const px = (heading ? { s: 16, l: 24, xl: 30 } : { s: 13, l: 18, xl: 22 })[b.size]; if (px) st.push('font-size:' + px + 'px');
+  const px = (heading ? { s: 17, l: 26, xl: 30 } : { s: 13, l: 17, xl: 19 })[b.size]; if (px) st.push('font-size:' + px + 'px');
   if (heading) { if (b.bold === false) st.push('font-weight:400'); else if (F) st.push('font-weight:' + (F.headWeight || 600)); }
   else if (b.bold === true) st.push('font-weight:700');
   if (b.italic === true) st.push('font-style:italic');

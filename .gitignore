@@ -56,3 +56,6 @@ src/secret.ts
 .netlify/
 backend/*.log
 backend/firebase-debug*.log
+
+# local auto-reload stamp (scripts/dev-reload.mjs)
+/landing/dev-stamp.txt
