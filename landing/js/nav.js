@@ -26,8 +26,12 @@ if (bar && links.length && icons) {
       nav.has-menu.open .menu-panel { display: block; }
       .menu-panel { position: absolute; left: 0; right: 0; top: 100%; background: #000; border-bottom: 0.5px solid var(--separator); padding: 6px 0 12px; }
       .menu-panel a { display: flex; align-items: center; min-height: 52px; font-size: 20px; font-weight: 500; letter-spacing: -0.3px; color: var(--secondary); text-decoration: none; border-bottom: 0.5px solid var(--separator); }
-      .menu-panel a:last-child { border-bottom: 0; }
+      .menu-panel .wrap > a:last-of-type { border-bottom: 0; }
       .menu-panel a:hover, .menu-panel a[aria-current] { color: var(--text); }
+      .menu-panel .menu-small { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 14px 0 4px; margin-top: 6px; border-top: 0.5px solid var(--separator); }
+      .menu-panel .menu-small a { min-height: 36px; font-size: 14px; font-weight: 400; letter-spacing: 0; border: 0; }
+      .menu-panel .menu-small .by { flex-basis: 100%; }
+      .menu-panel .menu-small .by b { color: var(--text); font-weight: 500; }
     }`;
   document.head.appendChild(css);
   const btn = document.createElement('button');
@@ -38,6 +42,11 @@ if (bar && links.length && icons) {
   panel.className = 'menu-panel'; panel.id = 'menu-panel';
   panel.innerHTML = '<div class="wrap" style="display:block;height:auto"></div>';
   links.forEach((a) => { const c = document.createElement('a'); c.href = a.getAttribute('href'); c.textContent = a.textContent.trim(); if (a.hasAttribute('aria-current')) c.setAttribute('aria-current', a.getAttribute('aria-current')); panel.firstChild.appendChild(c); });
+  // the footer's small links, under the main ones
+  const small = document.createElement('div'); small.className = 'menu-small';
+  [['https://3ambuilds.com', 'A product of 3AM Builds', 'by'], ['/about/', 'About'], ['/contact/', 'Contact'], ['/terms/', 'Terms'], ['/privacy/', 'Privacy'], ['/refunds/', 'Returns & refunds'], ['/shipping/', 'Shipping']]
+    .forEach(([h, t, c]) => { const a = document.createElement('a'); a.href = h; a.textContent = t; if (c) { a.className = c; a.innerHTML = 'A product of <b>&nbsp;3AM Builds</b>'; } if (location.pathname === h) a.setAttribute('aria-current', 'page'); small.appendChild(a); });
+  panel.firstChild.appendChild(small);
   bar.appendChild(panel);
   bar.classList.add('has-menu');
   const set = (on) => { bar.classList.toggle('open', on); btn.setAttribute('aria-expanded', String(on)); btn.setAttribute('aria-label', on ? 'Close menu' : 'Menu'); btn.innerHTML = on ? CLOSE : MENU; };
