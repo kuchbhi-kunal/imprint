@@ -507,7 +507,7 @@ $('search').addEventListener('input', () => { $('cust-chip').hidden = true; });
 /* ---------- imprint pages (admin, read only) ---------- */
 // Fetched from admin-pages (it adds each owner's sign-in email) each time the tab opens.
 let pages = null, pagesBusy = false;
-const PAGE_HOST = /^(localhost|127\.)/.test(location.hostname) ? 'http://ip.localhost:' + (location.port || 80) + '/' : 'https://ip.3ambuilds.com/';
+const PAGE_HOST = /^(localhost|127\.)/.test(location.hostname) ? 'http://tappy.localhost:' + (location.port || 80) + '/' : 'https://tappy.fyi/';
 async function loadPages(force) {
   if ((pages && !force) || pagesBusy) return;
   pagesBusy = true;

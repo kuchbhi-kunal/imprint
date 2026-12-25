@@ -1,16 +1,17 @@
 // imprint pages: turns a page (theme + a list of blocks) into HTML.
 // One file for both sides: the page function (backend/functions/page.mjs) uses it to serve
-// ip.3ambuilds.com/<name>, and the editor (/editor/) uses it for the live preview, so they always match.
+// tappy.fyi/<name>, and the editor (/editor/) uses it for the live preview, so they always match.
 // Everything people type is escaped, links are limited to safe kinds (web, mail, phone, SMS), and videos,
 // music and maps are rebuilt from an ID we pull out of the link, never embedded as given.
 
 // Pages live on their own short address; the shop stays on imprint.3ambuilds.com.
-export const PAGE_HOST = 'ip.3ambuilds.com';
+// (Until Dec 2026 pages were on ip.3ambuilds.com; that address now redirects here, see _redirects.)
+export const PAGE_HOST = 'tappy.fyi';
 // Pictures templates come with, served by the shop site (landing/media/pages/).
 export const STOCK_HOST = 'https://imprint.3ambuilds.com', STOCK_PATH = '/media/pages/';
 export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/; // 3–30: letters, numbers, hyphens (not at the ends)
 // Names that are site sections, files or likely future ones.
-export const RESERVED = new Set(('about account admin api app apps assets auth blog cart checkout contact css dashboard docs '
+export const RESERVED = new Set(('tappy about account admin api app apps assets auth blog cart checkout contact css dashboard docs '
   + 'download editor edit faq favicon fonts help home how-it-works imprint index js legal llms login logout new news '
   + 'order orders p page pages pay payment privacy refunds register reset robots search settings shipping shop signin '
   + 'signup sitemap soumyaeow static status store support team terms user users vendor video videos www 3am 3ambuilds netlify').split(' '));

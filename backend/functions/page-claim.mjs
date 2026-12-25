@@ -1,5 +1,5 @@
 // POST /.netlify/functions/page-claim   { name, check? }
-// Claims ip.3ambuilds.com/<name> for the signed-in account (one page per account; the address never changes).
+// Claims tappy.fyi/<name> for the signed-in account (one page per account; the address never changes).
 // With check: true it only says whether the name is free.
 import { db, userFrom, FieldValue } from './lib/firebase.mjs';
 import { json, fail, readJson, allowHere, clientIp } from './lib/http.mjs';
@@ -36,7 +36,7 @@ export default async (req, context) => {
     if (e.code !== 6 && !/ALREADY_EXISTS|already exists/i.test(e.message || '')) throw e;
     // Something already exists: say which (only on this rare path).
     const mine = await owners.doc(user.uid).get();
-    return json(200, { ok: false, error: mine.exists ? 'You already have a page: ip.3ambuilds.com/' + mine.data().slug : 'That name is taken.' });
+    return json(200, { ok: false, error: mine.exists ? 'You already have a page: tappy.fyi/' + mine.data().slug : 'That name is taken.' });
   }
   return json(200, { ok: true, slug });
 };

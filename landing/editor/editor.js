@@ -10,7 +10,7 @@ import { doc, getDoc, updateDoc, serverTimestamp, collection, query, where, getD
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js';
 
 const $ = (id) => document.getElementById(id);
-const SITE = 'ip.3ambuilds.com/';
+const SITE = 'tappy.fyi/';
 let user = null, page = null, imageOk = () => false, mine = () => false, open = null, snap = null; // snap: the open block as it was when opened (for Cancel)
 
 const views = ['loading', 'claim', 'editor'];

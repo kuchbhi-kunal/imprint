@@ -1,5 +1,5 @@
 // POST /.netlify/functions/admin-pages
-// Admins only. Lists every imprint page (ip.3ambuilds.com/<name>) with its owner's sign-in email, for the
+// Admins only. Lists every imprint page (tappy.fyi/<name>) with its owner's sign-in email, for the
 // Pages tab on /admin. Read only: nothing here changes a page.
 import { auth, db, userFrom } from './lib/firebase.mjs';
 import { json, fail } from './lib/http.mjs';

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>tappy.fyi · your page, one tap away</title>
+  <meta name="description" content="One page for your links, contact and socials at tappy.fyi/yourname. Share it with a tap of an imprint NFC card, or a QR." />
+  <meta name="theme-color" content="#000000" />
+  <link rel="canonical" href="https://tappy.fyi/" />
+  <meta property="og:title" content="tappy.fyi · your page, one tap away" />
+  <meta property="og:description" content="One page for your links, contact and socials. Share it with a tap." />
+  <meta property="og:image" content="https://imprint.3ambuilds.com/og.png" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/favicon.png" sizes="64x64" />
+  <link rel="preload" href="/fonts/SuisseIntl-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/SuisseIntl-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/css/site.css" />
+  <style>
+    /* The tappy.fyi home page (served at tappy.fyi/ from landing/tappy/, see _redirects). Shares the shop's look. */
+    .hero { display: grid; grid-template-columns: 1fr 280px; gap: 64px; align-items: center; padding-top: 72px; padding-bottom: 72px; }
+    .hero h1 { font-size: clamp(36px, 6vw, 56px); margin: 14px 0 16px; text-wrap: balance; }
+    .hero .lead { font-size: 19px; line-height: 1.45; color: var(--secondary); max-width: 30em; text-wrap: pretty; }
+    .claim { display: flex; gap: 10px; margin-top: 32px; max-width: 480px; }
+    .claim-row { flex: 1; min-width: 0; display: flex; align-items: center; background: var(--surface-2); border-radius: 27px; padding-left: 20px; border: 1px solid transparent; }
+    .claim-row:focus-within { border-color: rgba(255, 255, 255, 0.35); }
+    .claim-row span { color: var(--secondary); white-space: nowrap; font-size: 17px; }
+    .claim-row input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font-size: 17px; padding: 0 16px 0 1px; height: 52px; }
+    .claim .primary { width: auto; padding: 0 26px; flex: none; }
+    .claim-note { margin-top: 12px; }
+    .claim-note.err { color: var(--danger); }
+
+    /* The phone: the same device and sample page as the imprint pages section on the home page (index.html). */
+    .device {
+      position: relative; border-radius: 40px; padding: 3px;
+      background: linear-gradient(150deg, #8a8a8f 0%, #3c3c40 18%, #1d1d20 48%, #2e2e32 78%, #7a7a7f 100%);
+      box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.35), 0 0 0 0.5px #000, 0 60px 120px rgba(0, 0, 0, 0.75), 0 20px 40px rgba(0, 0, 0, 0.45);
+    }
+    .device::before, .device::after { content: ""; position: absolute; width: 3px; border-radius: 2px;
+      background: linear-gradient(90deg, #2a2a2d, #7d7d82 50%, #2a2a2d); }
+    .device::before { left: -2.5px; top: 104px; height: 22px; }
+    .device > .vol { position: absolute; left: -2.5px; width: 3px; border-radius: 2px; background: linear-gradient(90deg, #2a2a2d, #7d7d82 50%, #2a2a2d); }
+    .device > .vol.up { top: 146px; height: 40px; }
+    .device > .vol.down { top: 196px; height: 40px; }
+    .device::after { right: -2.5px; top: 160px; height: 64px; }
+    .device .glass { position: relative; height: 100%; border-radius: 37px; border: 7px solid #000; overflow: hidden; background: #000;
+      box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.06); }
+    .island { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); width: 68px; height: 20px; border-radius: 11px; background: #000; z-index: 8;
+      box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.09); }
+    .island::after { content: ""; position: absolute; right: 7px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #3b4a6b 0%, #141a28 55%, #050608 100%); box-shadow: 0 0 0 1px #0d0d10; }
+    .phone { width: 280px; margin: 0 auto; aspect-ratio: 71.5 / 149.6; }
+    .screen { height: 100%; background: #0a0a0a; display: flex; flex-direction: column; align-items: center; padding: 48px 18px 16px; text-align: center; }
+    .url-bar { font-size: 11px; color: var(--secondary); background: var(--surface); border-radius: 8px; padding: 5px 10px; margin-bottom: 22px; }
+    .avatar { width: 64px; height: 64px; border-radius: 32px; background: linear-gradient(145deg, #3a3a3c, #1c1c1e); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 22px; }
+    .screen h4 { font-size: 17px; font-weight: 600; margin-top: 12px; }
+    .screen .bio { font-size: 12px; color: var(--secondary); margin-top: 4px; }
+    .links { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 20px; text-align: left; }
+    .links div { height: 40px; border-radius: 12px; background: var(--surface); display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 13px; }
+    .links svg { width: 16px; height: 16px; flex: none; }
+    .screen .foot { margin-top: auto; display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--tertiary); font-weight: 600; }
+    .screen .foot svg { width: 8px; aspect-ratio: 362 / 462; height: auto; overflow: visible; }
+
+    .feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding-bottom: 72px; }
+    .feat { background: var(--surface); border-radius: 20px; padding: 24px; }
+    .feat b { display: block; font-size: 17px; font-weight: 600; margin-bottom: 6px; }
+    .feat span { font-size: 15px; color: var(--secondary); line-height: 1.45; }
+    .feat a { color: var(--text); }
+
+    footer.tf { border-top: 0.5px solid var(--separator); padding: 28px 0 40px; }
+    footer.tf .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--secondary); }
+    footer.tf a { color: var(--secondary); text-decoration: none; }
+    footer.tf a:hover, footer.tf b { color: var(--text); }
+    footer.tf b { font-weight: 500; }
+
+    @media (max-width: 820px) {
+      .hero { grid-template-columns: 1fr; gap: 48px; padding-top: 48px; padding-bottom: 56px; text-align: center; }
+      .hero .lead { margin: 0 auto; }
+      .claim { margin: 28px auto 0; flex-direction: column; }
+      .claim .primary { width: 100%; }
+      .feats { grid-template-columns: 1fr; padding-bottom: 56px; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="mark" viewBox="330 280 362 462" fill="none" stroke="currentColor" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M513 298H412Q348 298 348 362V650" />
+      <path d="M612 298Q675 306 675 368V660Q675 725 610 725H486Q420 725 420 660V572" />
+      <path d="M420 452V428Q420 380 466 380H566Q602 380 602 418V600Q602 642 560 642H526Q494 642 494 612V510" />
+      <rect x="456" y="478" width="70" height="56" rx="9" fill="currentColor" stroke="none" />
+    </symbol>
+  </svg>
+
+  <nav class="top">
+    <div class="wrap">
+      <a class="brand" href="https://imprint.3ambuilds.com/"><svg><use href="#mark" /></svg>imprint</a>
+      <div class="nav-right"><a class="ghost sm" href="https://imprint.3ambuilds.com/">Get a card</a></div>
+    </div>
+  </nav>
+
+  <main>
+    <section class="wrap hero">
+      <div>
+        <p class="eyebrow">imprint pages</p>
+        <h1>Your page, one tap away.</h1>
+        <p class="lead">Links, contact and socials on one page at tappy.fyi/yourname. Share it with a tap of your imprint card, or a QR code.</p>
+        <form class="claim" id="claim" novalidate>
+          <label class="claim-row"><span>tappy.fyi/</span><input id="name" name="name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="yourname" aria-label="Your page name" /></label>
+          <button class="primary" type="submit">Claim it</button>
+        </form>
+        <p class="note claim-note" id="note">Free. Takes a minute to set up.</p>
+      </div>
+      <div class="phone device" aria-hidden="true">
+        <span class="vol up"></span><span class="vol down"></span>
+        <div class="screen glass">
+          <div class="island"></div>
+          <div class="url-bar">tappy.fyi/ava</div>
+          <div class="avatar">A</div>
+          <h4>Ava Mehta</h4>
+          <div class="bio">Studio Lead · Mumbai</div>
+          <div class="links">
+            <div><i data-ic="website"></i>Portfolio</div>
+            <div><i data-ic="instagram"></i>Instagram</div>
+            <div><i data-ic="linkedin"></i>LinkedIn</div>
+            <div><i data-ic="phone"></i>Call me</div>
+          </div>
+          <div class="foot"><svg><use href="#mark" /></svg>imprint</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap feats">
+      <div class="feat"><b>Change it anytime</b><span>Edit your page whenever you like. The card in your pocket never needs rewriting.</span></div>
+      <div class="feat"><b>Opens on any phone</b><span>iPhone or Android, straight in the browser. Nobody needs an app to see it.</span></div>
+      <div class="feat"><b>Made for NFC cards</b><span>Write your link to an <a href="https://imprint.3ambuilds.com/">imprint card</a> and share it with a tap.</span></div>
+    </section>
+  </main>
+
+  <footer class="tf">
+    <div class="wrap">
+      <span>imprint, a product of <b>3AM Builds</b></span>
+      <span><a href="https://imprint.3ambuilds.com/terms/">Terms</a> · <a href="https://imprint.3ambuilds.com/privacy/">Privacy</a> · <a href="https://imprint.3ambuilds.com/contact/">Contact</a></span>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { icon, SLUG_RE, RESERVED } from '/js/page-render.js';
+    const SHOP = /^(localhost|127\.|tappy\.localhost|ip\.localhost)/.test(location.hostname) ? location.origin.replace(/\/\/(tappy|ip)\./, '//') : 'https://imprint.3ambuilds.com';
+
+    // Claim: hand the name to the editor, which signs people in and checks it's free.
+    const form = document.getElementById('claim'), input = document.getElementById('name'), note = document.getElementById('note');
+    const say = (text, bad) => { note.textContent = text; note.classList.toggle('err', !!bad); };
+    input.addEventListener('input', () => { input.value = input.value.toLowerCase().replace(/[^a-z0-9-]/g, ''); say('Free. Takes a minute to set up.'); });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = input.value.trim();
+      if (!name) { input.focus(); return; }
+      if (!SLUG_RE.test(name)) return say('Use 3 to 30 letters, numbers or hyphens (not at the start or end).', true);
+      if (RESERVED.has(name)) return say('That name isn’t available. Try another.', true);
+      location.href = SHOP + '/editor/?name=' + encodeURIComponent(name);
+    });
+
+    // Icons in the phone: the same Ionicons the pages use.
+    document.querySelectorAll('[data-ic]').forEach((el) => { el.outerHTML = icon(el.dataset.ic); });
+  </script>
+</body>
+</html>

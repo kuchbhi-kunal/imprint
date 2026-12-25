@@ -1,4 +1,9 @@
-# imprint pages live on ip.3ambuilds.com. On that domain, the home page and shop sections go to the shop.
+# imprint pages live on tappy.fyi/<name>. www goes to the bare domain.
+https://www.tappy.fyi/*  https://tappy.fyi/:splat  301!
+# The old pages address, already written on NFC cards. Once https://tappy.fyi works, replace this block with
+#   https://ip.3ambuilds.com/*  https://tappy.fyi/:splat  301!
+# (and set IP_FORWARD in backend/functions/page.mjs), so every old link moves to tappy.fyi. Keep that forever.
+# Until then ip.3ambuilds.com works as before: its home and shop sections go to the shop.
 https://ip.3ambuilds.com/  https://imprint.3ambuilds.com/  301!
 https://ip.3ambuilds.com/about/*  https://imprint.3ambuilds.com/about/:splat  301!
 https://ip.3ambuilds.com/account/*  https://imprint.3ambuilds.com/account/:splat  301!
@@ -13,12 +18,31 @@ https://ip.3ambuilds.com/refunds/*  https://imprint.3ambuilds.com/refunds/:splat
 https://ip.3ambuilds.com/reset/*  https://imprint.3ambuilds.com/reset/:splat  301!
 https://ip.3ambuilds.com/shipping/*  https://imprint.3ambuilds.com/shipping/:splat  301!
 https://ip.3ambuilds.com/terms/*  https://imprint.3ambuilds.com/terms/:splat  301!
-
-# Hand-made pages we host on ip.3ambuilds.com (files in landing/<name>/). Their names are also in RESERVED in js/page-render.js.
 https://ip.3ambuilds.com/soumyaeow   /soumyaeow/index.html  200!
-# They exist only on ip, so on imprint.3ambuilds.com they're a plain 404.
+
+# On tappy.fyi the home page is the tappy landing (landing/tappy/), and shop sections go to the shop.
+https://tappy.fyi/  /tappy/index.html  200!
+https://tappy.fyi/about/*  https://imprint.3ambuilds.com/about/:splat  301!
+https://tappy.fyi/account/*  https://imprint.3ambuilds.com/account/:splat  301!
+https://tappy.fyi/admin/*  https://imprint.3ambuilds.com/admin/:splat  301!
+https://tappy.fyi/app/*  https://imprint.3ambuilds.com/app/:splat  301!
+https://tappy.fyi/cart/*  https://imprint.3ambuilds.com/cart/:splat  301!
+https://tappy.fyi/contact/*  https://imprint.3ambuilds.com/contact/:splat  301!
+https://tappy.fyi/editor/*  https://imprint.3ambuilds.com/editor/:splat  301!
+https://tappy.fyi/order/*  https://imprint.3ambuilds.com/order/:splat  301!
+https://tappy.fyi/privacy/*  https://imprint.3ambuilds.com/privacy/:splat  301!
+https://tappy.fyi/refunds/*  https://imprint.3ambuilds.com/refunds/:splat  301!
+https://tappy.fyi/reset/*  https://imprint.3ambuilds.com/reset/:splat  301!
+https://tappy.fyi/shipping/*  https://imprint.3ambuilds.com/shipping/:splat  301!
+https://tappy.fyi/terms/*  https://imprint.3ambuilds.com/terms/:splat  301!
+
+# Hand-made pages we host on tappy.fyi (files in landing/<name>/). Their names are also in RESERVED in js/page-render.js.
+https://tappy.fyi/soumyaeow   /soumyaeow/index.html  200!
+# They and the tappy landing exist only on tappy.fyi, so on imprint.3ambuilds.com they're a plain 404.
 https://imprint.3ambuilds.com/soumyaeow    /404.html  404!
 https://imprint.3ambuilds.com/soumyaeow/*  /404.html  404!
+https://imprint.3ambuilds.com/tappy    /404.html  404!
+https://imprint.3ambuilds.com/tappy/*  /404.html  404!
 
 /how-it-works  /?watch  302
 /how-it-works/  /?watch  302
