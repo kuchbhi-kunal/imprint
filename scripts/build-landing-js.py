@@ -9,10 +9,13 @@
 2. Adds <link rel="modulepreload"> tags to each page, so every module script a page
    needs downloads at once, instead of one after another (nav.js -> cart.js -> config.js).
    The tags sit between the modulepreload markers in <head>; the script rewrites them.
+3. Stops the deploy if landing/imprint.apk is the "imprint admin" app. Only the public app goes
+   on the website.
 """
 import os
 import re
 import sys
+import zipfile
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'landing')
 HOME_PARTS = ['js/icons.js', 'vendor/qrcode/qrcode.js', 'js/card-render.js', 'js/delivery.js', 'js/motion.js']
@@ -73,7 +76,26 @@ def preload_pages():
     return changed
 
 
+ADMIN_MARK = 'com.example.nfcwriter.admin'
+
+
+def check_apk(path=os.path.join(ROOT, 'imprint.apk')):
+    """The website only ever serves the public imprint app. Refuse to go on if landing/imprint.apk
+    is the separate "imprint admin" app (APP_VARIANT=admin), which must never be published."""
+    if not os.path.exists(path):
+        return
+    with zipfile.ZipFile(path) as z:
+        blob = z.read('AndroidManifest.xml') + z.read('resources.arsc')
+    if any(m in blob for m in (ADMIN_MARK.encode('utf-8'), ADMIN_MARK.encode('utf-16-le'))):
+        sys.exit('STOP: landing/imprint.apk is the imprint ADMIN app. Rebuild the public app '
+                 '(prebuild without APP_VARIANT) before deploying.')
+    print('apk ok: public imprint app')
+
+
 if __name__ == '__main__':
+    check_apk(sys.argv[2] if len(sys.argv) > 2 and sys.argv[1] == '--check-apk' else os.path.join(ROOT, 'imprint.apk'))
+    if len(sys.argv) > 1 and sys.argv[1] == '--check-apk':
+        sys.exit(0)
     build_home()
     print('built js/home.js')
     for p in preload_pages():

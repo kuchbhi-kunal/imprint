@@ -87,7 +87,7 @@ function Main() {
   const [kind, setKind] = useState<RecordKind>('url');
   const [values, setValues] = useState<FormValues>({});
   const [protect, setProtect] = useState(false);
-  const [instantOpen, setInstantOpen] = useState(true); // on by default: links open straight away on Android
+  const [instantOpen, setInstantOpen] = useState(false); // off by default: on some phones it opens Chrome without the link
   const [password, setPassword] = useState('');
   // Admin bulk mode: keep the typed details after each write (in memory only, so it resets when the app closes).
   const [bulk, setBulk] = useState(false);
