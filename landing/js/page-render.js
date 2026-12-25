@@ -332,7 +332,9 @@ function block(b, page, opts) {
     }
     case 'music': {
       const m = musicEmbed(b.url);
-      return m ? '<div class="b embed music' + (m.tall ? ' tall' : '') + '"><iframe src="' + esc(m.src) + '" title="Spotify" loading="lazy" allow="encrypted-media; fullscreen"></iframe></div>' : '';
+      // size: s = Spotify's compact 80px player, m = 152px, l = 352px. Unset: 152 for songs, 352 for albums/playlists.
+      const msz = ['s', 'm', 'l'].includes(b.size) ? b.size : m.tall ? 'l' : 'm';
+      return m ? '<div class="b embed music ms-' + msz + '"><iframe src="' + esc(m.src) + '" title="Spotify" loading="lazy" allow="encrypted-media; fullscreen"></iframe></div>' : '';
     }
     case 'map': {
       const a = str(b.address, 300).trim();
@@ -421,7 +423,7 @@ h2{font-size:19px;font-weight:600;letter-spacing:-.01em;line-height:1.2;margin-t
 .embed{border-radius:${t.radius === 'pill' ? '22px' : r};overflow:hidden;background:${soft}}
 .embed iframe{display:block;width:100%;border:0}
 .video iframe{aspect-ratio:16/9;height:auto}
-.music iframe{height:152px}.music.tall iframe{height:352px}
+.music.ms-s iframe{height:80px}.music.ms-m iframe{height:152px}.music.ms-l iframe{height:352px}
 .map{display:flex;flex-direction:column;gap:8px}
 .map iframe{outline-offset:0 !important;width:100%;height:200px;border:0;border-radius:${t.radius === 'pill' ? '22px' : r};${boxCss}filter:${light ? 'none' : 'grayscale(.2)'}}
 hr{border:0;height:1px;background:${line};margin:10px 0;border-radius:2px}

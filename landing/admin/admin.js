@@ -33,7 +33,7 @@ const logAct = (action, text, orderId) => addDoc(collection(db, 'logs'), logData
 /* ---------- access ---------- */
 function screen(name) {
   ['loading', 'signin', 'noaccess'].forEach((s) => ($(s).hidden = s !== name));
-  ['overview', 'orders', 'customers', 'activity'].forEach((t) => ($('tab-' + t).hidden = name !== 'app' || t !== tab));
+  ['overview', 'orders', 'customers', 'pages', 'activity'].forEach((t) => ($('tab-' + t).hidden = name !== 'app' || t !== tab));
   $('tabs').hidden = name !== 'app';
   // Members only get the Orders tab.
   $('tabs').querySelectorAll('button').forEach((b) => (b.hidden = role === 'member' && b.dataset.tab !== 'orders'));
@@ -230,8 +230,9 @@ addEventListener('resize', () => { if (tab === 'overview' && isAdminRole()) pain
 function setTab(t) {
   tab = t;
   $('tabs').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === t));
-  ['overview', 'orders', 'customers', 'activity'].forEach((x) => ($('tab-' + x).hidden = x !== t));
+  ['overview', 'orders', 'customers', 'pages', 'activity'].forEach((x) => ($('tab-' + x).hidden = x !== t));
   if (t === 'overview') paintOverview();
+  if (t === 'pages') loadPages(true);
 }
 $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setTab(b.dataset.tab); });
 function setFilter(f) {
@@ -502,6 +503,35 @@ $('cust-table').addEventListener('click', (e) => {
 });
 $('cust-chip-x').addEventListener('click', () => { $('search').value = ''; $('cust-chip').hidden = true; paintOrders(); });
 $('search').addEventListener('input', () => { $('cust-chip').hidden = true; });
+
+/* ---------- imprint pages (admin, read only) ---------- */
+// Fetched from admin-pages (it adds each owner's sign-in email) each time the tab opens.
+let pages = null, pagesBusy = false;
+const PAGE_HOST = /^(localhost|127\.)/.test(location.hostname) ? 'http://ip.localhost:' + (location.port || 80) + '/' : 'https://ip.3ambuilds.com/';
+async function loadPages(force) {
+  if ((pages && !force) || pagesBusy) return;
+  pagesBusy = true;
+  if (!pages) { $('pages-empty').textContent = 'Loading…'; $('pages-empty').hidden = false; }
+  try { pages = (await api('admin-pages', {})).pages || []; paintPages(); }
+  catch (e) { console.error(e); if (!pages) $('pages-empty').textContent = 'Couldn’t load pages. ' + (e.message || ''); }
+  pagesBusy = false;
+}
+function paintPages() {
+  if (!pages) return;
+  const q = $('psearch').value.trim().toLowerCase();
+  const list = pages.filter((p) => !q || (p.slug + ' ' + p.owner).toLowerCase().includes(q))
+    .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+  const live = pages.filter((p) => p.published).length;
+  $('pages-count').textContent = pages.length ? `${pages.length} · ${live} live` : '';
+  $('pages-table').querySelector('tbody').innerHTML = list.map((p) => `<tr>
+      <td><a class="link" href="${PAGE_HOST + encodeURIComponent(p.slug)}" target="_blank" rel="noopener">${esc(p.slug)}</a></td>
+      <td><span class="pill ${p.published ? 'delivered' : 'pending_payment'}">${p.published ? 'Live' : 'Draft'}</span></td>
+      <td>${esc(p.owner || '—')}</td><td class="r">${p.blocks}</td>
+      <td>${p.createdAt ? fmtDate(new Date(p.createdAt)) : ''}</td><td>${p.updatedAt ? fmtDate(new Date(p.updatedAt), true) : ''}</td></tr>`).join('');
+  $('pages-empty').textContent = pages.length ? 'No pages match.' : 'No pages yet.';
+  $('pages-empty').hidden = list.length > 0;
+}
+$('psearch').addEventListener('input', paintPages);
 
 /* ---------- settings (admin): promo codes and members ---------- */
 let setUnsubs = null;

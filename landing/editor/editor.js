@@ -148,7 +148,7 @@ const FIELDS = {
   image: [['src', 'image', 'Image'], ['shape', 'seg', 'Shape', [['', 'Original'], ['rect', 'Rectangle'], ['square', 'Square']]], ['caption', 'text', 'Caption (optional)', 'Shown under the image'], ['capAlign', 'seg', 'Caption alignment', [['', 'Auto'], ['left', 'Left'], ['center', 'Centre'], ['right', 'Right']]], ['alt', 'text', 'Describe the image (for screen readers)'], ['link', 'url', 'Link when tapped (optional)', 'example.com']],
   imglink: [['src', 'image', 'Image'], ['url', 'url', 'Link', 'example.com'], ['label', 'text', 'Title (optional)', 'My latest project']],
   video: [['url', 'url', 'YouTube or Vimeo link', 'youtube.com/watch?v=…']],
-  music: [['url', 'url', 'Spotify link', 'open.spotify.com/track/…']],
+  music: [['url', 'url', 'Spotify link', 'open.spotify.com/track/…'], ['size', 'seg', 'Size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]]],
   map: [['address', 'text', 'Address', 'Gateway of India, Mumbai'], ['label', 'text', 'Button text', 'Get directions'], ['embed', 'toggle', 'Show a map']],
   divider: [['size', 'seg', 'Thickness', [['thin', 'Thin'], ['medium', 'Medium'], ['thick', 'Thick']]], ['color', 'color', 'Colour']],
   spacer: [['size', 'seg', 'Size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]]],
@@ -224,7 +224,7 @@ function field(b, [key, kind, label, extra], refresh) {
     t.oninput = () => { b[key] = t.value; changed(); sum(); }; wrap.appendChild(t);
   } else if (kind === 'seg') {
     const s = document.createElement('div'); s.className = 'seg';
-    extra.forEach(([v, l]) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = l; x.setAttribute('aria-pressed', String((b[key] || (BLOCK_TYPES[b.type].make() || {})[key] || extra[0][0]) === v)); x.onclick = () => { b[key] = v; s.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === x))); changed(); const th = wrap.parentNode && wrap.parentNode.querySelector('.imgpick .th'); if (key === 'shape' && th) th.classList.toggle('round', v !== 'square'); }; s.appendChild(x); });
+    extra.forEach(([v, l]) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = l; x.setAttribute('aria-pressed', String((b[key] || (b.type === 'music' && key === 'size' ? (musicEmbed(b.url)?.tall ? 'l' : 'm') : '') || (BLOCK_TYPES[b.type].make() || {})[key] || extra[0][0]) === v)); x.onclick = () => { b[key] = v; s.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === x))); changed(); const th = wrap.parentNode && wrap.parentNode.querySelector('.imgpick .th'); if (key === 'shape' && th) th.classList.toggle('round', v !== 'square'); }; s.appendChild(x); });
     const w = document.createElement('div'); w.appendChild(s); wrap.appendChild(w); requestAnimationFrame(() => window.imprintSeg && window.imprintSeg(s));
   } else if (kind === 'select') {
     const sel = document.createElement('select'); sel.className = 'input';
