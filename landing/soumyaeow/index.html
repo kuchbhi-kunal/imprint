@@ -245,6 +245,14 @@
     .btn svg { width: 20px; height: 20px; }
     .btn.primary { min-height: 46px; font-size: 16px; }
   }
+  /* same "imprint by 3AM Builds" footer as every other tappy page */
+  @font-face { font-family: "Suisse Intl"; src: url(/fonts/SuisseIntl-Regular.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Suisse Intl"; src: url(/fonts/SuisseIntl-SemiBold.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+  .ip-foot { flex: none; text-align: center; padding: 8px 20px 0; font-family: "Suisse Intl", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+  .ip-foot a { text-decoration: none; color: var(--ink); display: inline-flex; align-items: center; gap: 7px; padding: 12px 4px; opacity: .75; }
+  .ip-foot a:hover { opacity: 1; }
+  .ip-foot .by { font-weight: 400; opacity: .7; margin-left: -1px; }
+  .ip-foot svg { width: 14px; height: 17.5px; flex: none; }
 </style>
 </head>
 <body>
@@ -312,8 +320,7 @@
   <nav class="links" id="links" aria-label="contact and socials"></nav>
  </div>
 
-  <imprint-footer></imprint-footer>
-  <script src="https://imprint.3ambuilds.com/footer.js" defer></script>
+  <footer class="ip-foot"><a href="https://imprint.3ambuilds.com/?ref=page" aria-label="imprint by 3AM Builds"><svg viewBox="330 280 362 462" fill="none" stroke="currentColor" stroke-width="40" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M513 298H412Q348 298 348 362V650"/><path d="M612 298Q675 306 675 368V660Q675 725 610 725H486Q420 725 420 660V572"/><path d="M420 452V428Q420 380 466 380H566Q602 380 602 418V600Q602 642 560 642H526Q494 642 494 612V510"/><rect x="456" y="478" width="70" height="56" rx="9" fill="currentColor" stroke="none"/></svg>imprint<span class="by">by 3AM Builds</span></a></footer>
 </main>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
