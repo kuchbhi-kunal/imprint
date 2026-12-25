@@ -1,6 +1,7 @@
 // POST /.netlify/functions/page-claim   { name, check? }
 // Claims tappy.fyi/<name> for the signed-in account (one page per account; the address never changes).
-// With check: true it only says whether the name is free.
+// With check: true it only says whether the name is free. That works signed out too (the tappy.fyi landing page),
+// limited per IP address.
 import { db, userFrom, FieldValue } from './lib/firebase.mjs';
 import { json, fail, readJson, allowHere, clientIp } from './lib/http.mjs';
 import { slugProblem, newBlock } from '../../landing/js/page-render.js';
@@ -10,14 +11,15 @@ export default async (req, context) => {
   const body = (await readJson(req)) || {};
   // Sent when the claim screen opens: starts the function and its database connection early.
   if (body.warm) { await db().collection('pages').doc('_warm').get().catch(() => {}); return new Response(null, { status: 204 }); }
-  const user = await userFrom(req);
-  if (!user || user.firebase?.sign_in_provider === 'anonymous') return fail(401, 'Sign in to create your page.');
   const { name, check } = body;
+  const user = await userFrom(req);
+  const signedIn = user && user.firebase?.sign_in_provider !== 'anonymous';
+  if (!signedIn && !check) return fail(401, 'Sign in to create your page.');
   const slug = String(name || '').trim().toLowerCase();
   const problem = slugProblem(slug);
   if (problem) return json(200, { ok: false, error: problem });
   // In-memory limit: a database-backed one would add three slow round trips to every keystroke check.
-  if (!allowHere('page-claim|' + (check ? 'c|' : '') + user.uid + '|' + clientIp(req, context), check ? 120 : 10, 600)) return fail(429, 'Too many tries. Please wait a few minutes.');
+  if (!allowHere('page-claim|' + (check ? 'c|' : '') + (signedIn ? user.uid : 'anon') + '|' + clientIp(req, context), check ? (signedIn ? 120 : 40) : 10, 600)) return fail(429, 'Too many tries. Please wait a few minutes.');
 
   const pages = db().collection('pages'), owners = db().collection('pageOwners');
   if (check) {

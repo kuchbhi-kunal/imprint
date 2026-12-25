@@ -25,9 +25,11 @@
     .claim-row:focus-within { border-color: rgba(255, 255, 255, 0.35); }
     .claim-row span { color: var(--secondary); white-space: nowrap; font-size: 17px; }
     .claim-row input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font-size: 17px; padding: 0 16px 0 1px; height: 52px; }
-    .claim .primary { width: auto; padding: 0 26px; flex: none; }
+    /* Fixed width, so the name box doesn't jump when "Check availability" becomes "Claim it". */
+    .claim .primary { width: 214px; padding: 0 20px; flex: none; }
     .claim-note { margin-top: 12px; }
     .claim-note.err { color: var(--danger); }
+    .claim-note.ok { color: var(--success); }
 
     /* The phone: the same device and sample page as the imprint pages section on the home page (index.html). */
     .device {
@@ -66,11 +68,15 @@
     .feat span { font-size: 15px; color: var(--secondary); line-height: 1.45; }
     .feat a { color: var(--text); }
 
-    footer.tf { border-top: 0.5px solid var(--separator); padding: 28px 0 40px; }
-    footer.tf .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--secondary); }
-    footer.tf a { color: var(--secondary); text-decoration: none; }
-    footer.tf a:hover, footer.tf b { color: var(--text); }
-    footer.tf b { font-weight: 500; }
+    /* Footer: the same as the shop's home page (index.html), with links to imprint.3ambuilds.com. */
+    footer { padding: 48px 0 calc(40px + env(safe-area-inset-bottom)); text-align: center; font-size: 13px; color: var(--tertiary); }
+    footer a { color: var(--secondary); text-decoration: none; }
+    footer a:hover { color: var(--text); }
+    footer .legal-links { margin-top: 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 0; }
+    footer .legal-links a { color: var(--tertiary); margin: 0 8px; font-size: 12px; }
+    footer .legal-links a:hover { color: var(--text); }
+    /* site.css spaces legal links out for taps on small screens; the home page doesn't, so match it. */
+    @media (max-width: 820px) { footer .legal-links { margin-top: 12px; gap: 6px 0; } footer .legal-links a { padding: 0; margin: 0 8px; font-size: 12px; } }
 
     @media (max-width: 820px) {
       .hero { grid-template-columns: 1fr; gap: 48px; padding-top: 48px; padding-bottom: 56px; text-align: center; }
@@ -106,7 +112,7 @@
         <p class="lead">Links, contact and socials on one page at tappy.fyi/yourname. Share it with a tap of your imprint card, or a QR code.</p>
         <form class="claim" id="claim" novalidate>
           <label class="claim-row"><span>tappy.fyi/</span><input id="name" name="name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="yourname" aria-label="Your page name" /></label>
-          <button class="primary" type="submit">Claim it</button>
+          <button class="primary" type="submit" id="go">Check availability</button>
         </form>
         <p class="note claim-note" id="note">Free. Takes a minute to set up.</p>
       </div>
@@ -136,28 +142,38 @@
     </section>
   </main>
 
-  <footer class="tf">
-    <div class="wrap">
-      <span>imprint, a product of <b>3AM Builds</b></span>
-      <span><a href="https://imprint.3ambuilds.com/terms/">Terms</a> · <a href="https://imprint.3ambuilds.com/privacy/">Privacy</a> · <a href="https://imprint.3ambuilds.com/contact/">Contact</a></span>
-    </div>
-  </footer>
+  <footer>A product of <a href="https://3ambuilds.com">3AM Builds</a>
+    <div class="legal-links"><a href="https://imprint.3ambuilds.com/about/">About</a><a href="https://imprint.3ambuilds.com/contact/">Contact</a><a href="https://imprint.3ambuilds.com/terms/">Terms</a><a href="https://imprint.3ambuilds.com/privacy/">Privacy</a><a href="https://imprint.3ambuilds.com/refunds/">Returns &amp; refunds</a><a href="https://imprint.3ambuilds.com/shipping/">Shipping</a></div></footer>
 
   <script type="module">
     import { icon, SLUG_RE, RESERVED } from '/js/page-render.js';
     const SHOP = /^(localhost|127\.|tappy\.localhost|ip\.localhost)/.test(location.hostname) ? location.origin.replace(/\/\/(tappy|ip)\./, '//') : 'https://imprint.3ambuilds.com';
 
-    // Claim: hand the name to the editor, which signs people in and checks it's free.
-    const form = document.getElementById('claim'), input = document.getElementById('name'), note = document.getElementById('note');
-    const say = (text, bad) => { note.textContent = text; note.classList.toggle('err', !!bad); };
-    input.addEventListener('input', () => { input.value = input.value.toLowerCase().replace(/[^a-z0-9-]/g, ''); say('Free. Takes a minute to set up.'); });
-    form.addEventListener('submit', (e) => {
+    // Two steps: "Check availability" asks the server; if the name is free the button becomes "Claim it",
+    // which hands the name to the editor (it signs people in and claims it). Editing the name starts over.
+    const form = document.getElementById('claim'), input = document.getElementById('name'), note = document.getElementById('note'), go = document.getElementById('go');
+    const NOTE = 'Free. Takes a minute to set up.';
+    let free = '';
+    const say = (text, bad, ok) => { note.textContent = text; note.classList.toggle('err', !!bad); note.classList.toggle('ok', !!ok); };
+    const reset = () => { free = ''; go.textContent = 'Check availability'; };
+    input.addEventListener('input', () => { input.value = input.value.toLowerCase().replace(/[^a-z0-9-]/g, ''); reset(); say(NOTE); });
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const name = input.value.trim();
       if (!name) { input.focus(); return; }
+      if (free && free === name) { location.href = SHOP + '/editor/?name=' + encodeURIComponent(name); return; }
       if (!SLUG_RE.test(name)) return say('Use 3 to 30 letters, numbers or hyphens (not at the start or end).', true);
       if (RESERVED.has(name)) return say('That name isn’t available. Try another.', true);
-      location.href = SHOP + '/editor/?name=' + encodeURIComponent(name);
+      go.disabled = true; go.classList.add('loading');
+      try {
+        const r = await fetch('/.netlify/functions/page-claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, check: true }) });
+        const d = await r.json().catch(() => ({}));
+        if (input.value.trim() !== name) return; // changed while we were checking
+        if (!r.ok) say(d.error || 'Couldn’t check right now. Please try again.', true);
+        else if (d.ok) { free = name; go.textContent = 'Claim it'; say('tappy.fyi/' + name + ' is available.', false, true); }
+        else say(d.error || 'That name is taken.', true);
+      } catch (_) { say('Couldn’t check right now. Please try again.', true); }
+      finally { go.disabled = false; go.classList.remove('loading'); }
     });
 
     // Icons in the phone: the same Ionicons the pages use.
