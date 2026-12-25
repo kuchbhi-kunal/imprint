@@ -327,8 +327,10 @@ function block(b, page, opts) {
       return mas ? '<div class="b galw">' + grid + '</div>' : grid.replace('<div class="gallery', '<div class="b gallery');
     }
     case 'video': {
-      const src = videoEmbed(b.url);
-      return src ? '<div class="b embed video"><iframe src="' + esc(src) + '" title="Video" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>' : '';
+      let src = videoEmbed(b.url);
+      // Autoplay: browsers only allow it muted, so it starts silent and the visitor taps for sound.
+      if (src && b.autoplay === true) src += /vimeo/.test(src) ? '?autoplay=1&muted=1&playsinline=1' : '?autoplay=1&mute=1&playsinline=1';
+      return src ? '<div class="b embed video"><iframe src="' + esc(src) + '" title="Video" loading="lazy" allow="autoplay; accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>' : '';
     }
     case 'music': {
       const m = musicEmbed(b.url);

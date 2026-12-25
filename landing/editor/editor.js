@@ -147,7 +147,7 @@ const FIELDS = {
   product: [['src', 'image', 'Picture'], ['name', 'text', 'Product name', 'Linen shirt'], ['sub', 'text', 'Subtitle (optional)', 'Handmade in Jaipur'], ['price', 'text', 'Price (optional)', '₹1,499'], ['desc', 'area', 'Description (optional)'], ['btn', 'text', 'Button text', 'Buy now'], ['url', 'url', 'Button link (optional)', 'example.com/shop']],
   image: [['src', 'image', 'Image'], ['shape', 'seg', 'Shape', [['', 'Original'], ['rect', 'Rectangle'], ['square', 'Square']]], ['caption', 'text', 'Caption (optional)', 'Shown under the image'], ['capAlign', 'seg', 'Caption alignment', [['', 'Auto'], ['left', 'Left'], ['center', 'Centre'], ['right', 'Right']]], ['alt', 'text', 'Describe the image (for screen readers)'], ['link', 'url', 'Link when tapped (optional)', 'example.com']],
   imglink: [['src', 'image', 'Image'], ['url', 'url', 'Link', 'example.com'], ['label', 'text', 'Title (optional)', 'My latest project']],
-  video: [['url', 'url', 'YouTube or Vimeo link', 'youtube.com/watch?v=…']],
+  video: [['url', 'url', 'YouTube or Vimeo link', 'youtube.com/watch?v=…'], ['autoplay', 'toggle', 'Autoplay (starts muted)', false]],
   music: [['url', 'url', 'Spotify link', 'open.spotify.com/track/…'], ['size', 'seg', 'Size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]]],
   map: [['address', 'text', 'Address', 'Gateway of India, Mumbai'], ['label', 'text', 'Button text', 'Get directions'], ['embed', 'toggle', 'Show a map']],
   divider: [['size', 'seg', 'Thickness', [['thin', 'Thin'], ['medium', 'Medium'], ['thick', 'Thick']]], ['color', 'color', 'Colour']],
@@ -679,6 +679,20 @@ function drawDesign() {
 }
 
 /* ---------- share ---------- */
+
+// A print-ready PNG: black on white, 1200px, with the standard 4-module quiet zone so it scans when printed.
+function downloadQr(url, slug) {
+  const q = window.qrcode(0, 'M'); q.addData(url); q.make();
+  const n = q.getModuleCount(), quiet = 4, cell = Math.floor(1200 / (n + quiet * 2)), size = cell * (n + quiet * 2);
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, size, size); x.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect((k + quiet) * cell, (r + quiet) * cell, cell, cell);
+  c.toBlob((blob) => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'imprint-' + slug + '-qr.png';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }, 'image/png');
+}
+
 async function drawStats() {
   const box = $('tab-stats');
   const url = 'https://' + SITE + page.slug;
@@ -686,9 +700,10 @@ async function drawStats() {
   try { const q = window.qrcode(0, 'M'); q.addData(url); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (_) {}
   box.innerHTML = '<div class="share"><div class="qr">' + qr + '</div><h3>' + esc(SITE + page.slug) + '</h3>'
     + '<p class="note">Write this link to your card with the imprint app.</p>'
-    + '<div class="acts"><button class="ghost sm" type="button" id="copy">Copy link</button><a class="ghost sm" href="/app/">Get the app</a></div></div>'
+    + '<div class="acts"><button class="ghost sm" type="button" id="copy">Copy link</button>' + (qr ? '<button class="ghost sm" type="button" id="dlqr">Download QR</button>' : '') + '<a class="ghost sm" href="/app/">Get the app</a></div></div>'
     + '<div class="group visits"><div class="row"><span>Visits, last 30 days</span><b id="st-30">…</b></div></div>'
     + (page.published ? '' : '<p class="note draft-note">Publish your page so people can open it.</p>');
+  if ($('dlqr')) $('dlqr').onclick = () => downloadQr(url, page.slug);
   $('copy').onclick = async () => { try { await navigator.clipboard.writeText(url); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy link'; }, 1500); } catch (_) {} };
   const since = new Date(Date.now() + 5.5 * 3600e3 - 29 * 864e5).toISOString().slice(0, 10);
   let n = 0;
