@@ -434,6 +434,7 @@ hr{border:0;height:1px;background:${line};margin:10px 0;border-radius:2px}
 .empty{color:${mute};text-align:center;padding:80px 0;font-size:15px}
 h1,h2,h3{font-family:${F.head || font}${F.headWeight ? ';font-weight:' + F.headWeight : ''}}
 ${F.bodyWeight ? 'main{font-weight:' + F.bodyWeight + '}' : ''}
+.ip-edit{position:fixed;z-index:20;top:max(12px,env(safe-area-inset-top));right:12px;display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:999px;background:rgba(0,0,0,.78);color:#fff;font:600 14px/1 ${SUISSE};text-decoration:none;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 0 0 .5px rgba(255,255,255,.18),0 4px 16px rgba(0,0,0,.18)}
 footer{text-align:center;padding:8px 20px calc(12px + env(safe-area-inset-bottom));font-family:${SUISSE};font-size:17px;font-weight:600;letter-spacing:-.01em}
 footer a{text-decoration:none;color:${fg};display:inline-flex;align-items:center;gap:7px;padding:12px 4px;opacity:.75}
 footer a:hover{opacity:1}
@@ -493,7 +494,7 @@ export function renderPage(page, opts = {}) {
   const m = pageMeta(page);
   const url = 'https://' + PAGE_HOST + '/' + page.slug;
   const t = cleanTheme(page.theme);
-  const beacon = opts.live ? `<script>(function(){var s=${JSON.stringify(page.slug)},k="iv-"+s,send=function(o){o.slug=s;try{navigator.sendBeacon("/.netlify/functions/page-hit",JSON.stringify(o))}catch(e){}};try{if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,"1");send({kind:"view"})}}catch(e){send({kind:"view"})}document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("[data-b]");if(a)send({kind:"click",b:a.getAttribute("data-b")})},true)})()</script>` : '';
+  const beacon = opts.live ? `<script>(function(){var s=${JSON.stringify(page.slug)},k="iv-"+s,send=function(o){o.slug=s;try{navigator.sendBeacon("/.netlify/functions/page-hit",JSON.stringify(o))}catch(e){}};try{if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,"1");send({kind:"view"})}}catch(e){send({kind:"view"})}document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("[data-b]");if(a)send({kind:"click",b:a.getAttribute("data-b")})},true);var mine=false;try{if(location.hash==="#mine"){localStorage.setItem("tappy-mine",s);history.replaceState(null,"",location.pathname+location.search)}mine=localStorage.getItem("tappy-mine")===s}catch(e){}if(mine){var b=document.createElement("a");b.className="ip-edit";b.textContent="Edit page";b.href=(/localhost$/.test(location.hostname)?"http://localhost:"+location.port:"https://imprint.3ambuilds.com")+"/editor/";document.body.appendChild(b)}})()</script>` : '';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
     + '<title>' + esc(m.title) + '</title>'
     + '<meta name="theme-color" content="' + t.bg + '"><link rel="canonical" href="' + esc(url) + '">'

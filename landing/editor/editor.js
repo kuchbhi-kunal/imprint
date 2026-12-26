@@ -794,7 +794,8 @@ async function load(slug) {
   mine = (u) => typeof u === 'string' && u.startsWith(prefix); // uploaded by this person (safe to delete)
   imageOk = (u) => mine(u) || (typeof u === 'string' && u.startsWith(STOCK));
   const url = (LOCAL ? location.origin + '/' : 'https://' + SITE) + slug;
-  $('page-link').href = url; $('page-addr').textContent = SITE + slug;
+  // #mine tells the pages domain (a different site, so it can't see this sign-in) that this browser is the owner: it then shows an Edit button.
+  $('page-link').href = url + '#mine'; $('page-addr').textContent = SITE + slug;
   open = page.blocks.length && !page.blocks[0].name ? page.blocks[0].id : null;
   snap = open ? JSON.stringify(page.blocks[0]) : null;
   drawLive(); drawBlocks(); preview(true); savedLabel('');

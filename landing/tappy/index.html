@@ -102,7 +102,7 @@
   <nav class="top">
     <div class="wrap">
       <a class="brand" href="https://imprint.3ambuilds.com/"><svg><use href="#mark" /></svg>imprint</a>
-      <div class="nav-right"><a class="ghost sm" href="https://imprint.3ambuilds.com/">Get a card</a></div>
+      <div class="nav-right"><a class="nav-text" id="acct" href="https://imprint.3ambuilds.com/editor/">Sign in</a><a class="ghost sm" href="https://imprint.3ambuilds.com/">Get a card</a></div>
     </div>
   </nav>
 
@@ -153,6 +153,11 @@
 
     // Two steps: "Check" asks the server; if the name is free the button becomes "Claim it",
     // which hands the name to the editor (it signs people in and claims it). Editing the name starts over.
+    // Signed in: the pages editor lives on the shop's site. A browser that opened its page from the editor
+    // (tappy-mine, set by the page itself) gets "Edit page"; anyone else gets "Sign in", which leads to the same editor.
+    const acct = document.getElementById('acct');
+    acct.href = SHOP + '/editor/';
+    try { if (localStorage.getItem('tappy-mine')) acct.textContent = 'Edit page'; } catch (_) {}
     const form = document.getElementById('claim'), input = document.getElementById('name'), note = document.getElementById('note'), go = document.getElementById('go');
     const NOTE = 'Free. Takes a minute to set up.';
     let free = '';

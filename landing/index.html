@@ -1644,6 +1644,7 @@
       var io = new IntersectionObserver(function (es) {
         es.forEach(function (e) {
           var a = document.querySelector('.nav-links a[href="#' + e.target.id + '"]');
+          if (!a) return; // e.g. "Pages" points to the editor when signed in
           if (e.isIntersecting) { links.forEach(function (l) { l.removeAttribute('aria-current'); }); a.setAttribute('aria-current', 'true'); }
           else a.removeAttribute('aria-current');
         });

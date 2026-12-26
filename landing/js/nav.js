@@ -9,6 +9,11 @@ paint(); onChange(paint);
 // Phones: the text links (Design, Pages, App) move into a menu behind a ☰ button, next to the account and cart icons.
 // Built here so every page with the shared top bar gets it; without JS the links simply stay in the bar.
 const bar = document.querySelector('body > nav');
+// Signed in (hint kept by fb.js): "Pages" opens your editor instead of the Pages section.
+try {
+  if (bar && localStorage.getItem('imprint-member') === '1')
+    bar.querySelectorAll('a[href="/#pages"], a[href="#pages"]').forEach((a) => { a.href = '/editor/'; });
+} catch (_) {}
 const links = bar ? [...bar.querySelectorAll('.nav-links a, .nav-right .nav-text')] : [];
 const icons = bar && bar.querySelector('.nav-icons, .nav-right');
 if (bar && links.length && icons) {

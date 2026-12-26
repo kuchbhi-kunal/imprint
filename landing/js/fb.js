@@ -38,6 +38,8 @@ export const ready = new Promise((ok) => { const off = onAuthStateChanged(auth, 
 }); });
 export const onUser = (cb) => onAuthStateChanged(auth, cb);
 export const isMember = (u) => !!u && !u.isAnonymous;
+// A hint for pages that don't load Firebase (nav.js): signed in → "Pages" goes straight to the editor.
+onAuthStateChanged(auth, (u) => { try { if (isMember(u)) localStorage.setItem('imprint-member', '1'); else localStorage.removeItem('imprint-member'); } catch (_) {} });
 
 // Guests check out under a hidden anonymous account, so their order and files stay theirs.
 export async function ensureUser() {
