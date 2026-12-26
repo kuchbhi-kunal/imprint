@@ -15,6 +15,7 @@
   <link rel="preload" href="/fonts/SuisseIntl-Regular.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/SuisseIntl-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/css/site.css" />
+  <script src="/js/icons.js" defer></script>
   <style>
     /* The tappy.fyi home page (served at tappy.fyi/ from landing/tappy/, see _redirects). Shares the shop's look. */
     .hero { display: grid; grid-template-columns: 1fr 280px; gap: 64px; align-items: center; padding-top: 72px; padding-bottom: 72px; }
@@ -25,8 +26,8 @@
     .claim-row:focus-within { border-color: rgba(255, 255, 255, 0.35); }
     .claim-row span { color: var(--secondary); white-space: nowrap; font-size: 17px; }
     .claim-row input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font-size: 17px; padding: 0 16px 0 1px; height: 52px; }
-    /* Fixed width, so the name box doesn't jump when "Check availability" becomes "Claim it". */
-    .claim .primary { width: 214px; padding: 0 20px; flex: none; }
+    /* Fixed width, so the name box doesn't jump when "Check" becomes "Claim it". */
+    .claim .primary { width: 140px; padding: 0 20px; flex: none; }
     .claim-note { margin-top: 12px; }
     .claim-note.err { color: var(--danger); }
     .claim-note.ok { color: var(--success); }
@@ -63,8 +64,9 @@
     .screen .foot svg { width: 8px; aspect-ratio: 362 / 462; height: auto; overflow: visible; }
 
     .feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding-bottom: 72px; }
-    .feat { background: var(--surface); border-radius: 20px; padding: 24px; }
-    .feat b { display: block; font-size: 17px; font-weight: 600; margin-bottom: 6px; }
+    .feat { background: var(--surface); border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 10px; }
+    .feat ion-icon { font-size: 26px; }
+    .feat b { display: block; font-size: 17px; font-weight: 600; margin-top: 6px; margin-bottom: -4px; }
     .feat span { font-size: 15px; color: var(--secondary); line-height: 1.45; }
     .feat a { color: var(--text); }
 
@@ -112,7 +114,7 @@
         <p class="lead">Links, contact and socials on one page at tappy.fyi/yourname. Share it with a tap of your imprint card, or a QR code.</p>
         <form class="claim" id="claim" novalidate>
           <label class="claim-row"><span>tappy.fyi/</span><input id="name" name="name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="yourname" aria-label="Your page name" /></label>
-          <button class="primary" type="submit" id="go">Check availability</button>
+          <button class="primary" type="submit" id="go">Check</button>
         </form>
         <p class="note claim-note" id="note">Free. Takes a minute to set up.</p>
       </div>
@@ -136,9 +138,9 @@
     </section>
 
     <section class="wrap feats">
-      <div class="feat"><b>Change it anytime</b><span>Edit your page whenever you like. The card in your pocket never needs rewriting.</span></div>
-      <div class="feat"><b>Opens on any phone</b><span>iPhone or Android, straight in the browser. Nobody needs an app to see it.</span></div>
-      <div class="feat"><b>Made for NFC cards</b><span>Write your link to an <a href="https://imprint.3ambuilds.com/">imprint card</a> and share it with a tap.</span></div>
+      <div class="feat"><ion-icon name="create-outline"></ion-icon><b>Change it anytime</b><span>Edit your page whenever you like. The card in your pocket never needs rewriting.</span></div>
+      <div class="feat"><ion-icon name="phone-portrait-outline"></ion-icon><b>Opens on any phone</b><span>iPhone or Android, straight in the browser. Nobody needs an app to see it.</span></div>
+      <div class="feat"><ion-icon name="nfc-outline"></ion-icon><b>Made for NFC cards</b><span>Write your link to an <a href="https://imprint.3ambuilds.com/">imprint card</a> and share it with a tap.</span></div>
     </section>
   </main>
 
@@ -149,13 +151,13 @@
     import { icon, SLUG_RE, RESERVED } from '/js/page-render.js';
     const SHOP = /^(localhost|127\.|tappy\.localhost|ip\.localhost)/.test(location.hostname) ? location.origin.replace(/\/\/(tappy|ip)\./, '//') : 'https://imprint.3ambuilds.com';
 
-    // Two steps: "Check availability" asks the server; if the name is free the button becomes "Claim it",
+    // Two steps: "Check" asks the server; if the name is free the button becomes "Claim it",
     // which hands the name to the editor (it signs people in and claims it). Editing the name starts over.
     const form = document.getElementById('claim'), input = document.getElementById('name'), note = document.getElementById('note'), go = document.getElementById('go');
     const NOTE = 'Free. Takes a minute to set up.';
     let free = '';
     const say = (text, bad, ok) => { note.textContent = text; note.classList.toggle('err', !!bad); note.classList.toggle('ok', !!ok); };
-    const reset = () => { free = ''; go.textContent = 'Check availability'; };
+    const reset = () => { free = ''; go.textContent = 'Check'; };
     input.addEventListener('input', () => { input.value = input.value.toLowerCase().replace(/[^a-z0-9-]/g, ''); reset(); say(NOTE); });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
