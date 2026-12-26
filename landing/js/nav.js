@@ -11,8 +11,11 @@ paint(); onChange(paint);
 const bar = document.querySelector('body > nav');
 // Signed in (hint kept by fb.js): "Pages" opens your editor instead of the Pages section.
 try {
-  if (bar && localStorage.getItem('imprint-member') === '1')
+  if (bar && localStorage.getItem('imprint-member') === '1') {
     bar.querySelectorAll('a[href="/#pages"], a[href="#pages"]').forEach((a) => { a.href = '/editor/'; });
+    // The Pages section's button: "Edit your page" once you have one (hint kept by the editor).
+    if (localStorage.getItem('imprint-page') === '1') document.querySelectorAll('.pages-cta').forEach((a) => { a.textContent = 'Edit your page'; });
+  }
 } catch (_) {}
 const links = bar ? [...bar.querySelectorAll('.nav-links a, .nav-right .nav-text')] : [];
 const icons = bar && bar.querySelector('.nav-icons, .nav-right');

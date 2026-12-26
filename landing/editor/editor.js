@@ -814,6 +814,7 @@ onUser(async (u) => {
   try {
     const own = await getDoc(doc(db, 'pageOwners', u.uid));
     if (own.exists()) {
+      try { localStorage.setItem('imprint-page', '1'); } catch (_) {} // the home page's Pages button then says "Edit your page"
       const slug = own.data().slug, want = (new URLSearchParams(location.search).get('name') || '').toLowerCase();
       await load(slug);
       if (want) history.replaceState(null, '', '/editor/');
@@ -822,6 +823,7 @@ onUser(async (u) => {
     }
   } catch (e) { console.error(e); }
   showView('claim');
+  try { localStorage.removeItem('imprint-page'); } catch (_) {}
   api('page-claim', { warm: true }).catch(() => {}); // start the server early so the name check answers quickly
   const want = (new URLSearchParams(location.search).get('name') || '').toLowerCase();
   if (want) { $('claim-in').value = want; $('claim-in').dispatchEvent(new Event('input')); }
