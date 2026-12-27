@@ -2,12 +2,12 @@
 // Everything is read and written straight from the browser (Firestore is in Mumbai, so it's quick);
 // backend/firestore.rules decides who may change what.
 import { spin } from '/js/spin.js';
-import { db, auth, onUser, isMember, signIn, signUp, signInWithGoogle, signOut, resetPassword } from '/js/fb.js';
+import { db, auth, onUser, isMember, signIn, signUp, signInWithGoogle, signOut, resetPassword, api } from '/js/fb.js';
 import {
   doc, getDoc, collection, getDocs, writeBatch, updateDoc, setDoc, deleteDoc, serverTimestamp, onSnapshot, query, where,
   addDoc, orderBy, limit, Timestamp, getCountFromServer,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { $, esc, SLUG_RE, slugify, toPaise, rupees, plain, randomCode, newId, ORDER_HOST, tableUrl, FOOD_TYPES, foodMark, downloadQr, ask, askText, computeBill, billHtml, restaurantUrl, pageEditorUrl, dashUrl, adminUrl, chargeLabel } from '/tappy-order/shared.js';
+import { $, esc, SLUG_RE, slugify, toPaise, rupees, plain, randomCode, newId, ORDER_HOST, tableUrl, FOOD_TYPES, foodMark, downloadQr, ask, askText, computeBill, billHtml, restaurantUrl, pageEditorUrl, dashUrl, adminUrl, chargeLabel, loginEmail, usernameOf, newPassword, USERNAME_RE } from '/tappy-order/shared.js';
 
 let user = null, r = null; // the signed-in person and their restaurant (restaurants/{slug})
 // tappy.fyi/order/admin (locally ?admin=1): imprint admins see every restaurant. ?r=<slug>: open that restaurant's
@@ -71,6 +71,7 @@ function setTab(t) {
   f.elements.password.placeholder = t === 'up' ? 'Password (8+ characters)' : 'Password';
   $('auth-go').textContent = $('auth-title').textContent = t === 'up' ? 'Create account' : 'Sign in';
   $('forgot').hidden = t === 'up'; authMsg('');
+  f.elements.email.placeholder = t === 'up' ? 'Email' : 'Email or username';
 }
 $('auth-tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setTab(b.dataset.tab); });
 const afterSignIn = () => { busy = false; location.reload(); }; // simplest way to land on the right screen
@@ -80,9 +81,9 @@ $('auth-form').addEventListener('submit', async (e) => {
   await spin($('auth-go'), async () => {
     try {
       if (tab === 'up') await signUp(f.elements.name.value, f.elements.email.value, f.elements.phone.value, f.elements.password.value);
-      else await signIn(f.elements.email.value, f.elements.password.value);
+      else await signIn(loginEmail(f.elements.email.value), f.elements.password.value); // a username, or an email
       afterSignIn();
-    } catch (err) { busy = false; authMsg(err.message); }
+    } catch (err) { busy = false; authMsg(f.elements.email.value.includes('@') ? err.message : err.message.replace('email and password', 'username and password')); }
   });
 });
 $('google').addEventListener('click', async () => {
@@ -91,6 +92,7 @@ $('google').addEventListener('click', async () => {
 });
 $('forgot').addEventListener('click', async () => {
   const email = $('auth-form').elements.email.value; authMsg('');
+  if (email.trim() && !email.includes('@')) return authMsg('Usernames are set up by imprint. Ask them for a new password.');
   await spin($('forgot'), async () => {
     try { await resetPassword(email); authMsg('If ' + email.trim() + ' has an account, a reset link is on its way.', true); }
     catch (err) { authMsg(err.message); }
@@ -231,14 +233,76 @@ async function drawAdmin() {
       const rows = list.filter((x) => !f || [x.name, x.slug, x.email].some((v) => (v || '').toLowerCase().includes(f)));
       box.innerHTML = rows.length ? '<div class="group">' + rows.map((x) => `<div class="row a-row">
           <div class="nm"><b>${esc(x.name)} <span class="st-pill${x.open ? ' served' : ''}">${x.open ? 'Taking orders' : 'Closed'}</span></b>
-            <small>${esc(ORDER_HOST + x.slug)} · ${esc(x.email || 'owner email not known yet')} · since ${new Date(ms(x.createdAt)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</small>
+            <small>${esc(ORDER_HOST + x.slug)} · ${usernameOf(x.email) ? 'username <b class="mono">' + esc(usernameOf(x.email)) + '</b>' : esc(x.email || 'owner email not known yet')} · since ${new Date(ms(x.createdAt)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</small>
             <small>${x.nDishes} dish${x.nDishes === 1 ? '' : 'es'} · ${x.nTables} table${x.nTables === 1 ? '' : 's'} · ${x.nOpen} open now · ${x.nToday} bill${x.nToday === 1 ? '' : 's'} today</small></div>
-          <div class="a-acts"><a class="primary" href="${dashUrl(x.slug)}">Open</a><a class="ghost sm" href="${pageEditorUrl(x.slug)}">Edit page</a><a class="ghost sm" href="${restaurantUrl(x.slug)}" target="_blank" rel="noopener">View</a></div></div>`).join('') + '</div>'
+          <div class="a-acts"><a class="primary" href="${dashUrl(x.slug)}">Open</a><a class="ghost sm" href="${pageEditorUrl(x.slug)}">Edit page</a><a class="ghost sm" href="${restaurantUrl(x.slug)}" target="_blank" rel="noopener">View</a>${usernameOf(x.email) ? `<button class="ghost sm" type="button" data-pw="${esc(x.slug)}">New password</button>` : ''}</div></div>`).join('') + '</div>'
         : '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0">' + (list.length ? 'No restaurant matches.' : 'No restaurants yet.') + '</p></div>';
     };
     $('admin-q').oninput = draw; draw();
+    box.onclick = (e) => { const b = e.target.closest('[data-pw]'); if (b) openPw(list.find((x) => x.slug === b.dataset.pw)); };
   } catch (e) { console.error(e); box.innerHTML = '<div class="panel empty"><p class="muted">Couldn’t load the restaurants. Refresh to try again.</p></div>'; }
 }
+
+// Add a restaurant for someone: their username login and the restaurant, made together on the server
+// (backend/functions/tappy-owners.mjs). Then show the sign-in details to send them.
+let newSlugTouched = false, newUserTouched = false;
+const newMsg = (t) => { $('new-msg').textContent = t || ''; $('new-msg').hidden = !t; };
+$('new-r').onclick = () => {
+  $('new-form').reset(); newSlugTouched = newUserTouched = false; newMsg('');
+  $('n-pw').value = newPassword(); $('new-bg').classList.add('open'); $('n-name').focus();
+};
+$('n-name').oninput = () => {
+  const s = slugify($('n-name').value);
+  if (!newSlugTouched) $('n-slug').value = s;
+  if (!newUserTouched) $('n-user').value = s.replace(/-/g, '').slice(0, 30);
+};
+$('n-slug').oninput = () => { newSlugTouched = true; $('n-slug').value = $('n-slug').value.toLowerCase().replace(/[^a-z0-9-]/g, ''); };
+$('n-user').oninput = () => { newUserTouched = true; $('n-user').value = $('n-user').value.toLowerCase().replace(/[^a-z0-9._-]/g, ''); };
+$('n-gen').onclick = () => { $('n-pw').value = newPassword(); };
+const closeNew = () => $('new-bg').classList.remove('open');
+$('new-no').onclick = closeNew;
+$('new-bg').addEventListener('click', (e) => { if (e.target === $('new-bg')) closeNew(); });
+$('new-form').addEventListener('submit', async (e) => {
+  e.preventDefault(); newMsg('');
+  const name = $('n-name').value.trim(), slug = $('n-slug').value.trim(), username = $('n-user').value.trim(), password = $('n-pw').value;
+  if (!name) return newMsg('Enter the restaurant’s name.');
+  if (!SLUG_RE.test(slug) || slug === 'edit' || slug === 'admin') return newMsg('The address needs 3 to 30 letters, numbers or dashes, and can’t start or end with a dash.');
+  if (!USERNAME_RE.test(username)) return newMsg('Username: 3 to 30 letters or numbers (dots, dashes and underscores are fine).');
+  if (password.length < 8) return newMsg('Use a password of at least 8 characters.');
+  await spin($('new-go'), async () => {
+    try {
+      await api('tappy-owners', { action: 'create', name, slug, username, password });
+      closeNew(); showCred(name, username, password); drawAdmin();
+    } catch (err) { newMsg(err.message); }
+  });
+});
+let pwFor = null;
+function openPw(x) {
+  pwFor = x; $('pw-who').textContent = x.name + ' · username ' + usernameOf(x.email);
+  $('pw-in').value = newPassword(); $('pw-msg').hidden = true; $('pw-bg').classList.add('open');
+}
+$('pw-gen').onclick = () => { $('pw-in').value = newPassword(); };
+const closePw = () => $('pw-bg').classList.remove('open');
+$('pw-no').onclick = closePw;
+$('pw-bg').addEventListener('click', (e) => { if (e.target === $('pw-bg')) closePw(); });
+$('pw-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const password = $('pw-in').value, m = (t) => { $('pw-msg').textContent = t; $('pw-msg').hidden = false; };
+  if (password.length < 8) return m('Use a password of at least 8 characters.');
+  await spin($('pw-go'), async () => {
+    try { await api('tappy-owners', { action: 'password', slug: pwFor.slug, password }); closePw(); showCred(pwFor.name, usernameOf(pwFor.email), password); }
+    catch (err) { m(err.message); }
+  });
+});
+let credText = '';
+function showCred(name, username, password) {
+  const site = location.hostname.endsWith('localhost') ? location.origin + '/tappy-order/' : 'https://tappy.fyi/order';
+  credText = `${name} on tappy\nSign in at ${site}\nUsername: ${username}\nPassword: ${password}`;
+  $('cred-box').innerHTML = `<span>Sign in at</span><b>${esc(site.replace(/^https?:\/\//, ''))}</b><span>Username</span><b>${esc(username)}</b><span>Password</span><b>${esc(password)}</b>`;
+  $('cred-copy').textContent = 'Copy'; $('cred-bg').classList.add('open');
+}
+$('cred-copy').onclick = async () => { try { await navigator.clipboard.writeText(credText); $('cred-copy').textContent = 'Copied'; } catch (_) {} };
+$('cred-ok').onclick = () => $('cred-bg').classList.remove('open');
 
 /* ---------- page ---------- */
 // The restaurant's page is built in the imprint page editor (restaurant mode); this tab shows it and links there.

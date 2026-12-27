@@ -41,6 +41,12 @@
     .a-acts { display: flex; gap: 6px; flex: none; align-items: center; }
     .a-acts .primary { width: auto; height: 34px; padding: 0 16px; font-size: 14px; text-decoration: none; }
     .a-acts .ghost { text-decoration: none; }
+    .pw-row { display: flex; gap: 8px; }
+    .pw-row .input { flex: 1; font-family: ui-monospace, Menlo, monospace; }
+    .pw-row .ghost { height: auto; flex: none; }
+    .cred { background: var(--surface-2); border-radius: 12px; padding: 14px 16px; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 15px; }
+    .cred span { color: var(--secondary); }
+    .cred b { font-family: ui-monospace, Menlo, monospace; font-weight: 500; overflow-wrap: anywhere; }
     @media (max-width: 640px) { .a-row { flex-wrap: wrap; } .a-acts { width: 100%; } .a-acts > * { flex: 1; } }
 
     /* history */
@@ -182,7 +188,7 @@
     <!-- tappy.fyi/order/admin: imprint admins only -->
     <section id="admin" hidden>
       <p class="eyebrow">tappy admin</p>
-      <h1 style="margin-top:6px">Restaurants</h1>
+      <div class="head-acts" style="margin:6px 0 0"><h1>Restaurants</h1><button class="primary" type="button" id="new-r" style="width:auto;padding:0 22px;flex:none">Add restaurant</button></div>
       <div class="h-sum a-sum" id="admin-sum"></div>
       <input class="input" id="admin-q" type="search" placeholder="Search by name, address or email" aria-label="Search restaurants" style="max-width:420px;margin-bottom:16px" />
       <div id="admin-list"></div>
@@ -203,7 +209,7 @@
       </div>
       <form id="auth-form" novalidate>
         <input class="input" name="name" placeholder="Your name" autocomplete="name" maxlength="80" hidden />
-        <input class="input" name="email" type="email" placeholder="Email" autocomplete="username" inputmode="email" maxlength="120" />
+        <input class="input" name="email" type="text" placeholder="Email or username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" />
         <div class="phone-in" id="phone-row" hidden><span>+91</span><input class="input" name="phone" type="tel" placeholder="Mobile number" inputmode="numeric" autocomplete="tel-national" maxlength="14" /></div>
         <input class="input" name="password" type="password" placeholder="Password" autocomplete="current-password" maxlength="100" />
         <p class="err" id="auth-msg" role="alert" hidden></p>
@@ -299,6 +305,44 @@
         <input class="input" id="name-in" maxlength="60" />
         <div class="acts"><button class="ghost" type="button" id="name-no">Cancel</button><button class="primary" type="submit" id="name-ok">Save</button></div>
       </form>
+    </div>
+  </div>
+
+  <!-- admin: set up a restaurant with a username login for its owner -->
+  <div class="sheet-bg" id="new-bg" role="dialog" aria-modal="true" aria-labelledby="new-title">
+    <div class="sheet">
+      <h3 id="new-title">Add a restaurant</h3>
+      <form id="new-form" novalidate>
+        <div class="f"><label for="n-name">Restaurant name</label><input class="input" id="n-name" maxlength="80" placeholder="Blue Door Café" /></div>
+        <div class="f"><label for="n-slug">Address</label><div class="addr-in"><span>tappy.fyi/order/</span><input class="input" id="n-slug" maxlength="30" placeholder="blue-door" autocapitalize="none" spellcheck="false" /></div></div>
+        <div class="f"><label for="n-user">Owner’s username</label><input class="input" id="n-user" maxlength="30" placeholder="bluedoor" autocapitalize="none" spellcheck="false" autocomplete="off" /></div>
+        <div class="f"><label for="n-pw">Password</label><div class="pw-row"><input class="input" id="n-pw" maxlength="100" autocomplete="off" spellcheck="false" /><button class="ghost" type="button" id="n-gen">New</button></div></div>
+        <p class="note">The owner signs in at tappy.fyi/order with this username and password. You can set a new password later.</p>
+        <p class="err" id="new-msg" role="alert" hidden></p>
+        <div class="acts"><button class="ghost" type="button" id="new-no">Cancel</button><button class="primary" type="submit" id="new-go">Create</button></div>
+      </form>
+    </div>
+  </div>
+  <!-- admin: a new password for an owner's username login -->
+  <div class="sheet-bg" id="pw-bg" role="dialog" aria-modal="true" aria-labelledby="pw-title">
+    <div class="sheet">
+      <h3 id="pw-title">New password</h3>
+      <form id="pw-form" novalidate>
+        <p class="muted" id="pw-who" style="margin-bottom:4px"></p>
+        <div class="pw-row"><input class="input" id="pw-in" maxlength="100" autocomplete="off" spellcheck="false" aria-label="New password" /><button class="ghost" type="button" id="pw-gen">New</button></div>
+        <p class="note">They’re signed out everywhere and sign in again with this password.</p>
+        <p class="err" id="pw-msg" role="alert" hidden></p>
+        <div class="acts"><button class="ghost" type="button" id="pw-no">Cancel</button><button class="primary" type="submit" id="pw-go">Set password</button></div>
+      </form>
+    </div>
+  </div>
+  <!-- the sign-in details to send the owner -->
+  <div class="sheet-bg" id="cred-bg" role="dialog" aria-modal="true" aria-labelledby="cred-title">
+    <div class="sheet">
+      <h3 id="cred-title">Send these to the owner</h3>
+      <div class="cred" id="cred-box"></div>
+      <p class="note" style="margin-top:10px">This password isn’t shown again. If it’s lost, set a new one.</p>
+      <div class="acts"><button class="ghost" type="button" id="cred-copy">Copy</button><button class="primary" type="button" id="cred-ok">Done</button></div>
     </div>
   </div>
 

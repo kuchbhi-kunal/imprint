@@ -84,6 +84,14 @@ export function menuHtml(r, { cart = {}, orderable = false } = {}) {
   return h + '</div>';
 }
 
+// Owner logins made by the admin: a username, stored as <username>@owners.tappy.fyi (see backend/functions/tappy-owners.mjs).
+export const OWNER_DOMAIN = 'owners.tappy.fyi';
+export const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,29}$/;
+export const loginEmail = (v) => { v = String(v || '').trim().toLowerCase(); return v.includes('@') ? v : v + '@' + OWNER_DOMAIN; };
+export const usernameOf = (email) => (String(email || '').endsWith('@' + OWNER_DOMAIN) ? email.slice(0, -OWNER_DOMAIN.length - 1) : '');
+// A password that's easy to read out or type: no look-alike characters.
+export const newPassword = () => randomCode(4) + '-' + randomCode(4) + '-' + randomCode(2);
+
 // Veg / non-veg / egg marks, as on Indian menus.
 export const FOOD_TYPES = [['veg', 'Veg'], ['nonveg', 'Non-veg'], ['egg', 'Egg'], ['', 'None']];
 export const foodMark = (t) => (t === 'veg' || t === 'nonveg' || t === 'egg') ? '<i class="fm ' + t + '" title="' + { veg: 'Veg', nonveg: 'Non-veg', egg: 'Egg' }[t] + '"></i>' : '';
