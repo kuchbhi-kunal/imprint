@@ -43,6 +43,8 @@ https://tappy.fyi/order/   /tappy-order/index.html  200!
 # The restaurant's page editor: the imprint pages editor in restaurant mode (?r=<restaurant>). Its script is
 # served on tappy.fyi too (the rest of /editor/ forwards to the shop), so the sign-in stays on tappy.fyi.
 https://tappy.fyi/order/edit  /editor/index.html  200!
+# imprint admins: every restaurant, with a way into each one's dashboard (same files as the dashboard).
+https://tappy.fyi/order/admin  /tappy-order/index.html  200!
 https://tappy.fyi/order/*  /tappy-order/table.html  200!
 https://imprint.3ambuilds.com/tappy-order/index.html  /404.html  404!
 https://imprint.3ambuilds.com/tappy-order/table.html  /404.html  404!

@@ -5,22 +5,31 @@ import { spin } from '/js/spin.js';
 import { db, auth, onUser, isMember, signIn, signUp, signInWithGoogle, signOut, resetPassword } from '/js/fb.js';
 import {
   doc, getDoc, collection, getDocs, writeBatch, updateDoc, setDoc, deleteDoc, serverTimestamp, onSnapshot, query, where,
+  addDoc, orderBy, limit, Timestamp, getCountFromServer,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { $, esc, SLUG_RE, slugify, toPaise, rupees, plain, randomCode, newId, ORDER_HOST, tableUrl, FOOD_TYPES, foodMark, downloadQr, ask, askText, computeBill, billHtml, restaurantUrl, pageEditorUrl, chargeLabel } from '/tappy-order/shared.js';
+import { $, esc, SLUG_RE, slugify, toPaise, rupees, plain, randomCode, newId, ORDER_HOST, tableUrl, FOOD_TYPES, foodMark, downloadQr, ask, askText, computeBill, billHtml, restaurantUrl, pageEditorUrl, dashUrl, adminUrl, chargeLabel } from '/tappy-order/shared.js';
 
 let user = null, r = null; // the signed-in person and their restaurant (restaurants/{slug})
+// tappy.fyi/order/admin (locally ?admin=1): imprint admins see every restaurant. ?r=<slug>: open that restaurant's
+// dashboard. Owners can only open their own; admins can open any, to fix things (their changes show as Admin in History).
+const Q = new URLSearchParams(location.search);
+const ADMIN_PAGE = /^\/order\/admin\/?$/.test(location.pathname) || Q.get('admin') === '1';
+const AS = (Q.get('r') || '').toLowerCase();
+let amAdmin = false, asAdmin = false; // asAdmin: an admin working in someone else's restaurant
 let tables = [];
 const ICON = {
   up: '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M112 328l144-144 144 144"/></svg>',
   down: '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M112 184l144 144 144-144"/></svg>',
   edit: '<svg viewBox="0 0 512 512" aria-hidden="true"><path d="M384 224v184a40 40 0 01-40 40H104a40 40 0 01-40-40V168a40 40 0 0140-40h167.48M459.94 53.25a16.06 16.06 0 00-23.22-.56L424.35 65a8 8 0 000 11.31l11.34 11.32a8 8 0 0011.34 0l12.06-12c6.1-6.09 6.67-16.01.85-22.38zM399.34 90L218.82 270.2a9 9 0 00-2.31 3.93L208.16 299a3.91 3.91 0 004.86 4.86l24.85-8.35a9 9 0 003.93-2.31L422 112.66a9 9 0 000-12.66l-9.95-10a9 9 0 00-12.71 0z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/></svg>',
+  left: '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M328 112L184 256l144 144"/></svg>',
+  right: '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M184 112l144 144-144 144"/></svg>',
   del: '<svg viewBox="0 0 512 512" aria-hidden="true"><path d="M112 112l20 320c.95 18.49 14.4 32 32 32h184c17.67 0 30.87-13.51 32-32l20-320" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/><path stroke="currentColor" stroke-linecap="round" stroke-miterlimit="10" stroke-width="32" d="M80 112h352"/><path d="M192 112V72h0a23.93 23.93 0 0124-24h80a23.93 23.93 0 0124 24h0v40M256 176v224M184 176l8 224M328 176l-8 224" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/></svg>',
 };
 
 /* ---------- which screen ---------- */
 function show(which) {
-  for (const id of ['loading', 'auth', 'claim', 'dash']) $(id).hidden = id !== which;
-  $('signout').hidden = !(which === 'claim' || which === 'dash');
+  for (const id of ['loading', 'auth', 'claim', 'dash', 'admin', 'denied']) $(id).hidden = id !== which;
+  $('signout').hidden = which === 'auth' || which === 'loading';
 }
 
 onUser(async (u) => {
@@ -28,10 +37,21 @@ onUser(async (u) => {
   user = isMember(u) ? u : null;
   if (!user) { show('auth'); return; }
   try {
-    const own = await getDoc(doc(db, 'restaurantOwners', user.uid));
-    if (!own.exists()) { show('claim'); $('c-name').focus(); return; }
-    const snap = await getDoc(doc(db, 'restaurants', own.data().slug));
+    if (ADMIN_PAGE || AS) amAdmin = await getDoc(doc(db, 'admins', user.uid)).then((d) => d.exists(), () => false);
+    if (ADMIN_PAGE) { if (!amAdmin) return show('denied'); show('admin'); return drawAdmin(); }
+    let slug = AS;
+    if (!slug) {
+      const own = await getDoc(doc(db, 'restaurantOwners', user.uid));
+      if (!own.exists()) { show('claim'); $('c-name').focus(); return; }
+      slug = own.data().slug;
+    }
+    const snap = await getDoc(doc(db, 'restaurants', slug));
+    if (!snap.exists() || (snap.data().uid !== user.uid && !amAdmin)) return show('denied');
     r = snap.data();
+    asAdmin = r.uid !== user.uid;
+    if (asAdmin) { $('as-admin').hidden = false; $('as-name').textContent = r.name; $('as-back').href = adminUrl(); }
+    // the owner's email, for the admin page (older restaurants didn't keep it)
+    else if (user.email && r.email !== user.email) save({ email: user.email });
     await loadTables();
     drawDash();
     show('dash');
@@ -88,12 +108,12 @@ $('claim-form').addEventListener('submit', async (e) => {
   const name = $('c-name').value.trim(), slug = $('c-slug').value.trim();
   if (!name) return claimMsg('Enter your restaurant’s name.');
   if (!SLUG_RE.test(slug)) return claimMsg('The address needs 3 to 30 letters, numbers or dashes, and can’t start or end with a dash.');
-  if (slug === 'edit') return claimMsg('That address is taken. Try another.');
+  if (slug === 'edit' || slug === 'admin') return claimMsg('That address is taken. Try another.');
   await spin($('claim-go'), async () => {
     try {
       if ((await getDoc(doc(db, 'restaurants', slug))).exists()) return claimMsg(ORDER_HOST + slug + ' is taken. Try another address.');
       const b = writeBatch(db);
-      b.set(doc(db, 'restaurants', slug), { uid: user.uid, slug, name, open: false, menu: [], charges: [], gstin: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      b.set(doc(db, 'restaurants', slug), { uid: user.uid, slug, name, email: user.email || '', open: false, menu: [], charges: [], gstin: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
       b.set(doc(db, 'restaurantOwners', user.uid), { slug });
       await b.commit();
       location.reload();
@@ -101,15 +121,23 @@ $('claim-form').addEventListener('submit', async (e) => {
   });
 });
 
+/* ---------- history log ---------- */
+// One line in the restaurant's history (restaurants/{slug}/logs). Staff actions only: what customers did is read
+// from their orders. Never blocks the action itself.
+function log(kind, text, table = '') {
+  addDoc(collection(db, 'restaurants', r.slug, 'logs'), { at: serverTimestamp(), kind, text: String(text).slice(0, 300), table: String(table).slice(0, 40), uid: user.uid })
+    .catch((e) => console.error('log', e));
+}
+
 /* ---------- dashboard ---------- */
 let pane = 'orders';
-$('tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { pane = b.dataset.tab; drawDash(); } });
+$('tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { pane = b.dataset.tab; if (pane === 'history') histData = null; drawDash(); } });
 function drawDash() {
   $('r-name').textContent = r.name;
   $('r-addr').textContent = ORDER_HOST + r.slug;
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === pane)));
   document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== pane; });
-  ({ orders: drawOrders, menu: drawMenu, tables: drawTables, page: drawPage, settings: drawSettings })[pane]();
+  ({ orders: drawOrders, history: drawHistory, menu: drawMenu, tables: drawTables, page: drawPage, settings: drawSettings })[pane]();
 }
 
 // Saves part of the restaurant doc. The menu is one list on the restaurant, so customers load everything in one read.
@@ -119,6 +147,97 @@ function save(fields) {
   saving = saving.then(() => updateDoc(doc(db, 'restaurants', r.slug), { ...fields, updatedAt: serverTimestamp() }))
     .catch((e) => { console.error(e); ask('Couldn’t save', 'Check your connection and try again. Refresh the page to see what was saved.', 'OK', false, true); });
   return saving;
+}
+
+/* ---------- history ---------- */
+// One day at a time: what customers did (from bills and orders) and what staff did (from the log), newest first.
+let histDay = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })(), histTable = '', histData = null;
+const WHO = { customer: 'Customer', staff: 'Staff', admin: 'Admin', auto: 'Automatic' };
+const hm = (t) => new Date(ms(t)).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+async function loadHistory() {
+  const day = histDay, start = Timestamp.fromDate(day), end = Timestamp.fromDate(new Date(day.getTime() + 864e5));
+  const [ss, ls] = await Promise.all([
+    getDocs(query(collection(db, 'restaurants', r.slug, 'sessions'), where('openedAt', '>=', start), where('openedAt', '<', end), orderBy('openedAt', 'desc'), limit(200))),
+    getDocs(query(collection(db, 'restaurants', r.slug, 'logs'), where('at', '>=', start), where('at', '<', end), orderBy('at', 'desc'), limit(500))),
+  ]);
+  const sess = ss.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const ords = await Promise.all(sess.map((x) => getDocs(collection(db, 'restaurants', r.slug, 'sessions', x.id, 'tableOrders')).then((q) => q.docs.map((o) => ({ id: o.id, ...o.data() })))));
+  const ev = [], sum = { bills: 0, orders: 0, cancelled: 0, total: 0 };
+  const names = (o) => linesOf(o).map((l) => l.qty + ' × ' + l.name).join(', ');
+  sess.forEach((x, i) => {
+    const os = ords[i];
+    ev.push({ at: x.openedAt, table: x.tableName, who: 'customer', text: 'Opened a new bill', seq: -1 }); // seq: order within the same second
+    os.forEach((o) => {
+      ev.push({ at: o.createdAt, table: x.tableName, who: 'customer', text: 'Ordered ' + names(o) + (o.note ? ' · “' + o.note + '”' : '') });
+      sum.orders++; if (o.status === 'cancelled') sum.cancelled++;
+    });
+    if (x.billAt) ev.push({ at: x.billAt, table: x.tableName, who: 'customer', text: 'Asked for the bill' });
+    const b = computeBill(os, r.charges);
+    if (x.status === 'closed') { sum.bills++; sum.total += b.total; }
+  });
+  ls.docs.forEach((d) => {
+    const l = d.data();
+    ev.push({ at: l.at, table: l.table, who: l.uid !== r.uid ? 'admin' : l.kind === 'clear' && /automatically/.test(l.text) ? 'auto' : 'staff', text: l.text });
+  });
+  ev.sort((a, b) => ms(b.at) - ms(a.at) || (b.seq || 0) - (a.seq || 0));
+  if (day === histDay) histData = { ev, sum };
+}
+function drawHistory() {
+  const box = $('p-history');
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const label = histDay.getTime() === today.getTime() ? 'Today' : histDay.getTime() === today.getTime() - 864e5 ? 'Yesterday' : histDay.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  const head = `<div class="h-bar"><div class="h-day"><button class="icon-btn sm" type="button" data-a="prev" aria-label="Day before">${ICON.left}</button>
+      <b>${label}</b><button class="icon-btn sm" type="button" data-a="next" aria-label="Day after"${histDay >= today ? ' disabled' : ''}>${ICON.right}</button></div>
+      <select class="input h-tbl" id="h-tbl" aria-label="Table"></select></div>`;
+  if (!histData) { box.innerHTML = head + '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0">Loading…</p></div>'; fillTableFilter([]); loadHistory().then(drawHistory, (e) => { console.error(e); box.innerHTML = head + '<div class="panel empty"><p class="muted">Couldn’t load the history. Refresh to try again.</p></div>'; }); return; }
+  const { ev, sum } = histData;
+  const shown = ev.filter((e) => !histTable || (histTable === '-' ? !e.table : e.table === histTable));
+  box.innerHTML = head
+    + `<div class="h-sum"><div><b>${sum.bills}</b><span>bill${sum.bills === 1 ? '' : 's'} paid</span></div><div><b>${rupees(sum.total)}</b><span>billed</span></div><div><b>${sum.orders}</b><span>order${sum.orders === 1 ? '' : 's'}</span></div><div><b>${sum.cancelled}</b><span>cancelled</span></div></div>`
+    + (shown.length ? '<div class="group h-list">' + shown.map((e) => `<div class="ev"><span class="ev-t">${hm(e.at)}</span><div class="ev-b"><div class="ev-h">${e.table ? '<b>' + esc(e.table) + '</b>' : '<b class="muted">Restaurant</b>'}<span class="who ${e.who}">${WHO[e.who]}</span></div><p>${esc(e.text)}</p></div></div>`).join('') + '</div>'
+      : '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0">Nothing happened ' + (label === 'Today' ? 'yet today' : 'on this day') + '.</p></div>')
+    + '<p class="note" style="margin:12px 4px 0">Bills are listed on the day they were opened. Changes made by imprint support show as Admin.</p>';
+  fillTableFilter(ev);
+}
+function fillTableFilter(ev) {
+  const names = [...new Set([...tables.map((t) => t.name), ...ev.map((e) => e.table).filter(Boolean)])];
+  $('h-tbl').innerHTML = '<option value="">All tables</option>' + names.map((n) => `<option value="${esc(n)}"${n === histTable ? ' selected' : ''}>${esc(n)}</option>`).join('') + `<option value="-"${histTable === '-' ? ' selected' : ''}>Menu and settings</option>`;
+  $('h-tbl').onchange = () => { histTable = $('h-tbl').value; drawHistory(); };
+}
+$('p-history').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-a]'); if (!a || a.disabled) return;
+  const d = new Date(histDay); d.setDate(d.getDate() + (a.dataset.a === 'prev' ? -1 : 1)); d.setHours(0, 0, 0, 0);
+  histDay = d; histData = null; drawHistory();
+});
+
+/* ---------- admin: every restaurant ---------- */
+async function drawAdmin() {
+  const box = $('admin-list');
+  box.innerHTML = '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0">Loading…</p></div>';
+  try {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const list = (await getDocs(collection(db, 'restaurants'))).docs.map((d) => d.data()).sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
+    const n = (q) => getCountFromServer(q).then((c) => c.data().count, () => 0);
+    await Promise.all(list.map(async (x) => {
+      const sc = collection(db, 'restaurants', x.slug, 'sessions');
+      [x.nTables, x.nOpen, x.nToday] = await Promise.all([n(collection(db, 'restaurants', x.slug, 'tables')), n(query(sc, where('status', '==', 'open'))), n(query(sc, where('openedAt', '>=', Timestamp.fromDate(today))))]);
+      x.nDishes = (x.menu || []).reduce((k, c) => k + (c.items || []).length, 0);
+    }));
+    const tot = (k) => list.reduce((a, x) => a + (x[k] || 0), 0);
+    $('admin-sum').innerHTML = `<div><b>${list.length}</b><span>restaurant${list.length === 1 ? '' : 's'}</span></div><div><b>${list.filter((x) => x.open).length}</b><span>taking orders now</span></div>`
+      + `<div><b>${tot('nTables')}</b><span>tables</span></div><div><b>${tot('nOpen')}</b><span>tables open now</span></div><div><b>${tot('nToday')}</b><span>bills today</span></div>`;
+    const draw = () => {
+      const f = $('admin-q').value.trim().toLowerCase();
+      const rows = list.filter((x) => !f || [x.name, x.slug, x.email].some((v) => (v || '').toLowerCase().includes(f)));
+      box.innerHTML = rows.length ? '<div class="group">' + rows.map((x) => `<div class="row a-row">
+          <div class="nm"><b>${esc(x.name)} <span class="st-pill${x.open ? ' served' : ''}">${x.open ? 'Taking orders' : 'Closed'}</span></b>
+            <small>${esc(ORDER_HOST + x.slug)} · ${esc(x.email || 'owner email not known yet')} · since ${new Date(ms(x.createdAt)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</small>
+            <small>${x.nDishes} dish${x.nDishes === 1 ? '' : 'es'} · ${x.nTables} table${x.nTables === 1 ? '' : 's'} · ${x.nOpen} open now · ${x.nToday} bill${x.nToday === 1 ? '' : 's'} today</small></div>
+          <div class="a-acts"><a class="primary" href="${dashUrl(x.slug)}">Open</a><a class="ghost sm" href="${pageEditorUrl(x.slug)}">Edit page</a><a class="ghost sm" href="${restaurantUrl(x.slug)}" target="_blank" rel="noopener">View</a></div></div>`).join('') + '</div>'
+        : '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0">' + (list.length ? 'No restaurant matches.' : 'No restaurants yet.') + '</p></div>';
+    };
+    $('admin-q').oninput = draw; draw();
+  } catch (e) { console.error(e); box.innerHTML = '<div class="panel empty"><p class="muted">Couldn’t load the restaurants. Refresh to try again.</p></div>'; }
 }
 
 /* ---------- page ---------- */
@@ -161,10 +280,10 @@ $('p-menu').addEventListener('click', async (e) => {
   const menu = r.menu.slice();
   if (a === 'cup' && ci > 0) [menu[ci - 1], menu[ci]] = [menu[ci], menu[ci - 1]];
   else if (a === 'cdown' && ci < menu.length - 1) [menu[ci + 1], menu[ci]] = [menu[ci], menu[ci + 1]];
-  else if (a === 'cname') { const n = await askText('Rename section', c.name, 'e.g. Starters'); if (!n) return; menu[ci] = { ...c, name: n.slice(0, 60) }; }
+  else if (a === 'cname') { const n = await askText('Rename section', c.name, 'e.g. Starters'); if (!n) return; menu[ci] = { ...c, name: n.slice(0, 60) }; log('menu', 'Renamed section ' + c.name + ' to ' + menu[ci].name); }
   else if (a === 'cdel') {
     if (!(await ask('Delete ' + c.name + '?', c.items.length ? 'Its ' + c.items.length + ' item' + (c.items.length > 1 ? 's' : '') + ' will be deleted too.' : '', 'Delete', true))) return;
-    menu.splice(ci, 1);
+    menu.splice(ci, 1); log('menu', 'Deleted section ' + c.name + (c.items.length ? ' and its ' + c.items.length + ' item' + (c.items.length > 1 ? 's' : '') : ''));
   } else return;
   save({ menu }); drawMenu();
 });
@@ -173,6 +292,7 @@ async function addCat() {
   const n = await askText('New section', '', 'e.g. Starters, Mains, Coffee', 'Add');
   if (!n) return;
   save({ menu: [...r.menu, { id: newId(), name: n.slice(0, 60), items: [] }] }); drawMenu();
+  log('menu', 'Added section ' + n.slice(0, 60));
 }
 
 // Add / edit one dish.
@@ -205,15 +325,27 @@ $('item-form').addEventListener('submit', (e) => {
   const [ci, ii] = editing;
   const menu = r.menu.map((c) => ({ ...c, items: c.items.slice() }));
   const it = { id: ii >= 0 ? menu[ci].items[ii].id : newId(), name: name.slice(0, 80), desc: $('i-desc').value.trim().slice(0, 160), price, type: itemType, available: $('i-avail').getAttribute('aria-checked') === 'true' };
+  const was = ii >= 0 ? menu[ci].items[ii] : null;
   if (ii >= 0) menu[ci].items[ii] = it; else menu[ci].items.push(it);
   save({ menu }); closeItem(); drawMenu();
+  if (!was) log('menu', 'Added ' + it.name + ' (' + rupees(it.price) + ') to ' + menu[ci].name);
+  else {
+    const what = [];
+    if (was.available !== false && !it.available) what.push('marked sold out');
+    if (was.available === false && it.available) what.push('back on the menu');
+    if (was.price !== it.price) what.push('price ' + rupees(was.price) + ' → ' + rupees(it.price));
+    if (was.name !== it.name) what.push('renamed from ' + was.name);
+    if (!what.length) what.push('edited');
+    log('menu', it.name + ': ' + what.join(', '));
+  }
 });
 $('i-del').addEventListener('click', async () => {
   const [ci, ii] = editing;
   if (!(await ask('Delete ' + r.menu[ci].items[ii].name + '?', '', 'Delete', true))) return;
   const menu = r.menu.map((c) => ({ ...c, items: c.items.slice() }));
-  menu[ci].items.splice(ii, 1);
+  const gone = menu[ci].items.splice(ii, 1)[0];
   save({ menu }); closeItem(); drawMenu();
+  log('menu', 'Deleted ' + gone.name);
 });
 
 /* ---------- tables ---------- */
@@ -238,7 +370,7 @@ async function addTable() {
     const code = randomCode(6);
     try {
       await setDoc(doc(db, 'restaurants', r.slug, 'tables', code), { name: 'Table ' + n, n, session: null, createdAt: serverTimestamp() });
-      tables.push({ code, name: 'Table ' + n, n, session: null }); drawTables(); return;
+      tables.push({ code, name: 'Table ' + n, n, session: null }); drawTables(); log('tables', 'Added Table ' + n, 'Table ' + n); return;
     } catch (e) { console.error(e); } // a code clash (very unlikely) fails the create rule: try a new code
   }
   ask('Couldn’t add a table', 'Please try again.', 'OK', false, true);
@@ -250,13 +382,14 @@ $('p-tables').addEventListener('click', async (e) => {
   else if (a.dataset.a === 'qr') downloadQr(url, r.slug + '-' + t.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
   else if (a.dataset.a === 'name') {
     const n = await askText('Rename table', t.name, 'e.g. Table 4, Window, Patio 2'); if (!n) return;
+    log('tables', 'Renamed ' + t.name + ' to ' + n.slice(0, 40), n.slice(0, 40));
     t.name = n.slice(0, 40);
     await updateDoc(doc(db, 'restaurants', r.slug, 'tables', t.code), { name: t.name, n: t.n }).catch((err) => console.error(err));
     drawTables();
   } else if (a.dataset.a === 'del') {
     if (!(await ask('Delete ' + t.name + '?', 'Its link and QR code stop working. A card with this link would need rewriting.', 'Delete', true))) return;
     await deleteDoc(doc(db, 'restaurants', r.slug, 'tables', t.code)).catch((err) => console.error(err));
-    tables = tables.filter((x) => x !== t); drawTables();
+    tables = tables.filter((x) => x !== t); drawTables(); log('tables', 'Deleted ' + t.name, t.name);
   }
 });
 
@@ -287,7 +420,9 @@ function drawSettings() {
     const m = (t) => { $('set-msg').textContent = t; $('set-msg').hidden = false; };
     if (!name) return m('Enter a name.');
     if (gstin && !/^[0-9]{2}[A-Z0-9]{13}$/.test(gstin)) return m('A GSTIN has 15 letters and numbers, like 27ABCDE1234F1Z5.');
+    const what = [name.slice(0, 80) !== r.name && 'name to ' + name.slice(0, 80), gstin !== (r.gstin || '') && (gstin ? 'GSTIN to ' + gstin : 'removed the GSTIN')].filter(Boolean);
     await spin(e.target.querySelector('[type=submit]'), () => save({ name: name.slice(0, 80), gstin }));
+    if (what.length) log('settings', 'Changed ' + what.join(' and '));
     drawDash();
   };
   $('add-chg').onclick = () => openCharge(-1);
@@ -295,7 +430,7 @@ function drawSettings() {
 $('p-settings').addEventListener('click', (e) => {
   const a = e.target.closest('[data-a]'), row = e.target.closest('[data-g]'); if (!a || !row) return;
   const i = +row.dataset.g, ch = (r.charges || []).map((c) => ({ ...c }));
-  if (a.dataset.a === 'on') { ch[i].on = !ch[i].on; save({ charges: ch }); drawSettings(); }
+  if (a.dataset.a === 'on') { ch[i].on = !ch[i].on; save({ charges: ch }); drawSettings(); log('settings', (ch[i].on ? 'Turned on ' : 'Turned off ') + ch[i].name + ' (' + chargeLabel(ch[i]) + ')'); }
   else if (a.dataset.a === 'up' && i > 0) { [ch[i - 1], ch[i]] = [ch[i], ch[i - 1]]; save({ charges: ch }); drawSettings(); }
   else if (a.dataset.a === 'edit') openCharge(i);
 });
@@ -340,10 +475,12 @@ $('chg-form').addEventListener('submit', (e) => {
   if (chgAt < 0 && ch.length >= 10) return msg('You can have up to 10 charges.');
   const c = { id: chgAt >= 0 ? ch[chgAt].id : newId(), name: name.slice(0, 40), kind: chgKind, value, base: chgKind === 'pct' ? chgBase : 'food', optional: $('g-opt').getAttribute('aria-checked') === 'true', on: chgAt >= 0 ? ch[chgAt].on : true };
   if (chgAt >= 0) ch[chgAt] = c; else ch.push(c);
+  log('settings', (chgAt >= 0 ? 'Edited charge ' : 'Added charge ') + c.name + ' (' + chargeLabel(c) + ')');
   save({ charges: ch }); closeCharge(); drawSettings();
 });
 $('g-del').addEventListener('click', async () => {
   if (!(await ask('Delete ' + r.charges[chgAt].name + '?', 'It won’t be added to bills any more.', 'Delete', true))) return;
+  log('settings', 'Deleted charge ' + r.charges[chgAt].name);
   save({ charges: r.charges.filter((_, i) => i !== chgAt) }); closeCharge(); drawSettings();
 });
 
@@ -404,16 +541,19 @@ async function autoClear() {
     if (Date.now() - ms(s.lastAt) < IDLE) continue;
     const pending = (orders.get(sid) || []).some((o) => o.status === 'new');
     if (pending) continue; // never drop an order nobody has looked at
-    await closeSession(sid, s).catch((e) => console.error(e));
+    await closeSession(sid, s, 'auto').catch((e) => console.error(e));
   }
 }
-async function closeSession(sid, s) {
+// by: 'staff' (Paid, clear table) or 'auto' (idle for 3 hours). Admins show as Admin in History (from the log's uid).
+async function closeSession(sid, s, by = 'staff') {
   const b = writeBatch(db);
-  b.update(doc(db, 'restaurants', r.slug, 'sessions', sid), { status: 'closed', closedAt: serverTimestamp() });
+  b.update(doc(db, 'restaurants', r.slug, 'sessions', sid), { status: 'closed', closedAt: serverTimestamp(), closedBy: by });
   // Only free the table if it still points at this bill (customers may have started a newer one after the auto-clear).
   const tref = doc(db, 'restaurants', r.slug, 'tables', s.table), ts = await getDoc(tref);
   if (ts.exists() && ts.data().session === sid) b.update(tref, { session: null });
   await b.commit();
+  const bill = computeBill(orders.get(sid) || [], r.charges);
+  log('clear', (by === 'auto' ? 'Cleared automatically after 3 hours with no activity' : 'Marked paid and cleared') + (bill.total ? ' · bill ' + rupees(bill.total) : ''), s.tableName);
 }
 
 // Finds a dish on the current menu by id.
@@ -454,7 +594,7 @@ function drawOrders() {
       + '<button class="ghost wide" type="button" data-a="clear">Paid, clear table</button></div>';
   }).join('') + '</div>' : '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0">No tables are open.</p></div>';
   box.innerHTML = h;
-  $('open-sw').onclick = () => { const on = !r.open; save({ open: on }); drawOrders(); };
+  $('open-sw').onclick = () => { const on = !r.open; save({ open: on }); drawOrders(); log('open', on ? 'Started taking orders' : 'Stopped taking orders'); };
 }
 $('p-orders').addEventListener('click', async (e) => {
   const a = e.target.closest('[data-a]'); if (!a) return;
@@ -464,14 +604,19 @@ $('p-orders').addEventListener('click', async (e) => {
   try {
     if (a.dataset.a === 'accept' && o) {
       const lines = linesOf(o).filter((l) => !l.gone && l.ok !== false).map(({ id, name, price, qty }) => ({ id, name, price, qty }));
-      await spin(a, () => updateDoc(ref, { status: 'accepted', lines, total: lines.reduce((n, l) => n + l.price * l.qty, 0), acceptedAt: serverTimestamp() }));
+      const total = lines.reduce((n, l) => n + l.price * l.qty, 0), dropped = linesOf(o).length - lines.length;
+      await spin(a, () => updateDoc(ref, { status: 'accepted', lines, total, acceptedAt: serverTimestamp() }));
+      log('accept', 'Accepted ' + lines.map((l) => l.qty + ' × ' + l.name).join(', ') + ' · ' + rupees(total) + (dropped ? ' (' + dropped + ' sold-out item' + (dropped > 1 ? 's' : '') + ' left out)' : ''), s.tableName);
     } else if (a.dataset.a === 'cancel' && o) {
       if (!(await ask('Cancel this order?', 'The customer will see it as cancelled.', 'Cancel order', true))) return;
       await updateDoc(ref, { status: 'cancelled', cancelledAt: serverTimestamp() });
+      log('cancel', 'Cancelled ' + linesOf(o).map((l) => l.qty + ' × ' + l.name).join(', '), s.tableName);
     } else if (a.dataset.a === 'served' && o) {
       await spin(a, () => updateDoc(ref, { status: 'served', servedAt: serverTimestamp() }));
+      log('served', 'Served ' + linesOf(o).map((l) => l.qty + ' × ' + l.name).join(', '), s.tableName);
     } else if (a.dataset.a === 'reopen' && s) {
       await spin(a, () => updateDoc(doc(db, 'restaurants', r.slug, 'sessions', sid), { billAt: null }));
+      log('reopen', 'Let the table order again after asking for the bill', s.tableName);
     } else if (a.dataset.a === 'clear' && s) {
       const pending = (orders.get(sid) || []).some((x) => x.status === 'new');
       if (!(await ask('Clear ' + s.tableName + '?', (pending ? 'It still has a new order nobody has accepted. ' : '') + 'Mark it paid. The next people who tap the card start a fresh bill.', 'Paid, clear table'))) return;

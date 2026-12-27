@@ -121,22 +121,28 @@ service cloud.firestore {
       let path = /databases/$(database)/documents/restaurants/$(rid)/sessions/$(old);
       return old == null || !exists(path) || get(path).data.status == 'closed' || get(path).data.lastAt <= request.time - duration.value(3, 'h');
     }
+    // The owner, or an imprint admin stepping in to fix something (tappy.fyi/order/admin). Admin changes are logged.
     function ownsRestaurant(rid) {
-      return signedIn() && get(/databases/$(database)/documents/restaurants/$(rid)).data.uid == request.auth.uid;
+      return signedIn() && (get(/databases/$(database)/documents/restaurants/$(rid)).data.uid == request.auth.uid || isAdmin());
     }
     match /restaurants/{rid} {
       allow get: if true;
+      allow list: if isAdmin(); // tappy.fyi/order/admin
       allow create: if memberUser()
-        && rid.matches('[a-z0-9][a-z0-9-]{1,28}[a-z0-9]') && rid != 'edit' // tappy.fyi/order/edit is the page editor
-        && request.resource.data.keys().hasOnly(['uid', 'slug', 'name', 'open', 'menu', 'charges', 'gstin', 'createdAt', 'updatedAt'])
+        && rid.matches('[a-z0-9][a-z0-9-]{1,28}[a-z0-9]') && !(rid in ['edit', 'admin']) // tappy.fyi/order/edit and /admin are ours
+        && request.resource.data.keys().hasOnly(['uid', 'slug', 'name', 'email', 'open', 'menu', 'charges', 'gstin', 'createdAt', 'updatedAt'])
+        && request.resource.data.get('email', '') == request.auth.token.get('email', '')
         && request.resource.data.uid == request.auth.uid && request.resource.data.slug == rid
         && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
         && request.resource.data.open == false && request.resource.data.menu == [] && request.resource.data.charges == []
         && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
         && !exists(/databases/$(database)/documents/restaurantOwners/$(request.auth.uid))
         && getAfter(/databases/$(database)/documents/restaurantOwners/$(request.auth.uid)).data.slug == rid;
-      allow update: if signedIn() && resource.data.uid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'open', 'menu', 'charges', 'gstin', 'page', 'updatedAt'])
+      allow update: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'email', 'open', 'menu', 'charges', 'gstin', 'page', 'updatedAt'])
+        // email: the owner's sign-in email, so the admin page can show who runs each restaurant. Only the owner sets it.
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email'])
+          || (resource.data.uid == request.auth.uid && request.resource.data.email == request.auth.token.get('email', '')))
         && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
         && request.resource.data.open is bool
         && request.resource.data.menu is list && request.resource.data.menu.size() <= 40
@@ -171,6 +177,18 @@ service cloud.firestore {
             && tableFree(rid, resource.data.session));
         allow delete: if ownsRestaurant(rid);
       }
+      // History: what staff (and admins) did, for the dashboard's History tab. Append-only, so nobody can rewrite it.
+      // What customers did (orders, asking for the bill) comes from the orders and bills themselves.
+      match /logs/{id} {
+        allow list: if ownsRestaurant(rid);
+        allow create: if ownsRestaurant(rid)
+          && request.resource.data.keys().hasOnly(['at', 'kind', 'text', 'table', 'uid'])
+          && request.resource.data.at == request.time && request.resource.data.uid == request.auth.uid
+          && request.resource.data.kind is string && request.resource.data.kind.size() <= 20
+          && request.resource.data.text is string && request.resource.data.text.size() <= 300
+          && request.resource.data.table is string && request.resource.data.table.size() <= 40;
+        allow update, delete: if false;
+      }
       // A table's open bill. Anyone who knows its id (from the table) can read it and its orders.
       // Customers create it (with the table, in one transaction), keep it alive (lastAt) and ask for the bill (billAt);
       // the owner closes it.
@@ -184,7 +202,7 @@ service cloud.firestore {
           && request.resource.data.openedAt == request.time && request.resource.data.lastAt == request.time
           && getAfter(/databases/$(database)/documents/restaurants/$(rid)/tables/$(request.resource.data.table)).data.session == sid;
         allow update: if (ownsRestaurant(rid)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'billAt', 'closedAt', 'lastAt'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'billAt', 'closedAt', 'closedBy', 'lastAt'])
             && request.resource.data.status in ['open', 'closed'])
           || (signedIn() && resource.data.status == 'open' && resource.data.lastAt > request.time - duration.value(3, 'h')
             && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastAt']) && request.resource.data.lastAt == request.time)

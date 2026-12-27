@@ -29,6 +29,9 @@ export const tableUrl = (slug, code) => LOCAL
 // The restaurant's own page (menu to browse, no ordering) and where its owner edits the page's blocks and design.
 export const restaurantUrl = (slug) => LOCAL ? location.origin + '/tappy-order/table.html?r=' + encodeURIComponent(slug) : 'https://' + ORDER_HOST + slug;
 export const pageEditorUrl = (slug) => (LOCAL ? '/editor/' : '/order/edit') + '?r=' + encodeURIComponent(slug);
+// The dashboard for one restaurant (?r= lets an admin open anyone's; owners land on their own), and the admin page.
+export const dashUrl = (slug) => (LOCAL ? '/tappy-order/' : '/order') + (slug ? '?r=' + encodeURIComponent(slug) : '');
+export const adminUrl = () => (LOCAL ? '/tappy-order/?admin=1' : '/order/admin');
 
 /* ---------- the restaurant's page: blocks (as on tappy pages) with the live menu in one spot ---------- */
 // The blocks, always with exactly one 'ordermenu' spot (added at the end if missing). New restaurants get just the menu.
@@ -40,10 +43,11 @@ export function pageBlocks(r) {
   return out;
 }
 export const pageTheme = (r) => (r.page && r.page.theme) || {};
-// Pictures uploaded through the editor by this owner, or the template pictures. Anything else isn't shown.
-export function imageOkFor(uid) {
+// Pictures uploaded through the page editor (by the owner, or an admin helping out), or the template pictures.
+// Anything else isn't shown.
+export function imageOkFor() {
   const hosts = LOCAL ? ['http://127.0.0.1:9199'] : ['https://firebasestorage.googleapis.com'];
-  const pre = hosts.map((h) => h + '/v0/b/' + FIREBASE.storageBucket + '/o/' + encodeURIComponent('pages/' + uid + '/'));
+  const pre = hosts.map((h) => h + '/v0/b/' + FIREBASE.storageBucket + '/o/' + encodeURIComponent('pages/'));
   pre.push((LOCAL ? location.origin : STOCK_HOST) + STOCK_PATH);
   return (u) => typeof u === 'string' && u.length < 1000 && pre.some((x) => u.startsWith(x));
 }

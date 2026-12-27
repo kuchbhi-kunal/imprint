@@ -309,7 +309,7 @@
   <script>
     // Restaurant mode (?r=, opened from the tappy.fyi/order dashboard): the top bar leads back to the dashboard, not the shop.
     if (new URLSearchParams(location.search).get('r')) {
-      var home = /(^|\.)localhost$|^127\.0\.0\.1$/.test(location.hostname) ? '/tappy-order/' : '/order';
+      var home = (/(^|\.)localhost$|^127\.0\.0\.1$/.test(location.hostname) ? '/tappy-order/' : '/order') + '?r=' + encodeURIComponent(new URLSearchParams(location.search).get('r'));
       document.querySelector('nav.top .brand').href = home;
       document.querySelector('nav.top .nav-right').innerHTML = '<a class="ghost sm" href="' + home + '">Back to dashboard</a>';
     }

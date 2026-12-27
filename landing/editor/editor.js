@@ -6,7 +6,7 @@ import {
   BLOCK_TYPES, SOCIALS, BG_PRESETS, MAX_BLOCKS, newBlock, newId, cleanTheme, pageBody, pageCss, slugProblem,
   safeUrl, videoEmbed, musicEmbed, icon, esc, LINK_ICONS, PAGE_FONTS, STOCK_HOST, STOCK_PATH,
 } from '/js/page-render.js';
-import { doc, getDoc, updateDoc, serverTimestamp, collection, query, where, getDocs } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { doc, getDoc, updateDoc, serverTimestamp, collection, query, where, getDocs, addDoc } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,7 +16,7 @@ let user = null, page = null, imageOk = () => false, mine = () => false, open = 
 // Restaurant mode (?r=<slug>, from the tappy.fyi/order dashboard): the same editor for a restaurant's page,
 // saved on restaurants/{slug}. The live menu is one fixed block ('ordermenu') that can move but not be deleted.
 const R = (new URLSearchParams(location.search).get('r') || '').toLowerCase();
-let T = null, rest = null; // tappy-order/shared.js and the restaurant, in restaurant mode
+let T = null, rest = null, loggedEdit = false; // tappy-order/shared.js and the restaurant, in restaurant mode
 
 const views = ['loading', 'claim', 'editor'];
 const showView = (v) => views.forEach((x) => { $(x).hidden = x !== v; });
@@ -46,6 +46,11 @@ function save() {
   const data = R ? { page: { blocks: page.blocks, theme: page.theme }, updatedAt: serverTimestamp() } : { blocks: page.blocks, theme: page.theme, updatedAt: serverTimestamp() };
   saving = saving.then(() => updateDoc(doc(db, R ? 'restaurants' : 'pages', page.slug), data))
     .then(() => savedLabel('Saved'))
+    .then(() => { // restaurant mode: one line in the restaurant's History per editing visit
+      if (!R || loggedEdit) return;
+      loggedEdit = true;
+      addDoc(collection(db, 'restaurants', R, 'logs'), { at: serverTimestamp(), kind: 'page', text: 'Edited the page', table: '', uid: user.uid }).catch((e) => console.error('log', e));
+    })
     .catch((e) => { console.error(e); savedLabel('Couldn’t save. Retrying…'); clearTimeout(saveT); saveT = setTimeout(save, 3000); });
 }
 window.addEventListener('beforeunload', (e) => { if ($('saved').textContent === 'Saving…') { e.preventDefault(); e.returnValue = ''; } });
@@ -828,8 +833,10 @@ async function load(slug) {
 async function loadRestaurant() {
   T = await import('/tappy-order/shared.js');
   const s = await getDoc(doc(db, 'restaurants', R));
-  if (!s.exists() || s.data().uid !== user.uid) {
-    $('loading').innerHTML = 'You can only edit your own restaurant’s page. <a href="' + (LOCAL ? '/tappy-order/' : '/order') + '">Back to your dashboard</a>';
+  // imprint admins may step in to fix any restaurant's page (it shows as Admin in the restaurant's History)
+  const admin = s.exists() && s.data().uid !== user.uid && await getDoc(doc(db, 'admins', user.uid)).then((d) => d.exists(), () => false);
+  if (!s.exists() || (s.data().uid !== user.uid && !admin)) {
+    $('loading').innerHTML = 'You can only edit your own restaurant’s page. <a href="' + T.dashUrl() + '">Back to your dashboard</a>';
     return;
   }
   rest = { slug: R, ...s.data() };
