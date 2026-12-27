@@ -1,4 +1,6 @@
 // tappy.fyi/order/<restaurant>/<table>: what a customer sees after tapping the table's card or scanning its QR.
+// tappy.fyi/order/<restaurant> (no table): the restaurant's page, with the menu to browse but no ordering.
+// Both show the restaurant's page (blocks and design from the page editor) with the live menu in its spot.
 // No sign-in (a hidden anonymous account is made when they first order). Locally: /tappy-order/table.html?r=..&t=..
 //
 // The table's open bill is a "session": every phone at the table joins it, so one group gets one bill.
@@ -6,13 +8,17 @@
 import { db, ensureUser } from '/js/fb.js';
 import { spin } from '/js/spin.js';
 import { doc, collection, onSnapshot, runTransaction, serverTimestamp, updateDoc } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { $, esc, rupees, foodMark, newId, computeBill, billHtml } from '/tappy-order/shared.js';
+import { $, esc, rupees, newId, computeBill, billHtml, menuHtml, pageBlocks, pageTheme, imageOkFor, orderThemeCss } from '/tappy-order/shared.js';
+import { pageCss, pageBody, pageVars } from '/js/page-render.js';
 
 const q = new URLSearchParams(location.search);
-const parts = location.pathname.replace(/^\/order\/?/, '').split('/').filter(Boolean); // tappy.fyi/order/<r>/<t>
+const parts = /^\/order\//.test(location.pathname) ? location.pathname.slice(7).split('/').filter(Boolean) : []; // tappy.fyi/order/<r>/<t> (locally: ?r=&t=)
 const slug = (q.get('r') || parts[0] || '').toLowerCase(), code = (q.get('t') || parts[1] || '').toLowerCase();
 const IDLE = 3 * 3600e3;
-const rRef = doc(db, 'restaurants', slug), tRef = doc(db, 'restaurants', slug, 'tables', code);
+const browse = !code; // the restaurant's own page: no table, so nothing to order
+const valid = /^[a-z0-9-]{3,30}$/.test(slug) && (browse || /^[a-z0-9]{5,12}$/.test(code));
+// Refs only when the link is well formed (a bad path would throw and leave the page stuck loading).
+const rRef = valid ? doc(db, 'restaurants', slug) : null, tRef = valid && !browse ? doc(db, 'restaurants', slug, 'tables', code) : null;
 
 let r = null, t = null, sess = null, sid = null, mine = [];
 let unSess = null, unOrders = null, drawn = false;
@@ -22,16 +28,17 @@ try { cart = JSON.parse(localStorage.getItem(CART) || '{}') || {}; } catch (_) {
 const saveCart = () => { try { localStorage.setItem(CART, JSON.stringify(cart)); } catch (_) {} };
 const ms = (x) => (x && x.toMillis ? x.toMillis() : Date.now());
 
-function gone() { $('loading').hidden = true; $('menu').hidden = true; $('gone').hidden = false; $('bar').hidden = true; }
+function gone() { $('loading').hidden = true; $('page').hidden = true; $('gone').hidden = false; $('bar').hidden = true; }
 const dish = (id) => { for (const c of r.menu) for (const it of c.items) if (it.id === id) return it; return null; };
 // The bill this table is on right now, if it's still open (closed or idle for 3 hours means a fresh start).
 const liveSession = () => sess && sess.status === 'open' && Date.now() - ms(sess.lastAt) < IDLE ? sess : null;
-const canOrder = () => r && r.open && !(liveSession() && liveSession().billAt);
+const canOrder = () => !browse && r && r.open && !(liveSession() && liveSession().billAt);
 
-if (!/^[a-z0-9-]{3,30}$/.test(slug) || !/^[a-z0-9]{5,12}$/.test(code)) gone();
+if (!valid) gone();
 else {
   onSnapshot(rRef, (s) => { if (!s.exists()) return gone(); r = s.data(); draw(); }, () => { $('loading').textContent = 'Couldn’t load the menu. Check your connection and refresh.'; });
-  onSnapshot(tRef, (s) => {
+  if (browse) t = { name: '' };
+  else onSnapshot(tRef, (s) => {
     if (!s.exists()) return gone();
     t = s.data();
     if (t.session !== sid) follow(t.session);
@@ -52,15 +59,32 @@ function follow(id) {
 
 /* ---------- drawing ---------- */
 const STATUS = { new: 'Waiting for staff', accepted: 'Being prepared', served: 'Served', cancelled: 'Cancelled' };
+// The page itself (blocks and design) is only rebuilt when the owner changes it, so videos and maps
+// don't reload on every order update. The top area and the menu are redrawn on every change.
+let pageKey = '';
+function drawPage() {
+  const blocks = pageBlocks(r), theme = pageTheme(r), key = JSON.stringify([blocks, theme, r.uid]);
+  if (key === pageKey) return;
+  pageKey = key;
+  const v = pageVars(theme);
+  $('theme').textContent = pageCss(theme) + orderThemeCss(theme);
+  document.querySelector('meta[name="theme-color"]').content = v.t.bg;
+  document.documentElement.toggleAttribute('data-dark', !v.light);
+  $('page').innerHTML = pageBody({ slug, blocks, theme }, { imageOk: imageOkFor(r.uid), menu: '<div id="om-slot"></div>' });
+  $('page').querySelector('main').insertAdjacentHTML('afterbegin', '<div id="top"></div>');
+}
 function draw() {
   if (!r || !t) return;
-  document.title = r.name + ' · Menu';
+  document.title = r.name + (browse ? '' : ' · Menu');
+  const y = scrollY;
+  drawPage();
   const live = liveSession();
-  const secs = r.menu.filter((c) => c.items.length);
   for (const id of Object.keys(cart)) { const d = dish(id); if (!d || d.available === false) delete cart[id]; } // dropped or sold out since
   const orderable = canOrder();
-  let h = `<div class="head"><h1>${esc(r.name)}</h1><p class="muted">${esc(t.name)}</p></div>`;
-  if (!r.open) h += '<p class="banner">Ordering is paused right now. Please ask a member of staff.</p>';
+  const named = pageBlocks(r).some((b) => b.type === 'profile' && b.name);
+  let h = named ? '' : `<div class="tp-head"><h1>${esc(r.name)}</h1></div>`; // their own profile block replaces the plain name
+  if (!browse) h += `<span class="tbl-tag">${esc(t.name)}</span>`;
+  if (!browse && !r.open) h += '<p class="banner">Ordering is paused right now. Please ask a member of staff.</p>';
   else if (live && live.billAt) h += '<p class="banner">You’ve asked for the bill. Need something else? Please ask a member of staff.</p>';
   if (live && mine.length) {
     h += '<section class="mine"><h2>Orders at this table</h2><div class="group">' + mine.map((o) => {
@@ -72,21 +96,11 @@ function draw() {
       h += `<button class="${live.billAt ? 'primary' : 'ghost'} wide" type="button" id="bill-btn">${live.billAt ? 'View your bill' : 'Ask for bill'}</button>`;
     h += '</section>';
   }
-  if (secs.length > 1) h += '<nav class="chips" id="chips">' + secs.map((c, i) => `<a href="#s-${i}"${i ? '' : ' class="on"'}>${esc(c.name)}</a>`).join('') + '</nav>';
-  h += secs.length ? secs.map((c, i) => `<section class="sec" id="s-${i}"><h2>${esc(c.name)}</h2><div class="group">`
-    + c.items.map((it) => {
-      const n = cart[it.id] || 0, off = it.available === false;
-      const ctl = !orderable || off ? '' : n
-        ? `<div class="qty" data-id="${it.id}"><button type="button" data-a="dec" aria-label="One less">−</button><output>${n}</output><button type="button" data-a="inc" aria-label="One more">+</button></div>`
-        : `<button class="add" type="button" data-id="${it.id}" data-a="inc">Add</button>`;
-      return `<div class="dish${off ? ' off' : ''}">${foodMark(it.type) || '<i class="fm" style="visibility:hidden"></i>'}<div class="info"><b>${esc(it.name)}</b>`
-        + (it.desc ? '<small>' + esc(it.desc) + '</small>' : '')
-        + `<span class="pr">${rupees(it.price)}${off ? ' <span class="sold">· Sold out</span>' : ''}</span></div>${ctl}</div>`;
-    }).join('') + '</div></section>').join('') : '<p class="muted" style="text-align:center">The menu isn’t ready yet. Please ask a member of staff.</p>';
-  const y = scrollY;
-  $('menu').innerHTML = h;
+  $('top').innerHTML = h;
+  $('om-slot').innerHTML = (browse ? '<p class="browse-note">To order, tap the card or scan the code on your table.</p>' : '') + menuHtml(r, { cart, orderable });
+  document.body.classList.toggle('ordering', orderable);
   if (drawn) scrollTo(0, y);
-  $('loading').hidden = true; $('menu').hidden = false; drawn = true;
+  $('loading').hidden = true; $('page').hidden = false; drawn = true;
   drawBar(); watchChips();
   saveCart();
   if ($('bill').classList.contains('open')) drawBill();
@@ -115,7 +129,7 @@ function bump(id, by) {
   if (n) cart[id] = n; else delete cart[id];
   saveCart();
 }
-$('menu').addEventListener('click', (e) => {
+$('page').addEventListener('click', (e) => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const id = b.dataset.id || b.closest('[data-id]')?.dataset.id;
   bump(id, b.dataset.a === 'inc' ? 1 : -1); draw();
@@ -139,7 +153,7 @@ function drawBill() {
 }
 function openBill() { drawBill(); $('bill').classList.add('open'); }
 const closeBill = () => $('bill').classList.remove('open');
-$('menu').addEventListener('click', (e) => { if (e.target.closest('#bill-btn')) openBill(); });
+$('page').addEventListener('click', (e) => { if (e.target.closest('#bill-btn')) openBill(); });
 $('bill').addEventListener('click', (e) => { if (e.target === $('bill')) closeBill(); });
 $('bill-close').addEventListener('click', closeBill);
 $('bill-go').addEventListener('click', () => spin($('bill-go'), async () => {

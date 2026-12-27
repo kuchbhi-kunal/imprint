@@ -355,18 +355,27 @@ function block(b, page, opts) {
   }
 }
 
-export function pageCss(theme) {
+// The colours a theme works out to, for pages built on top of these blocks (tappy.fyi/order uses them for its menu).
+export function pageVars(theme) {
   const t = cleanTheme(theme);
   const fg = onColor(t.bg), light = fg === '#111111';
-  const accent = t.accent || fg, onAccent = onColor(accent);
-  const r = { sharp: '0', square: '6px', round: '16px', pill: '999px' }[t.radius];
+  const accent = t.accent || fg;
+  return {
+    t, fg, light, accent, onAccent: onColor(accent),
+    r: { sharp: '0', square: '6px', round: '16px', pill: '999px' }[t.radius],
+    mute: light ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.65)',
+    line: light ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.14)',
+    soft: light ? 'rgba(0,0,0,.06)' : 'rgba(255,255,255,.1)',
+  };
+}
+
+export function pageCss(theme) {
+  const { t, fg, light, accent, onAccent, r } = pageVars(theme);
   const F = PAGE_FONTS[t.font], font = F.body;
   // Type scale for blocks: 17px main text and buttons, 15px secondary text (bio, notes, captions), 13px small print.
   // Headings sit above it (name 26px, section titles 19px); the Text and Heading blocks' own Size option can override.
   const flex = t.align === 'center' ? 'center' : t.align === 'right' ? 'flex-end' : 'flex-start'; // page alignment for flex rows
-  const mute = light ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.65)';
-  const line = light ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.14)';
-  const soft = light ? 'rgba(0,0,0,.06)' : 'rgba(255,255,255,.1)';
+  const { mute, line, soft } = pageVars(theme);
   // outline (not box-shadow) so it paints over pictures and coloured areas inside the card
   const ring = 'outline:1.5px solid ' + (t.accent || (light ? 'rgba(0,0,0,.8)' : 'rgba(255,255,255,.85)')) + ';outline-offset:-1.5px;';
   const btnCss = {
@@ -475,7 +484,8 @@ function placeholder(b) {
 
 export function pageBody(page, opts = {}) {
   const blocks = (Array.isArray(page.blocks) ? page.blocks : []).slice(0, MAX_BLOCKS);
-  const html = blocks.map((b) => (b && BLOCK_TYPES[b.type] ? (block(b, page, opts) || (opts.placeholders ? placeholder(b) : '')) : '')).join('');
+  // 'ordermenu' is a spot, not a block: tappy.fyi/order puts the restaurant's live menu there (opts.menu).
+  const html = blocks.map((b) => (b && b.type === 'ordermenu' ? opts.menu || '' : b && BLOCK_TYPES[b.type] ? (block(b, page, opts) || (opts.placeholders ? placeholder(b) : '')) : '')).join('');
   return '<main>' + (html || '<p class="empty">' + (opts.preview ? 'Add a block to start your page.' : 'This page is empty.') + '</p>') + '</main>'
     + '<footer><a href="https://imprint.3ambuilds.com/?ref=page" data-b="imprint" aria-label="imprint by 3AM Builds">' + MARK + 'imprint<span class="by">by 3AM Builds</span></a></footer>';
 }

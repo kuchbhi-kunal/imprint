@@ -1,5 +1,6 @@
 // tappy.fyi/order: helpers shared by the restaurant dashboard and the customer's table page.
-import { LOCAL } from '/js/config.js';
+import { LOCAL, FIREBASE } from '/js/config.js';
+import { pageVars, newId as blockId, STOCK_HOST, STOCK_PATH } from '/js/page-render.js';
 
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24,6 +25,60 @@ export const ORDER_HOST = 'tappy.fyi/order/';
 export const tableUrl = (slug, code) => LOCAL
   ? location.origin + '/tappy-order/table.html?r=' + encodeURIComponent(slug) + '&t=' + encodeURIComponent(code)
   : 'https://' + ORDER_HOST + slug + '/' + code;
+
+// The restaurant's own page (menu to browse, no ordering) and where its owner edits the page's blocks and design.
+export const restaurantUrl = (slug) => LOCAL ? location.origin + '/tappy-order/table.html?r=' + encodeURIComponent(slug) : 'https://' + ORDER_HOST + slug;
+export const pageEditorUrl = (slug) => (LOCAL ? '/editor/' : '/order/edit') + '?r=' + encodeURIComponent(slug);
+
+/* ---------- the restaurant's page: blocks (as on tappy pages) with the live menu in one spot ---------- */
+// The blocks, always with exactly one 'ordermenu' spot (added at the end if missing). New restaurants get just the menu.
+export function pageBlocks(r) {
+  const list = (r.page && Array.isArray(r.page.blocks) ? r.page.blocks : []).filter((b) => b && typeof b === 'object' && b.type);
+  const out = []; let has = false;
+  for (const b of list) { if (b.type === 'ordermenu') { if (has) continue; has = true; } out.push(b); }
+  if (!has) out.push({ id: blockId(), type: 'ordermenu' });
+  return out;
+}
+export const pageTheme = (r) => (r.page && r.page.theme) || {};
+// Pictures uploaded through the editor by this owner, or the template pictures. Anything else isn't shown.
+export function imageOkFor(uid) {
+  const hosts = LOCAL ? ['http://127.0.0.1:9199'] : ['https://firebasestorage.googleapis.com'];
+  const pre = hosts.map((h) => h + '/v0/b/' + FIREBASE.storageBucket + '/o/' + encodeURIComponent('pages/' + uid + '/'));
+  pre.push((LOCAL ? location.origin : STOCK_HOST) + STOCK_PATH);
+  return (u) => typeof u === 'string' && u.length < 1000 && pre.some((x) => u.startsWith(x));
+}
+// The site's colours (site.css variables) switched to the page's design, so the menu, sheets and buttons match it.
+export function orderThemeCss(theme) {
+  const v = pageVars(theme), bg = v.t.bg, fg = v.fg;
+  const rb = { sharp: '0', square: '8px', round: '14px', pill: '999px' }[v.t.radius];
+  const mix = (n) => 'color-mix(in srgb,' + fg + ' ' + n + '%,' + bg + ')';
+  return `:root{--bg:${bg};--text:${fg};--surface:${mix(8)};--surface-2:${mix(14)};--surface-3:${mix(22)};--secondary:${v.mute};--tertiary:color-mix(in srgb,${fg} 40%,transparent);--separator:${v.line};--acc:${v.accent};--on-acc:${v.onAccent};--rb:${rb};color-scheme:${v.light ? 'light' : 'dark'}}
+.primary,.om .add,.bar button{background:var(--acc);color:var(--on-acc);border-radius:${v.t.radius === 'pill' ? '999px' : rb}}
+.om .add,.om .qty{border-radius:${v.t.radius === 'pill' ? '17px' : rb}}
+.om .chips a.on{background:var(--acc);color:var(--on-acc)}
+.om .chips{background:color-mix(in srgb,${bg} 88%,transparent)}
+.bar{background:linear-gradient(color-mix(in srgb,${bg} 0%,transparent),${bg} 30%)}
+.toast{background:var(--acc);color:var(--on-acc)}
+.input:focus{border-color:color-mix(in srgb,${fg} 35%,transparent)}`;
+}
+// The menu in its spot on the page. orderable: show Add / quantity buttons (cart: dish id -> qty).
+export function menuHtml(r, { cart = {}, orderable = false } = {}) {
+  const secs = (r.menu || []).filter((c) => c.items && c.items.length);
+  if (!secs.length) return '<div class="om"><p class="muted om-empty">The menu isn’t ready yet.</p></div>';
+  let h = '<div class="om">';
+  if (secs.length > 1) h += '<nav class="chips" id="chips">' + secs.map((c, i) => `<a href="#s-${i}"${i ? '' : ' class="on"'}>${esc(c.name)}</a>`).join('') + '</nav>';
+  h += secs.map((c, i) => `<section class="sec" id="s-${i}"><h2>${esc(c.name)}</h2><div class="group">`
+    + c.items.map((it) => {
+      const n = cart[it.id] || 0, off = it.available === false;
+      const ctl = !orderable || off ? '' : n
+        ? `<div class="qty" data-id="${it.id}"><button type="button" data-a="dec" aria-label="One less">−</button><output>${n}</output><button type="button" data-a="inc" aria-label="One more">+</button></div>`
+        : `<button class="add" type="button" data-id="${it.id}" data-a="inc">Add</button>`;
+      return `<div class="dish${off ? ' off' : ''}">${foodMark(it.type) || '<i class="fm" style="visibility:hidden"></i>'}<div class="info"><b>${esc(it.name)}</b>`
+        + (it.desc ? '<small>' + esc(it.desc) + '</small>' : '')
+        + `<span class="pr">${rupees(it.price)}${off ? ' <span class="sold">· Sold out</span>' : ''}</span></div>${ctl}</div>`;
+    }).join('') + '</div></section>').join('');
+  return h + '</div>';
+}
 
 // Veg / non-veg / egg marks, as on Indian menus.
 export const FOOD_TYPES = [['veg', 'Veg'], ['nonveg', 'Non-veg'], ['egg', 'Egg'], ['', 'None']];

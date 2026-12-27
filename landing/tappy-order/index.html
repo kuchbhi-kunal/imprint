@@ -31,6 +31,17 @@
     .tabs { display: grid; width: 100%; max-width: 520px; margin: 24px 0; }
     section[data-pane] { max-width: 760px; }
 
+    /* page */
+    .pg-pane { display: flex; gap: 40px; align-items: flex-start; }
+    .pg-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding-top: 8px; }
+    .pg-text h2 { font-size: 22px; }
+    .pg-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+    .pg-acts .primary { width: auto; padding: 0 24px; text-decoration: none; }
+    .pg-acts .ghost { height: 54px; padding: 0 24px; border-radius: 27px; text-decoration: none; }
+    .pg-phone { flex: none; width: 260px; height: 540px; border-radius: 36px; border: 6px solid var(--surface-2); overflow: hidden; background: #000; }
+    .pg-phone iframe { width: 390px; height: 810px; border: 0; transform: scale(0.6359); transform-origin: 0 0; pointer-events: none; }
+    @media (max-width: 720px) { .pg-pane { flex-direction: column; align-items: stretch; gap: 24px; } .pg-phone { align-self: center; } }
+
     /* menu */
     .cat { margin-bottom: 20px; }
     .cat-h { display: flex; align-items: center; gap: 8px; padding: 0 4px 8px; }
@@ -115,6 +126,7 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js" />
   <link rel="modulepreload" href="/js/config.js" />
   <link rel="modulepreload" href="/tappy-order/shared.js" />
+  <link rel="modulepreload" href="/js/page-render.js" />
   <!-- modulepreload:end -->
 </head>
 <body>
@@ -172,11 +184,23 @@
         <button type="button" data-tab="orders" aria-pressed="true">Orders<span class="tab-n" id="new-n"></span></button>
         <button type="button" data-tab="menu" aria-pressed="false">Menu</button>
         <button type="button" data-tab="tables" aria-pressed="false">Tables</button>
+        <button type="button" data-tab="page" aria-pressed="false">Page</button>
         <button type="button" data-tab="settings" aria-pressed="false">Settings</button>
       </div>
       <section data-pane="orders" id="p-orders"></section>
       <section data-pane="menu" id="p-menu" hidden></section>
       <section data-pane="tables" id="p-tables" hidden></section>
+      <section data-pane="page" id="p-page" hidden>
+        <div class="pg-pane">
+          <div class="pg-text">
+            <h2>Your page</h2>
+            <p class="muted">What customers see when they tap a table card or scan its code, with your menu in it. Add photos, links, your location, opening hours and more, and choose colours, fonts and button styles.</p>
+            <div class="pg-acts"><a class="primary" id="pg-edit">Edit page and design</a><a class="ghost" id="pg-view" target="_blank" rel="noopener">View page</a></div>
+            <p class="note">Your page without a table, <span id="pg-addr"></span>, shows the menu to browse. Ordering only works from a table’s link.</p>
+          </div>
+          <div class="pg-phone"><iframe id="pg-frame" title="Your page" tabindex="-1" loading="lazy"></iframe></div>
+        </div>
+      </section>
       <section data-pane="settings" id="p-settings" hidden></section>
     </section>
   </main>

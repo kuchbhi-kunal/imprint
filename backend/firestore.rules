@@ -127,7 +127,7 @@ service cloud.firestore {
     match /restaurants/{rid} {
       allow get: if true;
       allow create: if memberUser()
-        && rid.matches('[a-z0-9][a-z0-9-]{1,28}[a-z0-9]')
+        && rid.matches('[a-z0-9][a-z0-9-]{1,28}[a-z0-9]') && rid != 'edit' // tappy.fyi/order/edit is the page editor
         && request.resource.data.keys().hasOnly(['uid', 'slug', 'name', 'open', 'menu', 'charges', 'gstin', 'createdAt', 'updatedAt'])
         && request.resource.data.uid == request.auth.uid && request.resource.data.slug == rid
         && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
@@ -136,12 +136,17 @@ service cloud.firestore {
         && !exists(/databases/$(database)/documents/restaurantOwners/$(request.auth.uid))
         && getAfter(/databases/$(database)/documents/restaurantOwners/$(request.auth.uid)).data.slug == rid;
       allow update: if signedIn() && resource.data.uid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'open', 'menu', 'charges', 'gstin', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'open', 'menu', 'charges', 'gstin', 'page', 'updatedAt'])
         && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
         && request.resource.data.open is bool
         && request.resource.data.menu is list && request.resource.data.menu.size() <= 40
         && request.resource.data.charges is list && request.resource.data.charges.size() <= 10
         && request.resource.data.gstin is string && request.resource.data.gstin.size() <= 20
+        // page: the restaurant's page from the page editor (blocks + design), as on tappy pages, plus the menu's spot
+        && (!('page' in request.resource.data) || (request.resource.data.page is map
+          && request.resource.data.page.keys().hasOnly(['blocks', 'theme'])
+          && request.resource.data.page.blocks is list && request.resource.data.page.blocks.size() <= 41
+          && request.resource.data.page.theme is map))
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
       // Tables: the random code in the link is the id. Anyone with the link can read its table; only the owner lists them.

@@ -13,6 +13,11 @@ const $ = (id) => document.getElementById(id);
 const SITE = 'tappy.fyi/';
 let user = null, page = null, imageOk = () => false, mine = () => false, open = null, snap = null; // snap: the open block as it was when opened (for Cancel)
 
+// Restaurant mode (?r=<slug>, from the tappy.fyi/order dashboard): the same editor for a restaurant's page,
+// saved on restaurants/{slug}. The live menu is one fixed block ('ordermenu') that can move but not be deleted.
+const R = (new URLSearchParams(location.search).get('r') || '').toLowerCase();
+let T = null, rest = null; // tappy-order/shared.js and the restaurant, in restaurant mode
+
 const views = ['loading', 'claim', 'editor'];
 const showView = (v) => views.forEach((x) => { $(x).hidden = x !== v; });
 
@@ -38,8 +43,8 @@ function changed(redrawList) {
   saveT = setTimeout(save, 700);
 }
 function save() {
-  const data = { blocks: page.blocks, theme: page.theme, updatedAt: serverTimestamp() };
-  saving = saving.then(() => updateDoc(doc(db, 'pages', page.slug), data))
+  const data = R ? { page: { blocks: page.blocks, theme: page.theme }, updatedAt: serverTimestamp() } : { blocks: page.blocks, theme: page.theme, updatedAt: serverTimestamp() };
+  saving = saving.then(() => updateDoc(doc(db, R ? 'restaurants' : 'pages', page.slug), data))
     .then(() => savedLabel('Saved'))
     .catch((e) => { console.error(e); savedLabel('Couldn’t save. Retrying…'); clearTimeout(saveT); saveT = setTimeout(save, 3000); });
 }
@@ -52,11 +57,19 @@ function preview(now) {
   pvT = setTimeout(() => {
     const f = $('preview'), d = f.contentDocument;
     const opts = { preview: true, imageOk }; // same as the live page: empty blocks don't show (only the template picker shows placeholders)
-    if (d && d.getElementById('pv-style')) { d.getElementById('pv-style').textContent = pageCss(page.theme); d.body.innerHTML = pageBody(page, opts); return; }
+    let css = pageCss(page.theme), body;
+    if (R) { // the restaurant's page as customers see it: the menu in its spot, the name on top unless a profile block has it
+      css += T.orderThemeCss(page.theme);
+      opts.menu = T.menuHtml(rest);
+      const named = page.blocks.some((b) => b.type === 'profile' && b.name);
+      body = pageBody(page, opts).replace('<main>', '<main>' + (named ? '' : '<div class="tp-head" style="text-align:center"><h1>' + esc(rest.name) + '</h1></div>'));
+    } else body = pageBody(page, opts);
+    if (d && d.getElementById('pv-style')) { d.getElementById('pv-style').textContent = css; d.body.innerHTML = body; return; }
     f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank">'
-      + '<style id="pv-style">' + pageCss(page.theme) + '</style>'
+      + (R ? '<link rel="stylesheet" href="/css/site.css"><link rel="stylesheet" href="/tappy-order/order.css">' : '')
+      + '<style id="pv-style">' + css + '</style>'
       + '<style>body{box-sizing:border-box;padding-top:44px}</style></head>' // room for the status bar and Dynamic Island, preview only
-      + '<body>' + pageBody(page, opts) + '</body></html>';
+      + '<body>' + body + '</body></html>';
   }, now ? 0 : 250);
 }
 // Fit the 390px-wide preview into the phone frame at whatever size the frame is.
@@ -494,16 +507,17 @@ addEventListener('touchmove', (e) => { if (drag && drag.on) e.preventDefault(); 
 function drawBlocks() {
   const list = $('blocks'); list.innerHTML = '';
   page.blocks.forEach((b, i) => {
-    const t = BLOCK_TYPES[b.type]; if (!t) return;
-    const el = document.createElement('div'); el.className = 'blk'; el.dataset.id = b.id;
+    const fixed = b.type === 'ordermenu'; // restaurant mode: the live menu, edited in the dashboard's Menu tab
+    const t = fixed ? { name: 'Menu' } : BLOCK_TYPES[b.type]; if (!t) return;
+    const el = document.createElement('div'); el.className = 'blk' + (fixed ? ' fixed' : ''); el.dataset.id = b.id;
     el.innerHTML = '<div class="blk-h"><div class="t"><b>' + esc(t.name) + '</b><small></small></div>'
       + '<button class="icon-btn mv" type="button" data-a="up" aria-label="Move up"' + (i === 0 ? ' disabled' : '') + '>' + I.up + '</button>'
       + '<button class="icon-btn mv" type="button" data-a="down" aria-label="Move down"' + (i === page.blocks.length - 1 ? ' disabled' : '') + '>' + I.down + '</button>'
-      + '<button class="icon-btn" type="button" data-a="edit" aria-label="Edit ' + esc(t.name) + '" aria-expanded="' + (open === b.id) + '">' + I.edit + '</button>'
-      + '<button class="icon-btn del" type="button" data-a="del" aria-label="Delete ' + esc(t.name) + '">' + I.del + '</button></div>'
+      + (fixed ? '' : '<button class="icon-btn" type="button" data-a="edit" aria-label="Edit ' + esc(t.name) + '" aria-expanded="' + (open === b.id) + '">' + I.edit + '</button>'
+      + '<button class="icon-btn del" type="button" data-a="del" aria-label="Delete ' + esc(t.name) + '">' + I.del + '</button>') + '</div>'
       + '<div class="blk-b"' + (open === b.id ? '' : ' hidden') + '></div>';
     const small = el.querySelector('small'), body = el.querySelector('.blk-b');
-    const sum = () => { small.textContent = summary(b); };
+    const sum = () => { small.textContent = fixed ? 'Your dishes and ordering. Change dishes in the Menu tab.' : summary(b); };
     sum();
     const fill = () => {
       body.innerHTML = '';
@@ -546,7 +560,7 @@ function drawBlocks() {
       }
     }
     if (open === b.id) fill();
-    head.addEventListener('click', (e) => { if (dragged) return; if (e.target.closest('[data-a]')) act(e); else toggle(); }); // the name opens it too
+    head.addEventListener('click', (e) => { if (dragged) return; if (e.target.closest('[data-a]')) act(e); else if (!fixed) toggle(); }); // the name opens it too
     head.addEventListener('pointerdown', (e) => dragStart(e, el));
     list.appendChild(el);
   });
@@ -561,7 +575,7 @@ const closeMenu = () => { $('menu-bg').classList.remove('open'); removeEventList
 const menuKey = (e) => { if (e.key === 'Escape') closeMenu(); };
 $('add').addEventListener('click', () => {
   const m = $('menu'); m.innerHTML = '';
-  const kinds = [...ADD_ORDER, ...Object.keys(BLOCK_TYPES).filter((k) => !ADD_ORDER.includes(k))].filter((k) => BLOCK_TYPES[k]).map((k) => [k, BLOCK_TYPES[k].name]);
+  const kinds = [...ADD_ORDER, ...Object.keys(BLOCK_TYPES).filter((k) => !ADD_ORDER.includes(k))].filter((k) => BLOCK_TYPES[k] && !(R && k === 'menu')).map((k) => [k, BLOCK_TYPES[k].name]);
   kinds.splice(1, 0, ['link', 'Featured card', { style: 'card' }]); // the big picture link from the templates
   kinds.forEach(([k, name, extra]) => {
     const x = document.createElement('button'); x.type = 'button'; x.textContent = name;
@@ -672,7 +686,7 @@ function drawDesign() {
     s.appendChild(g); window.imprintSeg && window.imprintSeg(g);
   };
   const upd = (k) => (v, live) => { t[k] = v; changed(); if (!live) drawDesign(); };
-  const ts = section('Template'); const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'ghost'; tb.textContent = 'Browse templates'; tb.onclick = () => openTemplates(false); ts.appendChild(tb);
+  if (!R) { const ts = section('Template'); const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'ghost'; tb.textContent = 'Browse templates'; tb.onclick = () => openTemplates(false); ts.appendChild(tb); } // templates would replace the menu spot
   const bgs = section('Background');
   swatches(bgs, BG_PRESETS, t.bg, upd('bg'));
   swatches(section('Button colour'), ['#ffffff', '#000000'], t.accent, upd('accent'), true);
@@ -810,10 +824,39 @@ async function load(slug) {
   showView('editor');
 }
 
+// Restaurant mode: load restaurants/{R}. Only its owner can edit it.
+async function loadRestaurant() {
+  T = await import('/tappy-order/shared.js');
+  const s = await getDoc(doc(db, 'restaurants', R));
+  if (!s.exists() || s.data().uid !== user.uid) {
+    $('loading').innerHTML = 'You can only edit your own restaurant’s page. <a href="' + (LOCAL ? '/tappy-order/' : '/order') + '">Back to your dashboard</a>';
+    return;
+  }
+  rest = { slug: R, ...s.data() };
+  page = { slug: R, blocks: T.pageBlocks(rest).filter((b) => b.type === 'ordermenu' || BLOCK_TYPES[b.type]), theme: cleanTheme(T.pageTheme(rest)), published: true };
+  page.blocks.forEach((b) => { if (!b.id) b.id = newId(); });
+  const prefix = (LOCAL ? 'http://127.0.0.1:9199' : 'https://firebasestorage.googleapis.com') + '/v0/b/' + FIREBASE.storageBucket + '/o/' + encodeURIComponent('pages/' + user.uid + '/');
+  mine = (u) => typeof u === 'string' && u.startsWith(prefix);
+  imageOk = T.imageOkFor(user.uid);
+  $('page-link').href = T.restaurantUrl(R); $('page-addr').textContent = 'tappy.fyi/order/' + R;
+  $('live').hidden = true; $('del-page').hidden = true;
+  document.querySelector('#tabs [data-tab="stats"]').hidden = true;
+  document.title = 'Page · ' + rest.name;
+  open = null; snap = null;
+  drawBlocks(); preview(true); savedLabel('');
+  showView('editor');
+}
+
 let started = false;
 onUser(async (u) => {
   if (started && u && user && u.uid === user.uid) return;
   user = u;
+  if (R) {
+    if (!isMember(u)) { location.replace(LOCAL ? '/tappy-order/' : '/order'); return; }
+    started = true;
+    try { await loadRestaurant(); } catch (e) { console.error(e); $('loading').textContent = 'Couldn’t load your page. Check your connection and refresh.'; }
+    return;
+  }
   if (!isMember(u)) {
     const name = new URLSearchParams(location.search).get('name');
     location.replace('/account/?next=' + encodeURIComponent('/editor/' + (name ? '?name=' + name : ''))); return;

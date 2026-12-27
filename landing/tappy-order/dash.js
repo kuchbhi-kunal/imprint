@@ -6,7 +6,7 @@ import { db, auth, onUser, isMember, signIn, signUp, signInWithGoogle, signOut, 
 import {
   doc, getDoc, collection, getDocs, writeBatch, updateDoc, setDoc, deleteDoc, serverTimestamp, onSnapshot, query, where,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { $, esc, SLUG_RE, slugify, toPaise, rupees, plain, randomCode, newId, ORDER_HOST, tableUrl, FOOD_TYPES, foodMark, downloadQr, ask, askText, computeBill, billHtml, chargeLabel } from '/tappy-order/shared.js';
+import { $, esc, SLUG_RE, slugify, toPaise, rupees, plain, randomCode, newId, ORDER_HOST, tableUrl, FOOD_TYPES, foodMark, downloadQr, ask, askText, computeBill, billHtml, restaurantUrl, pageEditorUrl, chargeLabel } from '/tappy-order/shared.js';
 
 let user = null, r = null; // the signed-in person and their restaurant (restaurants/{slug})
 let tables = [];
@@ -88,6 +88,7 @@ $('claim-form').addEventListener('submit', async (e) => {
   const name = $('c-name').value.trim(), slug = $('c-slug').value.trim();
   if (!name) return claimMsg('Enter your restaurant’s name.');
   if (!SLUG_RE.test(slug)) return claimMsg('The address needs 3 to 30 letters, numbers or dashes, and can’t start or end with a dash.');
+  if (slug === 'edit') return claimMsg('That address is taken. Try another.');
   await spin($('claim-go'), async () => {
     try {
       if ((await getDoc(doc(db, 'restaurants', slug))).exists()) return claimMsg(ORDER_HOST + slug + ' is taken. Try another address.');
@@ -108,7 +109,7 @@ function drawDash() {
   $('r-addr').textContent = ORDER_HOST + r.slug;
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === pane)));
   document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== pane; });
-  ({ orders: drawOrders, menu: drawMenu, tables: drawTables, settings: drawSettings })[pane]();
+  ({ orders: drawOrders, menu: drawMenu, tables: drawTables, page: drawPage, settings: drawSettings })[pane]();
 }
 
 // Saves part of the restaurant doc. The menu is one list on the restaurant, so customers load everything in one read.
@@ -118,6 +119,17 @@ function save(fields) {
   saving = saving.then(() => updateDoc(doc(db, 'restaurants', r.slug), { ...fields, updatedAt: serverTimestamp() }))
     .catch((e) => { console.error(e); ask('Couldn’t save', 'Check your connection and try again. Refresh the page to see what was saved.', 'OK', false, true); });
   return saving;
+}
+
+/* ---------- page ---------- */
+// The restaurant's page is built in the imprint page editor (restaurant mode); this tab shows it and links there.
+function drawPage() {
+  const url = restaurantUrl(r.slug);
+  $('pg-edit').href = pageEditorUrl(r.slug);
+  $('pg-view').href = url;
+  $('pg-addr').textContent = ORDER_HOST + r.slug;
+  if ($('pg-frame').dataset.src !== url) { $('pg-frame').dataset.src = url; $('pg-frame').src = url; }
+  else $('pg-frame').contentWindow?.location.reload(); // pick up changes made in the editor
 }
 
 /* ---------- menu ---------- */

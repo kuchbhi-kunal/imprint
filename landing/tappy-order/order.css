@@ -27,3 +27,29 @@
 .bl em { font-style: normal; font-size: 12px; color: var(--secondary); margin-left: 4px; }
 .bl.sub { border-top: 0.5px solid var(--separator); margin-top: 6px; padding-top: 9px; }
 .bl.tot { border-top: 0.5px solid var(--separator); margin-top: 6px; padding-top: 9px; font-weight: 600; font-size: 17px; }
+
+/* ---------- the menu on a restaurant's page (table page, restaurant page, editor preview) ----------
+   It sits inside the page's own layout (page-render.js), so text sizes follow its scale: 17 / 15 / 13. */
+.om { text-align: left; }
+.om .chips { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; overflow-x: auto; padding: 10px 20px; margin: 0 -20px 4px; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); scrollbar-width: none; }
+.om .chips::-webkit-scrollbar { display: none; }
+.om .chips a { flex: none; height: 34px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 17px; background: var(--surface); color: var(--secondary); text-decoration: none; font-size: 15px; }
+.om .chips a.on { background: #fff; color: #000; }
+.om .sec { scroll-margin-top: 60px; margin-top: 14px; }
+.om .sec:first-of-type { margin-top: 4px; }
+.om .sec h2 { margin: 0 4px 10px; }
+.om .group { background: var(--surface); border-radius: 14px; overflow: hidden; }
+.om .dish { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; }
+.om .dish + .dish { border-top: 0.5px solid var(--separator); }
+.om .dish .fm { margin-top: 4px; }
+.om .dish .info { flex: 1; min-width: 0; }
+.om .dish b { font-weight: 500; display: block; }
+.om .dish small { display: block; color: var(--secondary); font-size: 15px; margin-top: 3px; line-height: 1.35; }
+.om .dish .pr { font-variant-numeric: tabular-nums; margin-top: 6px; display: block; font-size: 15px; }
+.om .dish.off { opacity: 0.45; }
+.om .dish .sold { font-size: 13px; color: var(--secondary); }
+.om .add { flex: none; align-self: center; height: 34px; padding: 0 18px; border-radius: 17px; border: 0; background: #fff; color: #000; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.om .qty, .rv .qty { flex: none; align-self: center; display: inline-flex; align-items: center; background: var(--surface-2); border-radius: 17px; height: 34px; }
+.om .qty button, .rv .qty button { width: 34px; height: 34px; border: 0; background: none; color: var(--text); font-size: 20px; cursor: pointer; }
+.om .qty output, .rv .qty output { min-width: 18px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+.om-empty { text-align: center; font-size: 15px; padding: 20px 0; }

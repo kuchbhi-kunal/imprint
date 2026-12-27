@@ -28,6 +28,7 @@ https://tappy.fyi/admin/*  https://imprint.3ambuilds.com/admin/:splat  301!
 https://tappy.fyi/app/*  https://imprint.3ambuilds.com/app/:splat  301!
 https://tappy.fyi/cart/*  https://imprint.3ambuilds.com/cart/:splat  301!
 https://tappy.fyi/contact/*  https://imprint.3ambuilds.com/contact/:splat  301!
+https://tappy.fyi/editor/editor.js  /editor/editor.js  200!
 https://tappy.fyi/editor/*  https://imprint.3ambuilds.com/editor/:splat  301!
 https://tappy.fyi/privacy/*  https://imprint.3ambuilds.com/privacy/:splat  301!
 https://tappy.fyi/refunds/*  https://imprint.3ambuilds.com/refunds/:splat  301!
@@ -39,6 +40,9 @@ https://tappy.fyi/terms/*  https://imprint.3ambuilds.com/terms/:splat  301!
 # tappy.fyi/order/<restaurant>/<table> is a table's menu. (imprint's own /order/ is card-order tracking.)
 https://tappy.fyi/order    /tappy-order/index.html  200!
 https://tappy.fyi/order/   /tappy-order/index.html  200!
+# The restaurant's page editor: the imprint pages editor in restaurant mode (?r=<restaurant>). Its script is
+# served on tappy.fyi too (the rest of /editor/ forwards to the shop), so the sign-in stays on tappy.fyi.
+https://tappy.fyi/order/edit  /editor/index.html  200!
 https://tappy.fyi/order/*  /tappy-order/table.html  200!
 https://imprint.3ambuilds.com/tappy-order/index.html  /404.html  404!
 https://imprint.3ambuilds.com/tappy-order/table.html  /404.html  404!
