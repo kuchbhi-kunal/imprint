@@ -193,16 +193,18 @@
     #ask { z-index: 71; }
     .sheet.tpl { max-width: 680px; }
     .tpl .note { margin: -6px 0 18px; }
-    .sheet.tpl { max-width: 900px; }
-    .tpl-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
+    .sheet.tpl { max-width: 1080px; }
+    .tpl-list { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 16px; }
     .tpl-card { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 10px 14px; border-radius: 16px; border: 0; background: var(--surface-2); color: var(--text); cursor: pointer; text-align: center; }
     .tpl-card:hover { background: var(--surface-3); }
     .tpl-ph { width: 168px; height: 336px; border-radius: 22px; overflow: hidden; position: relative; flex: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
     .tpl-ph iframe { position: absolute; top: 0; left: 0; width: 390px; height: 780px; border: 0; transform: scale(0.4308); transform-origin: 0 0; pointer-events: none; }
     .tpl-card b { font-size: 15px; font-weight: 600; }
     .tpl-card small { font-size: 13px; color: var(--secondary); margin-top: -6px; }
-    #tpl-blank { width: 100%; }
-    @media (max-width: 640px) { .tpl-list { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -20px 16px; padding: 0 20px; } .tpl-card { scroll-snap-align: center; flex: none; } }
+    .tpl-blank-ph { display: flex; align-items: center; justify-content: center; color: var(--secondary); box-shadow: none; border: 1.5px dashed var(--separator); }
+    .tpl-blank-ph svg { width: 32px; height: 32px; }
+    .tpl-card:hover .tpl-blank-ph { color: var(--text); }
+    @media (max-width: 1120px) { .tpl-list { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -20px 16px; padding: 0 20px; } .tpl-card { scroll-snap-align: center; flex: none; } }
     .saved:empty { display: none; }
     .ask h3 { text-align: center; margin: 4px 0 8px; }
     .ask p { text-align: center; margin-bottom: 22px; overflow-wrap: anywhere; }
@@ -285,7 +287,6 @@
       <div class="sheet-h"><h3 id="tpl-title">Start with a template</h3><button class="ib" type="button" id="tpl-x" aria-label="Close"><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M289.94 256l95-95A24 24 0 00351 127l-95 95-95-95a24 24 0 00-34 34l95 95-95 95a24 24 0 1034 34l95-95 95 95a24 24 0 0034-34z"/></svg></button></div>
       <p class="note" id="tpl-sub">Pick a look to start from. You can change everything after.</p>
       <div class="tpl-list" id="tpl-list"></div>
-      <button class="ghost" type="button" id="tpl-blank">Start blank</button>
     </div>
   </div>
 

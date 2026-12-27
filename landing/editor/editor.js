@@ -613,8 +613,17 @@ function openTemplates(fresh) {
   tplFresh = !!fresh;
   $('tpl-title').textContent = fresh ? 'Start with a template' : 'Templates';
   $('tpl-sub').textContent = fresh ? 'Pick a look to start from. You can change everything after.' : 'Using a template replaces the blocks and design on your page.';
-  $('tpl-blank').hidden = !fresh; // a new page can start blank; otherwise the close button is enough
   const list = $('tpl-list'); list.innerHTML = '';
+  // Blank: no blocks and the default design, for building from scratch.
+  const blank = document.createElement('button'); blank.type = 'button'; blank.className = 'tpl-card';
+  blank.innerHTML = '<div class="tpl-ph tpl-blank-ph"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M256 112v288M400 256H112" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/></svg></div><b>Blank</b><small>Start from scratch</small>';
+  blank.onclick = async () => {
+    if (!tplFresh && !(await ask('Start with a blank page?', 'This removes all the blocks on your page and resets the design.', 'Start blank'))) return;
+    page.blocks = []; page.theme = cleanTheme({}); open = null;
+    closeTemplates(); changed(true);
+    if (!$('tab-design').hidden) drawDesign();
+  };
+  list.appendChild(blank);
   TEMPLATES.forEach((t) => {
     const c = document.createElement('button'); c.type = 'button'; c.className = 'tpl-card';
     c.innerHTML = '<div class="tpl-ph"><iframe tabindex="-1" aria-hidden="true"></iframe></div><b>' + esc(t.name) + '</b><small>' + esc(t.note) + '</small>';
@@ -633,7 +642,6 @@ function openTemplates(fresh) {
 const closeTemplates = () => { $('tpl-bg').classList.remove('open'); removeEventListener('keydown', tplKey); };
 const tplKey = (e) => { if (e.key === 'Escape' && !$('ask').classList.contains('open')) closeTemplates(); };
 $('tpl-x').onclick = closeTemplates;
-$('tpl-blank').onclick = closeTemplates;
 $('tpl-bg').onclick = (e) => { if (e.target === $('tpl-bg')) closeTemplates(); };
 
 /* ---------- design ---------- */

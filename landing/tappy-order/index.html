@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Table ordering · tappy</title>
+  <meta name="description" content="Let customers order from their table: they tap an NFC card or scan a QR code, see your menu and order. Orders arrive on your dashboard." />
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/favicon-96.png" sizes="96x96" type="image/png" />
+  <link rel="preload" href="/fonts/SuisseIntl-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/SuisseIntl-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/tappy-order/order.css" />
+  <style>
+    .auth { max-width: 400px; margin: 0 auto; }
+    .auth h1 { text-align: center; }
+    .auth > .muted { text-align: center; margin: 8px 0 24px; }
+    .auth .seg { display: grid; width: 100%; margin-bottom: 16px; }
+    .auth form { display: flex; flex-direction: column; gap: 10px; }
+    .auth .primary { margin-top: 6px; }
+    .auth .forgot { align-self: center; background: none; border: 0; padding: 6px; cursor: pointer; font: inherit; color: var(--secondary); }
+    .auth .forgot:hover { color: var(--text); }
+    .addr-in { display: flex; align-items: center; background: var(--surface-2); border-radius: 12px; padding-left: 14px; }
+    .addr-in span { color: var(--secondary); font-size: 15px; white-space: nowrap; }
+    .addr-in .input { background: none; padding-left: 1px; }
+
+    .dash-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .dash-head h1 { margin-top: 6px; }
+    .dash-head .muted a { color: inherit; }
+    .tabs { display: grid; width: 100%; max-width: 520px; margin: 24px 0; }
+    section[data-pane] { max-width: 760px; }
+
+    /* menu */
+    .cat { margin-bottom: 20px; }
+    .cat-h { display: flex; align-items: center; gap: 8px; padding: 0 4px 8px; }
+    .cat-h h3 { flex: 1; font-size: 17px; }
+    .item { cursor: pointer; }
+    .item:hover { background: var(--surface-2); }
+    .item .nm { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .item .nm b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .item .nm small { display: block; color: var(--secondary); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .item .nm > div { min-width: 0; }
+    .item .pr { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .item.off .nm, .item.off .pr { opacity: 0.45; }
+    .item .sold { font-size: 12px; color: var(--secondary); }
+    .add-row { width: 100%; justify-content: flex-start; background: none; border: 0; color: var(--secondary); cursor: pointer; font: inherit; }
+    .add-row:hover { color: var(--text); background: var(--surface-2); }
+    .empty { text-align: center; padding: 40px 20px; }
+    .empty p { margin-bottom: 16px; }
+
+    /* tables */
+    .tbl .nm b { font-weight: 500; }
+    .tbl .nm small { display: block; color: var(--secondary); font-size: 13px; overflow-wrap: anywhere; }
+    .tbl-acts { display: flex; gap: 6px; flex: none; }
+    .head-acts { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+
+    /* item sheet */
+    .sheet form { display: flex; flex-direction: column; gap: 14px; }
+    .sheet h3 { margin-bottom: 16px; }
+    .sheet .seg { display: grid; width: 100%; }
+    .sheet .acts { display: flex; gap: 10px; margin-top: 6px; }
+    .sheet .acts .primary { flex: 1; }
+    .price-in { display: flex; align-items: center; background: var(--surface-2); border-radius: 12px; padding-left: 14px; }
+    .price-in span { color: var(--secondary); }
+    .price-in .input { background: none; padding-left: 4px; }
+    .row.tog { padding: 0 2px; min-height: 40px; }
+    .set-h { font-size: 13px; color: var(--secondary); text-transform: uppercase; letter-spacing: 0.04em; margin: 32px 4px 10px; }
+    .chg .nm b { font-weight: 500; }
+    .chg .nm small { display: block; color: var(--secondary); font-size: 13px; }
+    .chg-acts { display: flex; align-items: center; gap: 10px; flex: none; }
+    .chg.off .nm { opacity: 0.45; }
+    .preview { margin-top: 12px; }
+    .preview .note { margin-bottom: 8px; }
+    .icon-btn.sm { width: 32px; height: 32px; }
+    .icon-btn.sm svg { width: 18px; height: 18px; }
+    .icon-btn:disabled { opacity: 0.3; cursor: default; }
+    /* orders */
+    .tab-n:not(:empty) { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: #ff453a; color: #fff; font-size: 11px; font-weight: 600; vertical-align: 1px; }
+    .live { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+    .live b { font-weight: 500; }
+    .live .note { margin-top: 2px; }
+    .o-h { font-size: 13px; color: var(--secondary); text-transform: uppercase; letter-spacing: 0.04em; margin: 22px 4px 10px; }
+    .o-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+    .ocard { background: var(--surface); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .ocard.fresh, .ocard.billreq { box-shadow: 0 0 0 1.5px #ff9f0a inset; }
+    .ocard .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .ocard .top b { font-size: 17px; font-weight: 600; }
+    .ocard .top span { font-size: 13px; color: var(--secondary); white-space: nowrap; }
+    .lines { list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
+    .lines li { display: flex; justify-content: space-between; gap: 10px; }
+    .lines li span:last-child { font-variant-numeric: tabular-nums; color: var(--secondary); white-space: nowrap; }
+    .lines li.gone { color: var(--danger); }
+    .onote { font-size: 14px; color: #ff9f0a; }
+    .oacts { display: flex; gap: 8px; }
+    .oacts .primary { flex: 1; height: 40px; }
+    .oacts .ghost { height: 40px; }
+    .sub-o { border-top: 0.5px solid var(--separator); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .sub-o .st { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--secondary); }
+    .st-pill { font-size: 12px; padding: 3px 8px; border-radius: 10px; background: var(--surface-2); color: var(--secondary); }
+    .st-pill.accepted { background: rgba(10, 132, 255, 0.18); color: #64aaff; }
+    .st-pill.served { background: rgba(48, 209, 88, 0.16); color: #4cd97b; }
+    .st-pill.cancelled { background: rgba(255, 69, 58, 0.14); color: #ff6b61; text-decoration: none; }
+    .st-pill.bill { background: rgba(255, 159, 10, 0.18); color: #ffb340; }
+    .ttl { display: flex; justify-content: space-between; font-weight: 600; border-top: 0.5px solid var(--separator); padding-top: 10px; }
+    .ocard .ghost.wide { width: 100%; height: 40px; }
+    @media (max-width: 560px) { .tbl { flex-wrap: wrap; } .tbl-acts { width: 100%; } .tbl-acts .ghost { flex: 1; } }
+  </style>
+  <!-- modulepreload:start -->
+  <link rel="modulepreload" href="/js/spin.js" />
+  <link rel="modulepreload" href="/js/fb.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js" />
+  <link rel="modulepreload" href="/js/config.js" />
+  <link rel="modulepreload" href="/tappy-order/shared.js" />
+  <!-- modulepreload:end -->
+</head>
+<body>
+  <nav class="top">
+    <div class="wrap">
+      <a class="brand" href="https://imprint.3ambuilds.com/"><svg viewBox="330 280 362 462" fill="none" stroke="currentColor" stroke-width="32" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M513 298H412Q348 298 348 362V650"/><path d="M612 298Q675 306 675 368V660Q675 725 610 725H486Q420 725 420 660V572"/><path d="M420 452V428Q420 380 466 380H566Q602 380 602 418V600Q602 642 560 642H526Q494 642 494 612V510"/><rect x="456" y="478" width="70" height="56" rx="9" fill="currentColor" stroke="none"/></svg>imprint</a>
+      <div class="nav-right"><button class="ghost sm" type="button" id="signout" hidden>Sign out</button></div>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <p class="muted" id="loading" style="text-align:center;padding:60px 0">Loading…</p>
+
+    <!-- signed out -->
+    <section class="auth" id="auth" hidden>
+      <p class="eyebrow" style="text-align:center">Table ordering</p>
+      <h1 id="auth-title" style="margin-top:6px">Sign in</h1>
+      <p class="muted">Customers tap the card on their table, see your menu and order. Orders arrive here.</p>
+      <div class="seg" id="auth-tabs">
+        <button type="button" data-tab="in" aria-pressed="true">Sign in</button>
+        <button type="button" data-tab="up" aria-pressed="false">Create account</button>
+      </div>
+      <form id="auth-form" novalidate>
+        <input class="input" name="name" placeholder="Your name" autocomplete="name" maxlength="80" hidden />
+        <input class="input" name="email" type="email" placeholder="Email" autocomplete="username" inputmode="email" maxlength="120" />
+        <div class="phone-in" id="phone-row" hidden><span>+91</span><input class="input" name="phone" type="tel" placeholder="Mobile number" inputmode="numeric" autocomplete="tel-national" maxlength="14" /></div>
+        <input class="input" name="password" type="password" placeholder="Password" autocomplete="current-password" maxlength="100" />
+        <p class="err" id="auth-msg" role="alert" hidden></p>
+        <button class="primary" type="submit" id="auth-go">Sign in</button>
+        <button class="forgot" type="button" id="forgot">Forgot password?</button>
+      </form>
+      <div class="or">or</div>
+      <button class="primary google" type="button" id="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continue with Google</button>
+    </section>
+
+    <!-- signed in, no restaurant yet -->
+    <section class="auth" id="claim" hidden>
+      <p class="eyebrow" style="text-align:center">Table ordering</p>
+      <h1 style="margin-top:6px">Set up your restaurant</h1>
+      <p class="muted">You can change the name later. The address goes on your table cards, so pick it carefully.</p>
+      <form id="claim-form" novalidate>
+        <div class="f"><label for="c-name">Restaurant or café name</label><input class="input" id="c-name" maxlength="80" placeholder="e.g. Blue Door Café" autocomplete="organization" /></div>
+        <div class="f"><label for="c-slug">Address</label><div class="addr-in"><span>tappy.fyi/order/</span><input class="input" id="c-slug" maxlength="30" placeholder="blue-door" autocapitalize="none" spellcheck="false" /></div></div>
+        <p class="err" id="claim-msg" role="alert" hidden></p>
+        <button class="primary" type="submit" id="claim-go">Create</button>
+      </form>
+    </section>
+
+    <!-- the dashboard -->
+    <section id="dash" hidden>
+      <div class="dash-head">
+        <div><p class="eyebrow">Table ordering</p><h1 id="r-name"></h1><p class="muted" id="r-addr" style="margin-top:6px"></p></div>
+      </div>
+      <div class="seg tabs" id="tabs">
+        <button type="button" data-tab="orders" aria-pressed="true">Orders<span class="tab-n" id="new-n"></span></button>
+        <button type="button" data-tab="menu" aria-pressed="false">Menu</button>
+        <button type="button" data-tab="tables" aria-pressed="false">Tables</button>
+        <button type="button" data-tab="settings" aria-pressed="false">Settings</button>
+      </div>
+      <section data-pane="orders" id="p-orders"></section>
+      <section data-pane="menu" id="p-menu" hidden></section>
+      <section data-pane="tables" id="p-tables" hidden></section>
+      <section data-pane="settings" id="p-settings" hidden></section>
+    </section>
+  </main>
+
+  <!-- menu item -->
+  <div class="sheet-bg" id="item-bg" role="dialog" aria-modal="true" aria-labelledby="item-title">
+    <div class="sheet">
+      <h3 id="item-title">Add item</h3>
+      <form id="item-form" novalidate>
+        <div class="f"><label for="i-name">Name</label><input class="input" id="i-name" maxlength="80" placeholder="e.g. Masala dosa" /></div>
+        <div class="f"><label for="i-desc">Description <span class="opt">(optional)</span></label><input class="input" id="i-desc" maxlength="160" placeholder="e.g. Served with sambar and chutney" /></div>
+        <div class="f"><label for="i-price">Price</label><div class="price-in"><span>₹</span><input class="input" id="i-price" inputmode="decimal" maxlength="9" placeholder="0" /></div></div>
+        <div class="f"><label>Type</label><div class="seg" id="i-type"></div></div>
+        <div class="row tog"><span>Available</span><button class="switch" type="button" role="switch" id="i-avail" aria-checked="true" aria-label="Available"></button></div>
+        <p class="err" id="item-msg" role="alert" hidden></p>
+        <div class="acts"><button class="ghost danger" type="button" id="i-del">Delete</button><button class="primary" type="submit">Save</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- a charge (GST, service charge…) -->
+  <div class="sheet-bg" id="chg-bg" role="dialog" aria-modal="true" aria-labelledby="chg-title">
+    <div class="sheet">
+      <h3 id="chg-title">Add a charge</h3>
+      <form id="chg-form" novalidate>
+        <div class="f"><label for="g-name">Name on the bill</label><input class="input" id="g-name" maxlength="40" placeholder="e.g. CGST, SGST, Service charge" /></div>
+        <div class="f"><label>Type</label><div class="seg" id="g-kind"><button type="button" data-v="pct">Percentage</button><button type="button" data-v="fixed">Fixed amount</button></div></div>
+        <div class="f"><label for="g-val" id="g-val-l">Percentage</label><div class="price-in"><span id="g-unit">%</span><input class="input" id="g-val" inputmode="decimal" maxlength="8" placeholder="0" /></div></div>
+        <div class="f" id="g-base-f"><label>Charged on</label><div class="seg" id="g-base"><button type="button" data-v="food">Food</button><button type="button" data-v="all">Food + other charges</button></div>
+          <p class="f-hint">For GST on a service charge: put the service charge first, then set each tax to “Food + other charges”. Taxes are never charged on each other.</p></div>
+        <div class="row tog"><span>Optional <span class="muted" style="font-size:13px">(customers may ask to remove it)</span></span><button class="switch" type="button" role="switch" id="g-opt" aria-checked="false" aria-label="Optional"></button></div>
+        <p class="err" id="chg-msg" role="alert" hidden></p>
+        <div class="acts"><button class="ghost danger" type="button" id="g-del">Delete</button><button class="primary" type="submit">Save</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="sheet-bg" id="name-bg" role="dialog" aria-modal="true" aria-labelledby="name-title">
+    <div class="sheet">
+      <h3 id="name-title"></h3>
+      <form id="name-form" novalidate>
+        <input class="input" id="name-in" maxlength="60" />
+        <div class="acts"><button class="ghost" type="button" id="name-no">Cancel</button><button class="primary" type="submit" id="name-ok">Save</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="sheet-bg" id="ask" role="dialog" aria-modal="true" aria-labelledby="ask-title">
+    <div class="sheet ask">
+      <h3 id="ask-title"></h3>
+      <p class="muted" id="ask-text"></p>
+      <div class="ask-actions"><button class="primary" type="button" id="ask-ok">OK</button><button class="ghost" type="button" id="ask-no">Cancel</button></div>
+    </div>
+  </div>
+  <script src="/vendor/qrcode/qrcode.js"></script>
+  <script type="module" src="/tappy-order/dash.js"></script>
+</body>
+</html>

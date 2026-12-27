@@ -1,5 +1,5 @@
 // Site settings. On localhost everything talks to the Firebase emulators, so nothing real is touched.
-export const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+export const LOCAL = /(^|\.)localhost$/.test(location.hostname) || location.hostname === '127.0.0.1'; // incl. tappy.localhost
 
 // Firebase console → Project settings → Your apps → Web app → "firebaseConfig". These values are public by design;
 // the security rules (backend/firestore.rules, backend/storage.rules) are what protect the data.

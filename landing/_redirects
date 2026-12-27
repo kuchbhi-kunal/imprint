@@ -29,12 +29,20 @@ https://tappy.fyi/app/*  https://imprint.3ambuilds.com/app/:splat  301!
 https://tappy.fyi/cart/*  https://imprint.3ambuilds.com/cart/:splat  301!
 https://tappy.fyi/contact/*  https://imprint.3ambuilds.com/contact/:splat  301!
 https://tappy.fyi/editor/*  https://imprint.3ambuilds.com/editor/:splat  301!
-https://tappy.fyi/order/*  https://imprint.3ambuilds.com/order/:splat  301!
 https://tappy.fyi/privacy/*  https://imprint.3ambuilds.com/privacy/:splat  301!
 https://tappy.fyi/refunds/*  https://imprint.3ambuilds.com/refunds/:splat  301!
 https://tappy.fyi/reset/*  https://imprint.3ambuilds.com/reset/:splat  301!
 https://tappy.fyi/shipping/*  https://imprint.3ambuilds.com/shipping/:splat  301!
 https://tappy.fyi/terms/*  https://imprint.3ambuilds.com/terms/:splat  301!
+
+# Table ordering (files in landing/tappy-order/): tappy.fyi/order is the restaurant dashboard,
+# tappy.fyi/order/<restaurant>/<table> is a table's menu. (imprint's own /order/ is card-order tracking.)
+https://tappy.fyi/order    /tappy-order/index.html  200!
+https://tappy.fyi/order/   /tappy-order/index.html  200!
+https://tappy.fyi/order/*  /tappy-order/table.html  200!
+https://imprint.3ambuilds.com/tappy-order/index.html  /404.html  404!
+https://imprint.3ambuilds.com/tappy-order/table.html  /404.html  404!
+https://imprint.3ambuilds.com/tappy-order/            /404.html  404!
 
 # Hand-made pages we host on tappy.fyi (files in landing/<name>/). Their names are also in RESERVED in js/page-render.js.
 https://tappy.fyi/soumyaeow   /soumyaeow/index.html  200!

@@ -112,6 +112,110 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ---------- tappy.fyi/order: restaurant table ordering ----------
+    // restaurants/{slug} is public: customers at a table read the name, menu and charges. One per account,
+    // claimed in one batch with restaurantOwners/{uid}, so a name can't be taken twice or an account own two.
+    function memberUser() { return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
+    // A table can start a new bill when it has none, or its last one is closed or idle for 3 hours.
+    function tableFree(rid, old) {
+      let path = /databases/$(database)/documents/restaurants/$(rid)/sessions/$(old);
+      return old == null || !exists(path) || get(path).data.status == 'closed' || get(path).data.lastAt <= request.time - duration.value(3, 'h');
+    }
+    function ownsRestaurant(rid) {
+      return signedIn() && get(/databases/$(database)/documents/restaurants/$(rid)).data.uid == request.auth.uid;
+    }
+    match /restaurants/{rid} {
+      allow get: if true;
+      allow create: if memberUser()
+        && rid.matches('[a-z0-9][a-z0-9-]{1,28}[a-z0-9]')
+        && request.resource.data.keys().hasOnly(['uid', 'slug', 'name', 'open', 'menu', 'charges', 'gstin', 'createdAt', 'updatedAt'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.slug == rid
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+        && request.resource.data.open == false && request.resource.data.menu == [] && request.resource.data.charges == []
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
+        && !exists(/databases/$(database)/documents/restaurantOwners/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/restaurantOwners/$(request.auth.uid)).data.slug == rid;
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'open', 'menu', 'charges', 'gstin', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+        && request.resource.data.open is bool
+        && request.resource.data.menu is list && request.resource.data.menu.size() <= 40
+        && request.resource.data.charges is list && request.resource.data.charges.size() <= 10
+        && request.resource.data.gstin is string && request.resource.data.gstin.size() <= 20
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+      // Tables: the random code in the link is the id. Anyone with the link can read its table; only the owner lists them.
+      // table.session points at the table's open bill. A customer may point it at a new session only when there's
+      // none, or the old one is closed or idle for 3 hours (the auto-clear); the owner clears it after payment.
+      match /tables/{code} {
+        allow get: if true;
+        allow list: if ownsRestaurant(rid);
+        allow create: if ownsRestaurant(rid) && code.matches('[a-z0-9]{5,12}')
+          && request.resource.data.keys().hasOnly(['name', 'n', 'session', 'createdAt'])
+          && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
+          && request.resource.data.n is int && request.resource.data.session == null
+          && request.resource.data.createdAt == request.time;
+        allow update: if (ownsRestaurant(rid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'n', 'session'])
+            && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
+            && request.resource.data.n is int && (request.resource.data.session == null || request.resource.data.session is string))
+          || (signedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['session'])
+            && request.resource.data.session is string
+            && existsAfter(/databases/$(database)/documents/restaurants/$(rid)/sessions/$(request.resource.data.session))
+            && tableFree(rid, resource.data.session));
+        allow delete: if ownsRestaurant(rid);
+      }
+      // A table's open bill. Anyone who knows its id (from the table) can read it and its orders.
+      // Customers create it (with the table, in one transaction), keep it alive (lastAt) and ask for the bill (billAt);
+      // the owner closes it.
+      match /sessions/{sid} {
+        allow get: if true;
+        allow list: if ownsRestaurant(rid);
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['table', 'tableName', 'status', 'openedAt', 'lastAt', 'billAt'])
+          && request.resource.data.table is string && request.resource.data.tableName is string && request.resource.data.tableName.size() <= 40
+          && request.resource.data.status == 'open' && request.resource.data.billAt == null
+          && request.resource.data.openedAt == request.time && request.resource.data.lastAt == request.time
+          && getAfter(/databases/$(database)/documents/restaurants/$(rid)/tables/$(request.resource.data.table)).data.session == sid;
+        allow update: if (ownsRestaurant(rid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'billAt', 'closedAt', 'lastAt'])
+            && request.resource.data.status in ['open', 'closed'])
+          || (signedIn() && resource.data.status == 'open' && resource.data.lastAt > request.time - duration.value(3, 'h')
+            && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastAt']) && request.resource.data.lastAt == request.time)
+              || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['billAt']) && resource.data.billAt == null
+                && request.resource.data.billAt == request.time)));
+        allow delete: if false;
+        // Orders at the table. Customers send only dish ids and quantities; the owner's accept fixes names and prices
+        // from the menu (lines, total), so prices can't be faked from a phone.
+        match /tableOrders/{oid} {
+          allow get, list: if true;
+          allow create: if signedIn()
+            && request.resource.data.keys().hasOnly(['table', 'items', 'note', 'status', 'by', 'createdAt'])
+            && request.resource.data.status == 'new' && request.resource.data.by == request.auth.uid
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.items is list && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 30
+            && request.resource.data.note is string && request.resource.data.note.size() <= 200
+            && get(/databases/$(database)/documents/restaurants/$(rid)).data.open == true
+            && getAfter(/databases/$(database)/documents/restaurants/$(rid)/sessions/$(sid)).data.table == request.resource.data.table
+            && getAfter(/databases/$(database)/documents/restaurants/$(rid)/sessions/$(sid)).data.status == 'open'
+            && getAfter(/databases/$(database)/documents/restaurants/$(rid)/sessions/$(sid)).data.billAt == null
+            && getAfter(/databases/$(database)/documents/restaurants/$(rid)/sessions/$(sid)).data.lastAt == request.time;
+          allow update: if ownsRestaurant(rid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'lines', 'total', 'acceptedAt', 'servedAt', 'cancelledAt'])
+            && request.resource.data.status in ['new', 'accepted', 'served', 'cancelled'];
+          allow delete: if false;
+        }
+      }
+    }
+    match /restaurantOwners/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create: if memberUser() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['slug'])
+        && getAfter(/databases/$(database)/documents/restaurants/$(request.resource.data.slug)).data.uid == uid;
+      allow update, delete: if false;
+    }
+
     // Daily counters (visits, carts, checkouts, purchases, revenue), written only by the server.
     match /stats/{day} {
       allow read: if isAdmin();
