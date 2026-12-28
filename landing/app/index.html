@@ -28,6 +28,7 @@
   <link rel="preload" href="/fonts/SuisseIntl-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="apple-touch-icon" href="/icon.png" />
   <script src="/js/icons.js" defer></script>
+  <link rel="stylesheet" href="/css/watch.css" />
   <style>
     @font-face { font-family: "Suisse Intl"; src: url("/fonts/SuisseIntl-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
     @font-face { font-family: "Suisse Intl"; src: url("/fonts/SuisseIntl-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
@@ -159,6 +160,8 @@
 
     @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+    .app-watch { display: flex; margin: 14px auto 0; color: var(--text); }
+    .app-watch:hover { opacity: 0.8; color: var(--text); }
   </style>
   <!-- modulepreload:start -->
   <link rel="modulepreload" href="/js/cart.js" />
@@ -191,6 +194,7 @@
       </div>
       <a class="button store apk" href="/imprint.apk" download="imprint.apk"><ion-icon name="logo-android" aria-hidden="true"></ion-icon><span><small>Download for Android</small>imprint APK</span></a>
       <p class="direct"><span class="meta">v1.0.0 · 22.6 MB · Android 7 or later</span></p>
+      <button class="watch-link app-watch" type="button" id="watch-open" aria-haspopup="dialog"><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M448 256c0-106-86-192-192-192S64 150 64 256s86 192 192 192 192-86 192-192z" fill="none" stroke="currentColor" stroke-miterlimit="10" stroke-width="32"/><path d="M216.32 334.44l114.45-69.14a10.89 10.89 0 000-18.6l-114.45-69.14a10.78 10.78 0 00-16.32 9.31v138.26a10.78 10.78 0 0016.32 9.31z"/></svg>See how it works, from box to first tap</button>
     </div>
 
     <div class="group">
@@ -234,6 +238,7 @@
     <div class="legal-links"><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/refunds/">Returns &amp; refunds</a><a href="/shipping/">Shipping</a></div></footer>
   </main>
 
+  <script src="/js/watch.js"></script>
   <script type="module" src="/js/nav.js"></script>
   <script src="/vendor/qrcode/qrcode.js"></script>
   <script>

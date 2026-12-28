@@ -1,0 +1,59 @@
+/* "See how it works": the video popup (home hero, app page) and the site's video player (.vp). Used with /js/watch.js.
+   The popup brings its own sheet styles (scoped to #watch, and weak, so a page's own sheet styles win), so pages without the shop's sheets can use it. */
+.sheet-bg:where(#watch) { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: none; align-items: flex-end; justify-content: center; z-index: 50; overscroll-behavior: contain; }
+.sheet-bg.open:where(#watch) { display: flex; }
+:where(#watch) .sheet { position: relative; width: 100%; background: var(--surface, #1c1c1e); color: var(--text, #fff); border-radius: 20px 20px 0 0; padding: 12px 20px calc(24px + env(safe-area-inset-bottom));
+  max-height: 92vh; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; text-align: left; animation: watch-up 0.35s cubic-bezier(.2, .8, .2, 1); }
+@keyframes watch-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (min-width: 640px) { .sheet-bg:where(#watch) { align-items: center; } :where(#watch) .sheet { border-radius: 20px; } }
+:where(#watch) .grabber { width: 36px; height: 5px; border-radius: 3px; background: #48484a; margin: 0 auto 18px; }
+:where(#watch) .sheet-x { position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--surface-2, #2c2c2e); color: var(--text, #fff); display: grid; place-items: center; cursor: pointer; transition: background 0.15s; }
+:where(#watch) .sheet-x:hover { background: rgba(120, 120, 128, 0.36); }
+:where(#watch) h3 { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; text-align: center; }
+:where(#watch) .primary { display: flex; align-items: center; justify-content: center; width: 100%; height: 54px; border-radius: 27px; background: #fff; color: #000; border: 0; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+:where(#watch) .note-link { color: var(--text, #fff); }
+html.sheet-open, html.sheet-open body { overflow: hidden; }
+.watch-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 6px 0; border: 0; background: none; color: var(--secondary); font: inherit; font-size: 15px; cursor: pointer; }
+.watch-link:hover { color: var(--text); }
+.watch-link svg { width: 22px; height: 22px; flex: none; color: var(--text); }
+.sheet.watch { max-width: 560px; }
+.watch h3 { margin-bottom: 14px; }
+.watch-video { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 60vh; border-radius: 14px; overflow: hidden; background: #000; }
+.watch-video video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
+.watch-soon { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--secondary); font-size: 14px; background: var(--surface-2, #1c1c1e); }
+.watch-soon svg { width: 40px; height: 40px; color: var(--text); opacity: 0.8; }
+.watch-video.missing video { display: none; }
+.watch-video.missing .watch-soon { display: flex; }
+.watch ol { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; counter-reset: s; }
+.watch li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; counter-increment: s; }
+.watch li::before { content: counter(s); width: 26px; height: 26px; border-radius: 50%; background: var(--surface-2, #2c2c2e); color: var(--text); font-size: 13px; font-weight: 600; display: grid; place-items: center; }
+.watch li b { display: block; font-weight: 500; font-size: 15px; }
+.watch li span { color: var(--secondary); font-size: 14px; line-height: 1.45; }
+.watch .primary { margin-top: 20px; }
+.vp { position: relative; -webkit-user-select: none; user-select: none; }
+.vp video { cursor: pointer; }
+.vp.playing:not(.show), .vp.playing:not(.show) video { cursor: none; }
+.vp-big { position: absolute; left: 50%; top: 50%; width: 68px; height: 68px; margin: -34px 0 0 -34px; border: 0; border-radius: 50%; padding: 0;
+  background: #fff; color: #000; display: grid; place-items: center; cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); transition: opacity 0.2s, transform 0.2s, background 0.2s; }
+.vp-big:hover { background: #e5e5ea; transform: scale(1.06); }
+.vp-big svg { width: 26px; height: 26px; }
+.vp-bar { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 44px; border-radius: 22px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 6px;
+  background: rgba(28, 28, 30, 0.72); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14);
+  transition: opacity 0.2s, transform 0.2s; }
+.vp-bar button { width: 32px; height: 32px; flex: none; border: 0; border-radius: 50%; padding: 0; background: none; color: #fff; display: grid; place-items: center; cursor: pointer; transition: background 0.15s; }
+.vp-bar button:hover { background: rgba(120, 120, 128, 0.36); }
+.vp-bar button svg { width: 18px; height: 18px; }
+.vp-time { font-size: 12px; font-variant-numeric: tabular-nums; color: rgba(235, 235, 245, 0.75); white-space: nowrap; }
+.vp-track { position: relative; flex: 1; height: 30px; display: flex; align-items: center; cursor: pointer; touch-action: none; margin: 0 6px; }
+.vp-track::before { content: ""; position: absolute; left: 0; right: 0; height: 4px; border-radius: 2px; background: rgba(120, 120, 128, 0.45); }
+.vp-fill { position: absolute; left: 0; height: 4px; border-radius: 2px; background: #fff; width: 0; }
+.vp-thumb { position: absolute; left: 0; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); transform: scale(0); transition: transform 0.15s; }
+.vp-track:hover .vp-thumb, .vp.drag .vp-thumb, .vp-track:focus-visible .vp-thumb { transform: scale(1); }
+.vp-track:focus-visible { outline: none; }
+.vp button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.vp:not(.started) .vp-bar, .vp.playing:not(.show) .vp-bar { opacity: 0; transform: translateY(6px); pointer-events: none; }
+.vp.playing:not(.show) .vp-big { opacity: 0; pointer-events: none; }
+.vp:fullscreen { border-radius: 0; aspect-ratio: auto; max-height: none; }
+.vp:fullscreen video { object-fit: contain; }
+@media (max-width: 640px) { .vp-big { width: 58px; height: 58px; margin: -29px 0 0 -29px; } .vp-big svg { width: 22px; height: 22px; } .vp-bar { left: 8px; right: 8px; bottom: 8px; height: 40px; } }
