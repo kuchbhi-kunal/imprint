@@ -2,6 +2,7 @@
 // Saves straight to Firestore (pages/{slug}); the rules only let the owner change blocks, theme and live/draft.
 import { auth, db, storage, onUser, isMember, api } from '/js/fb.js';
 import { FIREBASE, LOCAL } from '/js/config.js';
+import { cropPhoto } from '/js/crop.js';
 import {
   BLOCK_TYPES, SOCIALS, BG_PRESETS, MAX_BLOCKS, newBlock, newId, cleanTheme, pageBody, pageCss, slugProblem,
   safeUrl, videoEmbed, musicEmbed, icon, esc, LINK_ICONS, PAGE_FONTS, STOCK_HOST, STOCK_PATH,
@@ -110,8 +111,7 @@ let heicLib;
 function loadHeic() {
   return heicLib || (heicLib = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/vendor/heic2any/heic2any.min.js'; s.onload = () => ok(window.heic2any); s.onerror = () => { heicLib = null; no(new Error('Couldn’t load the photo converter. Try again.')); }; document.head.appendChild(s); }));
 }
-async function shrink(file, max, jpeg) {
-  if (file.type === 'image/gif' && !jpeg) return file; // keep animations
+async function decode(file) {
   let bmp = await createImageBitmap(file).catch(() => null);
   if (!bmp && isHeic(file)) {
     const conv = await (await loadHeic())({ blob: file, toType: 'image/jpeg', quality: 0.9 }).catch(() => null);
@@ -119,17 +119,30 @@ async function shrink(file, max, jpeg) {
     if (one) bmp = await createImageBitmap(one).catch(() => null);
   }
   if (!bmp) throw new Error('That file isn’t an image we can read.');
-  const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return bmp;
+}
+// area: the part to keep, from the crop sheet (whole picture if not given)
+async function shrink(bmp, max, jpeg, area) {
+  const a = area || { x: 0, y: 0, w: bmp.width, h: bmp.height };
+  const s = Math.min(1, max / Math.max(a.w, a.h));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(a.w * s)); c.height = Math.max(1, Math.round(a.h * s));
+  c.getContext('2d').drawImage(bmp, a.x, a.y, a.w, a.h, 0, 0, c.width, c.height);
   if (jpeg) { const x = c.getContext('2d'); x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82)); }
   const blob = await new Promise((ok) => c.toBlob(ok, 'image/webp', 0.85));
   return blob && blob.type === 'image/webp' ? blob : await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.86));
 }
-// jpeg: for contact cards, which phones only read as JPEG
-async function upload(file, max, jpeg) {
+// jpeg: for contact cards, which phones only read as JPEG.
+// crop: options for the "Crop photo" sheet (see js/crop.js); it shows before the upload. Returns '' if the person cancels.
+async function upload(file, max, jpeg, crop) {
   if (!/^image\//.test(file.type) && !isHeic(file)) throw new Error('Choose an image file.');
-  const blob = await shrink(file, max, jpeg);
+  let blob;
+  if (file.type === 'image/gif' && !jpeg) blob = file; // keep animations (not cropped)
+  else {
+    const bmp = await decode(file);
+    const area = crop ? await cropPhoto(bmp, crop) : null;
+    if (crop && !area) return '';
+    blob = await shrink(bmp, max, jpeg, area);
+  }
   if (blob.size > 5 * 1024 * 1024) throw new Error('That image is too large (5 MB max).');
   const ext = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif' }[blob.type] || 'jpg';
   const r = ref(storage, 'pages/' + user.uid + '/' + Date.now().toString(36) + newId() + '.' + ext);
@@ -137,6 +150,20 @@ async function upload(file, max, jpeg) {
   return getDownloadURL(r);
 }
 const forget = (url) => { if (mine(url)) deleteObject(ref(storage, url)).catch(() => {}); };
+// The crop frame's shape: whatever shape the page shows the picture in. Where the picture keeps its own shape,
+// the person picks one (first choice = the picture as it is).
+const FREE = [['Original', 0], ['Square', 1], ['4:3', 4 / 3], ['16:9', 16 / 9]];
+function cropFor(b, key, title) {
+  const o = { title };
+  if (b.type === 'profile') { const banner = b.shape === 'banner'; o.ratio = banner ? ({ m: 16 / 9, l: 4 / 3 }[b.size] || 3) : 1; o.round = !banner && b.shape !== 'square'; }
+  else if (b.type === 'vcard') { o.ratio = 1; o.round = true; }
+  else if (b.type === 'imglink') o.ratio = 16 / 9;
+  else if (b.type === 'link') o.ratio = b.style === 'card' ? 16 / 9 : 1;
+  else if (b.type === 'image' && ({ rect: 4 / 3, square: 1 })[b.shape]) o.ratio = ({ rect: 4 / 3, square: 1 })[b.shape];
+  else if (b.type === 'gallery' && b.layout !== 'masonry') o.ratio = 1;
+  else o.choices = FREE;
+  return o;
+}
 function pickFile(multiple) {
   return new Promise((ok) => {
     const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*,.heic,.heif'; i.multiple = !!multiple;
@@ -242,10 +269,11 @@ function field(b, [key, kind, label, extra], refresh) {
       const [f] = await pickFile(); if (!f) return;
       const btn = row.querySelector('button'); btn.disabled = true; btn.textContent = 'Uploading…'; err.hidden = true;
       try {
-        const old = b[key];
-        b[key] = b.type === 'vcard' ? await upload(f, 400, true) // contact cards need a small JPEG
-          : await upload(f, b.type === 'profile' ? 1200 : 1400); // profile photos can be a full-width banner
-        forget(old); changed(); refresh();
+        const old = b[key], crop = cropFor(b, key);
+        const url = b.type === 'vcard' ? await upload(f, 400, true, crop) // contact cards need a small JPEG
+          : await upload(f, b.type === 'profile' ? 1200 : 1400, false, crop); // profile photos can be a full-width banner
+        if (!url) { btn.disabled = false; btn.textContent = old ? 'Change' : 'Upload'; return; } // crop cancelled
+        b[key] = url; forget(old); changed(); refresh();
       }
       catch (e) { err.textContent = e.message || 'Upload failed. Please try again.'; err.hidden = false; btn.disabled = false; btn.textContent = 'Upload'; }
     };
@@ -462,7 +490,10 @@ function galleryEditor(b, body, sum) {
       add.disabled = true; err.hidden = true;
       for (const [n, f] of files.entries()) {
         add.textContent = 'Uploading ' + (n + 1) + ' of ' + files.length + '…';
-        try { const src = await upload(f, 1200); b.images.push({ src, alt: '', ...(await photoSize(src)) }); changed(); sum(); }
+        try {
+          const src = await upload(f, 1200, false, cropFor(b, 'images', files.length > 1 ? 'Crop photo ' + (n + 1) + ' of ' + files.length : ''));
+          if (src) { b.images.push({ src, alt: '', ...(await photoSize(src)) }); changed(); sum(); }
+        }
         catch (e) { err.textContent = e.message || 'Upload failed.'; err.hidden = false; }
       }
       draw();
