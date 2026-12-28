@@ -164,6 +164,20 @@ export const PAGE_FONTS = {
   mono: { name: 'Mono', body: '"JetBrains Mono", ui-monospace, Menlo, monospace', face: FACE('JetBrains Mono', 'JetBrainsMono-VF.woff2', '400 600') },
   bold: { name: 'Bold', body: SUISSE, head: '"Archivo Black", ' + SUISSE, face: FACE('Archivo Black', 'ArchivoBlack-Regular.woff2', 400), headWeight: 400 },
   friendly: { name: 'Friendly', body: '"Nunito", ' + SUISSE, face: FACE('Nunito', 'Nunito-VF.woff2', '600 800'), bodyWeight: 600, headWeight: 800 },
+  // more fonts (OFL). Script fonts (handwritten, script) only style names and headings: body text stays readable.
+  inter: { name: 'Neutral', body: '"Inter", ' + SUISSE, face: FACE('Inter', 'Inter-VF.woff2', '400 700') },
+  jakarta: { name: 'Startup', body: '"Plus Jakarta Sans", ' + SUISSE, face: FACE('Plus Jakarta Sans', 'PlusJakartaSans-VF.woff2', '400 800'), headWeight: 700 },
+  fraunces: { name: 'Editorial', body: '"Fraunces", Georgia, serif', face: FACE('Fraunces', 'Fraunces-VF.woff2', '400 700', 105) },
+  newsreader: { name: 'Literary', body: '"Newsreader", Georgia, serif', face: FACE('Newsreader', 'Newsreader-VF.woff2', '400 700', 113) },
+  bodoni: { name: 'Fashion', body: '"Bodoni Moda", Georgia, serif', face: FACE('Bodoni Moda', 'BodoniModa-VF.woff2', '400 700', 108) },
+  playfair: { name: 'Luxury', body: '"Playfair Display", Georgia, serif', face: FACE('Playfair Display', 'PlayfairDisplay-VF.woff2', '400 800') },
+  caslon: { name: 'Heritage', body: '"Libre Caslon Text", Georgia, serif', face: FACE('Libre Caslon Text', 'LibreCaslonText-400.woff2', '400') + FACE('Libre Caslon Text', 'LibreCaslonText-700.woff2', '700'), headWeight: 700 },
+  cinzel: { name: 'Engraved', body: '"Cinzel", Georgia, serif', face: FACE('Cinzel', 'Cinzel-VF.woff2', '400 700') },
+  marcellus: { name: 'Carved', body: '"Marcellus", Georgia, serif', face: FACE('Marcellus', 'Marcellus-Regular.woff2', '400'), headWeight: 400 },
+  syne: { name: 'Creative', body: '"Syne", ' + SUISSE, face: FACE('Syne', 'Syne-VF.woff2', '400 800'), headWeight: 700 },
+  bricolage: { name: 'Quirky', body: '"Bricolage Grotesque", ' + SUISSE, face: FACE('Bricolage Grotesque', 'BricolageGrotesque-VF.woff2', '400 800'), headWeight: 700 },
+  caveat: { name: 'Handwritten', body: SUISSE, head: '"Caveat", cursive', face: FACE('Caveat', 'Caveat-VF.woff2', '400 700', 120), headWeight: 700 },
+  pinyon: { name: 'Script', body: SUISSE, head: '"Pinyon Script", cursive', face: FACE('Pinyon Script', 'PinyonScript-Regular.woff2', '400', 125), headWeight: 400 },
 };
 const OLD_FONTS = { sans: 'modern', serif: 'classic' }; // pages saved before there were six
 export function cleanTheme(t) {
@@ -180,7 +194,7 @@ export function cleanTheme(t) {
 
 /* ---------- blocks ---------- */
 export const BLOCK_TYPES = {
-  profile: { name: 'Profile', hint: 'Photo, name, title and a short bio', make: () => ({ photo: '', name: '', title: '', bio: '', shape: 'circle', size: 's' }) },
+  profile: { name: 'Profile', hint: 'Photo, name, title and a short bio', make: () => ({ photo: '', name: '', nameFont: '', title: '', titleFont: '', bio: '', bioFont: '', shape: 'circle', size: 's' }) },
   link: { name: 'Link button', hint: 'A button to any website', make: () => ({ label: '', url: '', sub: '', icon: 'auto', pic: '', style: 'row' }) },
   product: { name: 'Product card', hint: 'A product with a picture, price and a button', make: () => ({ src: '', name: '', sub: '', price: '', desc: '', btn: 'Buy now', url: '' }) },
   menu: { name: 'Menu', hint: 'Items with prices', make: () => ({ title: '', items: [{ name: '', price: '', note: '' }] }) },
@@ -220,8 +234,10 @@ function block(b, page, opts) {
       const photo = !ok(b.photo) ? '' : banner ? '<img class="av banner' + size + '" src="' + esc(b.photo) + '" alt="" width="1200" height="675">'
         : '<img class="av' + (b.shape === 'square' ? ' sq' : '') + size + '" src="' + esc(b.photo) + '" alt="" width="104" height="104">';
       if (!photo && !b.name && !b.title && !b.bio) return '';
-      return '<header class="b profile">' + photo + (b.name ? '<h1>' + esc(str(b.name, 80)) + '</h1>' : '')
-        + (b.title ? '<p class="sub">' + esc(str(b.title, 120)) + '</p>' : '') + (b.bio ? '<p class="bio">' + lines(str(b.bio, 600)) + '</p>' : '') + '</header>';
+      // each line can have its own font (nameFont, titleFont, bioFont); empty = the page font
+      const [fn, sn] = fieldFont(b.nameFont, true), [ft, stt] = fieldFont(b.titleFont), [fb, sb] = fieldFont(b.bioFont);
+      return [...new Set([fn, ft, fb])].join('') + '<header class="b profile">' + photo + (b.name ? '<h1' + sn + '>' + esc(str(b.name, 80)) + '</h1>' : '')
+        + (b.title ? '<p class="sub"' + stt + '>' + esc(str(b.title, 120)) + '</p>' : '') + (b.bio ? '<p class="bio"' + sb + '>' + lines(str(b.bio, 600)) + '</p>' : '') + '</header>';
     }
     case 'link': {
       const u = safeUrl(b.url);
@@ -533,6 +549,14 @@ function textStyle(b, heading) {
   if (['left', 'center', 'right'].includes(b.align)) st.push('text-align:' + b.align);
   const c = hex(b.color, ''); if (c) st.push('color:' + c);
   return [F && F.face ? '<style>' + F.face + '</style>' : '', st.length ? ' style="' + esc(st.join(';')) + '"' : ''];
+}
+
+// A font picked for one line of the profile block. Returns [@font-face style tag or '', style="" attribute or ''].
+function fieldFont(key, heading) {
+  const F = PAGE_FONTS[key];
+  if (!F) return ['', ''];
+  const st = 'font-family:' + (F.head || F.body) + (heading ? ';font-weight:' + (F.headWeight || 600) : F.bodyWeight ? ';font-weight:' + F.bodyWeight : '');
+  return [F.face ? '<style>' + F.face + '</style>' : '', ' style="' + esc(st) + '"'];
 }
 
 // photo: an optional JPEG, base64, for the contact's picture. slug: the page it was saved from (goes in the notes).

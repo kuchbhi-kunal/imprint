@@ -5,6 +5,20 @@
 @font-face { font-family: "JetBrains Mono"; src: url("/fonts/JetBrainsMono-VF.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
 @font-face { font-family: "Archivo Black"; src: url("/fonts/ArchivoBlack-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Nunito"; src: url("/fonts/Nunito-VF.woff2") format("woff2"); font-weight: 600 800; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("/fonts/Inter-VF.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Plus Jakarta Sans"; src: url("/fonts/PlusJakartaSans-VF.woff2") format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "Fraunces"; src: url("/fonts/Fraunces-VF.woff2") format("woff2"); font-weight: 400 700; font-display: swap; size-adjust: 105%; }
+@font-face { font-family: "Newsreader"; src: url("/fonts/Newsreader-VF.woff2") format("woff2"); font-weight: 400 700; font-display: swap; size-adjust: 113%; }
+@font-face { font-family: "Bodoni Moda"; src: url("/fonts/BodoniModa-VF.woff2") format("woff2"); font-weight: 400 700; font-display: swap; size-adjust: 108%; }
+@font-face { font-family: "Playfair Display"; src: url("/fonts/PlayfairDisplay-VF.woff2") format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "Libre Caslon Text"; src: url("/fonts/LibreCaslonText-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Libre Caslon Text"; src: url("/fonts/LibreCaslonText-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Cinzel"; src: url("/fonts/Cinzel-VF.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Marcellus"; src: url("/fonts/Marcellus-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Syne"; src: url("/fonts/Syne-VF.woff2") format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "Bricolage Grotesque"; src: url("/fonts/BricolageGrotesque-VF.woff2") format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "Caveat"; src: url("/fonts/Caveat-VF.woff2") format("woff2"); font-weight: 400 700; font-display: swap; size-adjust: 120%; }
+@font-face { font-family: "Pinyon Script"; src: url("/fonts/PinyonScript-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; size-adjust: 125%; }
 
 /* ---------- card ---------- */
 .card {
@@ -90,6 +104,46 @@
 .card.f-friendly .name, .card.f-friendly .line2, .card.f-friendly .line3,
 .font-grid [data-font="friendly"] b { font-family: "Nunito", "Suisse Intl", sans-serif; font-weight: 600; }
 .card.f-friendly .name { font-weight: 800; letter-spacing: -0.02em; }
+/* more fonts (OFL): the name in the font; script fonts only for the name, so small lines stay easy to read */
+.card.f-inter .name, .card.f-inter .line2, .card.f-inter .line3,
+.font-grid [data-font="inter"] b { font-family: "Inter", "Suisse Intl", sans-serif; font-weight: 400; }
+.card.f-inter .name { font-weight: 600; letter-spacing: -0.02em; }
+.card.f-jakarta .name, .card.f-jakarta .line2, .card.f-jakarta .line3,
+.font-grid [data-font="jakarta"] b { font-family: "Plus Jakarta Sans", "Suisse Intl", sans-serif; font-weight: 400; }
+.card.f-jakarta .name { font-weight: 700; letter-spacing: -0.02em; }
+.card.f-fraunces .name, .card.f-fraunces .line2, .card.f-fraunces .line3,
+.font-grid [data-font="fraunces"] b { font-family: "Fraunces", Georgia, serif; font-weight: 400; }
+.card.f-fraunces .name { font-weight: 600; letter-spacing: -0.02em; }
+.card.f-newsreader .name, .card.f-newsreader .line2, .card.f-newsreader .line3,
+.font-grid [data-font="newsreader"] b { font-family: "Newsreader", Georgia, serif; font-weight: 400; }
+.card.f-newsreader .name { font-weight: 600; letter-spacing: -0.02em; }
+.card.f-bodoni .name, .card.f-bodoni .line2, .card.f-bodoni .line3,
+.font-grid [data-font="bodoni"] b { font-family: "Bodoni Moda", Georgia, serif; font-weight: 400; }
+.card.f-bodoni .name { font-weight: 600; letter-spacing: -0.02em; }
+.card.f-playfair .name, .card.f-playfair .line2, .card.f-playfair .line3,
+.font-grid [data-font="playfair"] b { font-family: "Playfair Display", Georgia, serif; font-weight: 400; }
+.card.f-playfair .name { font-weight: 600; letter-spacing: -0.02em; }
+.card.f-caslon .name, .card.f-caslon .line2, .card.f-caslon .line3,
+.font-grid [data-font="caslon"] b { font-family: "Libre Caslon Text", Georgia, serif; font-weight: 400; }
+.card.f-caslon .name { font-weight: 700; letter-spacing: -0.02em; }
+.card.f-cinzel .name, .card.f-cinzel .line2, .card.f-cinzel .line3,
+.font-grid [data-font="cinzel"] b { font-family: "Cinzel", Georgia, serif; font-weight: 400; }
+.card.f-cinzel .name { font-weight: 600; letter-spacing: 0; }
+.card.f-marcellus .name, .card.f-marcellus .line2, .card.f-marcellus .line3,
+.font-grid [data-font="marcellus"] b { font-family: "Marcellus", Georgia, serif; font-weight: 400; }
+.card.f-marcellus .name { font-weight: 400; letter-spacing: 0; }
+.card.f-syne .name, .card.f-syne .line2, .card.f-syne .line3,
+.font-grid [data-font="syne"] b { font-family: "Syne", "Suisse Intl", sans-serif; font-weight: 400; }
+.card.f-syne .name { font-weight: 700; letter-spacing: -0.02em; }
+.card.f-bricolage .name, .card.f-bricolage .line2, .card.f-bricolage .line3,
+.font-grid [data-font="bricolage"] b { font-family: "Bricolage Grotesque", "Suisse Intl", sans-serif; font-weight: 400; }
+.card.f-bricolage .name { font-weight: 700; letter-spacing: -0.02em; }
+.card.f-caveat .name,
+.font-grid [data-font="caveat"] b { font-family: "Caveat", cursive; font-weight: 500; }
+.card.f-caveat .name { font-weight: 700; letter-spacing: 0; }
+.card.f-pinyon .name,
+.font-grid [data-font="pinyon"] b { font-family: "Pinyon Script", cursive; font-weight: 400; }
+.card.f-pinyon .name { font-weight: 400; letter-spacing: 0; }
 
 /* template back options */
 .back-logo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }

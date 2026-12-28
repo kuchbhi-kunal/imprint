@@ -145,19 +145,21 @@ function pickFile(multiple) {
 }
 
 /* ---------- blocks ---------- */
+// font choices for the profile, heading and text blocks; every other block uses the design tab's font
+const FONT_OPTS = [['', 'Page font'], ...Object.entries(PAGE_FONTS).map(([k, f]) => [k, f.name])];
 const FIELDS = {
-  profile: [['photo', 'image', 'Photo'], ['size', 'seg', 'Photo size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]], ['shape', 'seg', 'Photo shape', [['circle', 'Round'], ['square', 'Square'], ['banner', 'Banner']]], ['name', 'text', 'Name'], ['title', 'text', 'Title or tagline', 'Founder · Mumbai'], ['bio', 'area', 'Bio']],
+  profile: [['photo', 'image', 'Photo'], ['size', 'seg', 'Photo size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]], ['shape', 'seg', 'Photo shape', [['circle', 'Round'], ['square', 'Square'], ['banner', 'Banner']]], ['name', 'text', 'Name'], ['nameFont', 'select', 'Name font', FONT_OPTS], ['title', 'text', 'Title or tagline', 'Founder · Mumbai'], ['titleFont', 'select', 'Title font', FONT_OPTS], ['bio', 'area', 'Bio'], ['bioFont', 'select', 'Bio font', FONT_OPTS]],
   link: [['url', 'url', 'Address', 'example.com'], ['label', 'text', 'Title', 'My portfolio'], ['sub', 'text', 'Note (optional)', 'One line under the title'], ['icon', 'select', 'Icon', LINK_ICONS], ['tile', 'colors', 'Icon colours', [['tileBg', 'Background'], ['tileFg', 'Icon']]], ['pic', 'image', 'Picture (optional)'], ['style', 'seg', 'Shown as', [['row', 'Row'], ['card', 'Featured card']]]],
   contact: [['phone', 'tel', 'Phone (for Call)', '98765 43210'], ['whatsapp', 'tel', 'WhatsApp number', '98765 43210'], ['email', 'email', 'Email', 'you@example.com'], ['sms', 'tel', 'Phone (for text message)', '98765 43210']],
   vcard: [['photo', 'image', 'Contact photo (optional)'], ['label', 'text', 'Button text', 'Save contact'], ['name', 'text', 'Full name'], ['org', 'text', 'Company'], ['title', 'text', 'Job title'], ['phone', 'tel', 'Phone'], ['email', 'email', 'Email'], ['url', 'url', 'Website'], ['address', 'text', 'Address']],
-  heading: [['text', 'text', 'Heading'], ['font', 'select', 'Font', [['', 'Page font'], ...Object.entries(PAGE_FONTS).map(([k, f]) => [k, f.name])]],
+  heading: [['text', 'text', 'Heading'], ['font', 'select', 'Font', FONT_OPTS],
     ['size', 'seg', 'Size', [['s', 'Small'], ['m', 'Normal'], ['l', 'Large'], ['xl', 'Huge']]],
     ['style', 'styles', 'Style', [['bold', 'Bold', 'font-weight:700', 'B', true], ['italic', 'Italic', 'font-style:italic', 'I'], ['underline', 'Underline', 'text-decoration:underline', 'U'], ['strike', 'Strikethrough', 'text-decoration:line-through', 'S']]],
     ['caps', 'seg', 'Letter case', [['normal', 'Normal'], ['upper', 'ALL CAPS']]],
     ['spacing', 'seg', 'Letter spacing', [['normal', 'Normal'], ['wide', 'Wide'], ['wider', 'Wider']]],
     ['align', 'seg', 'Alignment', [['', 'Auto'], ['left', 'Left'], ['center', 'Centre'], ['right', 'Right']]],
     ['color', 'color', 'Colour']],
-  text: [['text', 'area', 'Text'], ['font', 'select', 'Font', [['', 'Page font'], ...Object.entries(PAGE_FONTS).map(([k, f]) => [k, f.name])]],
+  text: [['text', 'area', 'Text'], ['font', 'select', 'Font', FONT_OPTS],
     ['size', 'seg', 'Size', [['s', 'Small'], ['m', 'Normal'], ['l', 'Large'], ['xl', 'Huge']]],
     ['style', 'styles', 'Style', [['bold', 'Bold', 'font-weight:700', 'B'], ['italic', 'Italic', 'font-style:italic', 'I'], ['underline', 'Underline', 'text-decoration:underline', 'U'], ['strike', 'Strikethrough', 'text-decoration:line-through', 'S']]],
     ['align', 'seg', 'Alignment', [['', 'Auto'], ['left', 'Left'], ['center', 'Centre'], ['right', 'Right']]],
@@ -214,15 +216,28 @@ function hint(b, key) {
   return '';
 }
 
+// A picture's thumbnail in the editor has the same shape as the picture on the page (see page-render.js):
+// image links 16:9; Image blocks 4:3, square or the photo's own shape; profile photos round, square or the banner's shape.
+function thumbShape(b, th, key) {
+  const banner = b.type === 'profile' && b.shape === 'banner';
+  th.classList.toggle('round', b.type === 'profile' && !banner && b.shape !== 'square');
+  const ratio = b.type === 'imglink' ? '16 / 9'
+    : banner ? ({ m: '16 / 9', l: '4 / 3' }[b.size] || '3 / 1')
+    : b.type === 'image' ? ({ rect: '4 / 3', square: '1' }[b.shape] || '') // '' = Original
+    : '1';
+  th.style.aspectRatio = ratio || '1';
+  if (!ratio && b[key]) { const im = new Image(); im.onload = () => { if (im.naturalWidth && im.naturalHeight && !b.shape) th.style.aspectRatio = im.naturalWidth + ' / ' + im.naturalHeight; }; im.src = b[key]; }
+}
+
 function field(b, [key, kind, label, extra], refresh) {
   const wrap = document.createElement('div'); wrap.className = 'f';
   if (kind !== 'toggle') wrap.innerHTML = '<label>' + esc(label) + '</label>';
   if (kind === 'image') {
-    const round = b.type === 'profile' && b.shape !== 'square';
     const row = document.createElement('div'); row.className = 'imgpick';
-    row.innerHTML = '<div class="th' + (round ? ' round' : '') + '"' + (b[key] ? ' style="background-image:url(' + esc(JSON.stringify(b[key]).slice(1, -1)) + ')"' : '') + '>' + (b[key] ? '' : I.img) + '</div>'
+    row.innerHTML = '<div class="th"' + (b[key] ? ' style="background-image:url(' + esc(JSON.stringify(b[key]).slice(1, -1)) + ')"' : '') + '>' + (b[key] ? '' : I.img) + '</div>'
       + '<button class="ghost sm" type="button">' + (b[key] ? 'Change' : 'Upload') + '</button>' + (b[key] ? '<button class="ghost sm" type="button" data-rm>Remove</button>' : '') + '<span class="err note" hidden></span>';
     const err = row.querySelector('.err');
+    thumbShape(b, row.firstChild, key);
     row.querySelector('button').onclick = async () => {
       const [f] = await pickFile(); if (!f) return;
       const btn = row.querySelector('button'); btn.disabled = true; btn.textContent = 'Uploading…'; err.hidden = true;
@@ -242,7 +257,7 @@ function field(b, [key, kind, label, extra], refresh) {
     t.oninput = () => { b[key] = t.value; changed(); sum(); }; wrap.appendChild(t);
   } else if (kind === 'seg') {
     const s = document.createElement('div'); s.className = 'seg';
-    extra.forEach(([v, l]) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = l; x.setAttribute('aria-pressed', String((b[key] || (b.type === 'music' && key === 'size' ? (musicEmbed(b.url)?.tall ? 'l' : 'm') : '') || (BLOCK_TYPES[b.type].make() || {})[key] || extra[0][0]) === v)); x.onclick = () => { b[key] = v; s.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === x))); changed(); const th = wrap.parentNode && wrap.parentNode.querySelector('.imgpick .th'); if (key === 'shape' && th) th.classList.toggle('round', v !== 'square'); }; s.appendChild(x); });
+    extra.forEach(([v, l]) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = l; x.setAttribute('aria-pressed', String((b[key] || (b.type === 'music' && key === 'size' ? (musicEmbed(b.url)?.tall ? 'l' : 'm') : '') || (BLOCK_TYPES[b.type].make() || {})[key] || extra[0][0]) === v)); x.onclick = () => { b[key] = v; s.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === x))); changed(); const th = wrap.parentNode && wrap.parentNode.querySelector('.imgpick .th'); if ((key === 'shape' || key === 'size') && th) thumbShape(b, th, 'photo' in b ? 'photo' : 'src'); }; s.appendChild(x); });
     const w = document.createElement('div'); w.appendChild(s); wrap.appendChild(w); requestAnimationFrame(() => window.imprintSeg && window.imprintSeg(s));
   } else if (kind === 'select') {
     const sel = document.createElement('select'); sel.className = 'input';
