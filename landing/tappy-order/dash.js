@@ -7,7 +7,7 @@ import {
   doc, getDoc, collection, getDocs, writeBatch, updateDoc, setDoc, deleteDoc, serverTimestamp, onSnapshot, query, where,
   addDoc, orderBy, limit, Timestamp, getCountFromServer,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { $, esc, SLUG_RE, slugify, toPaise, rupees, plain, randomCode, newId, ORDER_HOST, tableUrl, FOOD_TYPES, foodMark, downloadQr, ask, askText, computeBill, billHtml, restaurantUrl, pageEditorUrl, dashUrl, adminUrl, chargeLabel, loginEmail, usernameOf, restaurantId, addressOwner, newPassword, USERNAME_RE } from '/tappy-order/shared.js';
+import { $, esc, SLUG_RE, slugify, toPaise, rupees, plain, randomCode, newId, ORDER_HOST, tableUrl, FOOD_TYPES, foodMark, downloadQr, ask, askText, computeBill, billHtml, restaurantUrl, pageEditorUrl, dashUrl, adminUrl, chargeLabel, loginEmail, usernameOf, restaurantId, addressOwner, freeAddress, RESERVED, newPassword, USERNAME_RE } from '/tappy-order/shared.js';
 
 let user = null, r = null; // the signed-in person and their restaurant (restaurants/{r.id}; its address is r.slug)
 // tappy.fyi/order/admin (locally ?admin=1): imprint admins see every restaurant. ?r=<slug>: open that restaurant's
@@ -101,10 +101,35 @@ $('forgot').addEventListener('click', async () => {
 });
 $('signout').addEventListener('click', () => spin($('signout'), async () => { await signOut(); location.reload(); }));
 
+/* ---------- live address check ----------
+   Under an address field, as the person types: is it free? An address made from the name gets the next free number
+   (blue-door-2) by itself; one typed by hand shows "taken" with the next free one to use instead. */
+function addrCheck(nameIn, slugIn, out, rid) {
+  let touched = false, t = 0, seq = 0;
+  const say = (html, ok) => { out.innerHTML = html; out.className = 'note addr-st' + (ok === true ? ' ok' : ok === false ? ' err' : ''); out.hidden = !html; };
+  const run = () => {
+    clearTimeout(t); const my = ++seq, typed = slugIn.value.trim(), base = touched ? typed : slugify(nameIn.value);
+    if (!base) return say('');
+    if (touched && (!SLUG_RE.test(typed) || RESERVED.includes(typed)))
+      return say(RESERVED.includes(typed) ? 'That address is taken.' : '3 to 30 letters, numbers or dashes. It can’t start or end with a dash.', false);
+    say('Checking…');
+    t = setTimeout(async () => {
+      const free = await freeAddress(base, rid).catch(() => undefined);
+      if (my !== seq) return; // a newer check is running
+      if (free === undefined) return say('Couldn’t check the address. Check your connection.', false);
+      if (!touched) { slugIn.value = free || ''; return free ? say(esc(ORDER_HOST + free) + ' is free.', true) : say(''); }
+      if (free === typed) return say(esc(ORDER_HOST + typed) + ' is free.', true);
+      say(esc(ORDER_HOST + typed) + ' is taken.' + (free ? ' <button type="button" class="use">Use ' + esc(free) + '</button>' : ''), false);
+      const use = out.querySelector('.use'); if (use) use.onclick = () => { slugIn.value = free; run(); };
+    }, 350);
+  };
+  nameIn.addEventListener('input', () => { if (!touched) run(); });
+  slugIn.addEventListener('input', () => { touched = true; slugIn.value = slugIn.value.toLowerCase().replace(/[^a-z0-9-]/g, ''); run(); });
+  return { reset: () => { touched = false; seq++; clearTimeout(t); say(''); }, busy: () => out.textContent === 'Checking…' };
+}
+
 /* ---------- set up the restaurant ---------- */
-let slugTouched = false;
-$('c-name').addEventListener('input', () => { if (!slugTouched) $('c-slug').value = slugify($('c-name').value); });
-$('c-slug').addEventListener('input', () => { slugTouched = true; $('c-slug').value = $('c-slug').value.toLowerCase().replace(/[^a-z0-9-]/g, ''); });
+const claimCheck = addrCheck($('c-name'), $('c-slug'), $('c-st'));
 const claimMsg = (t) => { $('claim-msg').textContent = t || ''; $('claim-msg').hidden = !t; };
 $('claim-form').addEventListener('submit', async (e) => {
   e.preventDefault(); claimMsg('');
@@ -246,18 +271,16 @@ async function drawAdmin() {
 
 // Add a restaurant for someone: their username login and the restaurant, made together on the server
 // (backend/functions/tappy-owners.mjs). Then show the sign-in details to send them.
-let newSlugTouched = false, newUserTouched = false;
+let newUserTouched = false;
 const newMsg = (t) => { $('new-msg').textContent = t || ''; $('new-msg').hidden = !t; };
 $('new-r').onclick = () => {
-  $('new-form').reset(); newSlugTouched = newUserTouched = false; newMsg('');
+  $('new-form').reset(); newUserTouched = false; newCheck.reset(); newMsg('');
   $('n-pw').value = newPassword(); $('new-bg').classList.add('open'); $('n-name').focus();
 };
-$('n-name').oninput = () => {
-  const s = slugify($('n-name').value);
-  if (!newSlugTouched) $('n-slug').value = s;
-  if (!newUserTouched) $('n-user').value = s.replace(/-/g, '').slice(0, 30);
-};
-$('n-slug').oninput = () => { newSlugTouched = true; $('n-slug').value = $('n-slug').value.toLowerCase().replace(/[^a-z0-9-]/g, ''); };
+const newCheck = addrCheck($('n-name'), $('n-slug'), $('n-st'));
+$('n-name').addEventListener('input', () => {
+  if (!newUserTouched) $('n-user').value = slugify($('n-name').value).replace(/-/g, '').slice(0, 30);
+});
 $('n-user').oninput = () => { newUserTouched = true; $('n-user').value = $('n-user').value.toLowerCase().replace(/[^a-z0-9._-]/g, ''); };
 $('n-gen').onclick = () => { $('n-pw').value = newPassword(); };
 const closeNew = () => $('new-bg').classList.remove('open');
@@ -459,6 +482,9 @@ $('p-tables').addEventListener('click', async (e) => {
 });
 
 /* ---------- settings ---------- */
+// The address a new name gets: its own address, or the next free number. r.slug if unchanged; null if the name can't
+// make an address; undefined if the check failed.
+const newAddress = (nm) => slugify(nm) === r.slug ? Promise.resolve(r.slug) : freeAddress(slugify(nm), r.id).catch(() => undefined);
 function drawSettings() {
   const ch = r.charges || [];
   // A sample bill, so the restaurant sees exactly what customers will see.
@@ -466,7 +492,7 @@ function drawSettings() {
   $('p-settings').innerHTML = `<form id="set-form" class="stack fields" novalidate style="max-width:460px">
       <div class="f"><label for="s-name">Restaurant name</label><input class="input" id="s-name" maxlength="80" value="${esc(r.name)}" /></div>
       <div class="f"><label for="s-gst">GSTIN <span class="opt">(optional, shown on the bill)</span></label><input class="input" id="s-gst" maxlength="15" value="${esc(r.gstin || '')}" placeholder="e.g. 27ABCDE1234F1Z5" autocapitalize="characters" spellcheck="false" /></div>
-      <div class="f"><label>Address</label><p class="muted"><span id="s-addr">${esc(ORDER_HOST + r.slug)}</span> · follows the name. Old links, table cards and QR codes keep working.</p></div>
+      <div class="f"><label>Address</label><p class="muted"><span id="s-addr">${esc(ORDER_HOST + r.slug)}</span> · follows the name. Old links, table cards and QR codes keep working.</p><p class="note addr-st" id="s-st" aria-live="polite" hidden></p></div>
       <p class="err" id="set-msg" role="alert" hidden></p>
       <button class="primary" type="submit" style="width:auto;padding:0 28px;align-self:flex-start">Save</button></form>
     <p class="set-h">Charges on the bill</p>
@@ -479,6 +505,19 @@ function drawSettings() {
           <button class="switch" type="button" role="switch" data-a="on" aria-checked="${!!c.on}" aria-label="Add to bills"></button></div></div>`).join('') + '</div>' : ''}
     <button class="ghost" type="button" id="add-chg" style="margin-top:12px">Add a charge</button>
     ${ch.some((c) => c.on) ? '<div class="panel preview" style="max-width:460px"><p class="note">On a ₹1,000 bill:</p>' + billHtml(sample, { items: false }) + '</div>' : ''}`;
+  // Live: the address the new name will get.
+  let st = 0, sq = 0;
+  $('s-name').oninput = () => {
+    clearTimeout(st); const my = ++sq, nm = $('s-name').value.trim().slice(0, 80), out = $('s-st');
+    if (!nm || nm === r.name || slugify(nm) === r.slug) { out.hidden = true; return; }
+    out.className = 'note addr-st'; out.textContent = 'Checking the address…'; out.hidden = false;
+    st = setTimeout(async () => {
+      const a = await newAddress(nm); if (my !== sq) return;
+      if (a === undefined) out.textContent = 'Couldn’t check the address. Check your connection.';
+      else if (!a) out.textContent = 'This name can’t be made into an address, so it will stay ' + ORDER_HOST + r.slug + '.';
+      else { out.className = 'note addr-st ok'; out.textContent = 'New address when you save: ' + ORDER_HOST + a + (a !== slugify(nm) ? ' (' + slugify(nm) + ' is taken)' : ''); }
+    }, 350);
+  };
   $('set-form').onsubmit = async (e) => {
     e.preventDefault();
     const name = $('s-name').value.trim(), gstin = $('s-gst').value.trim().toUpperCase();
@@ -489,14 +528,12 @@ function drawSettings() {
     let note = '';
     await spin(e.target.querySelector('[type=submit]'), async () => {
       // A new name brings a new address, if it's free. The old one keeps working (it forwards to the new one).
-      const want = slugify(nm);
+      // Taken by another restaurant: the next free number (blue-door-2).
       let addr = null;
-      if (nm !== r.name && want !== r.slug) {
-        const owner = SLUG_RE.test(want) && !['edit', 'admin'].includes(want) ? await addressOwner(want).catch(() => 'x') : 'x';
-        if (!owner || owner === r.id) addr = { slug: want, claim: !owner };
-        else note = owner === 'x' || !SLUG_RE.test(want) ? 'The name can’t be made into an address, so it stays ' + ORDER_HOST + r.slug + '.'
-          : ORDER_HOST + want + ' is taken, so the address stays ' + ORDER_HOST + r.slug + '.';
-      }
+      const want = nm !== r.name ? await newAddress(nm) : r.slug; // only a new name moves the address
+      if (want === undefined) note = 'Couldn’t check the address, so it stays ' + ORDER_HOST + r.slug + '.';
+      else if (want === null) note = 'The name can’t be made into an address, so it stays ' + ORDER_HOST + r.slug + '.';
+      else if (want && want !== r.slug) addr = { slug: want, claim: (await addressOwner(want)) !== r.id };
       if (!addr) return save({ name: nm, gstin });
       await saving;
       const b = writeBatch(db);

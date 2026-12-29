@@ -135,6 +135,8 @@
     .live { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
     .live b { font-weight: 500; }
     .live .note { margin-top: 2px; }
+    .addr-st { margin: 6px 4px 0; }
+    .addr-st .use { background: none; border: 0; padding: 0; color: var(--text); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .o-h { font-size: 13px; color: var(--secondary); text-transform: uppercase; letter-spacing: 0.04em; margin: 22px 4px 10px; }
     .o-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
     .ocard { background: var(--surface); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
@@ -227,7 +229,7 @@
       <p class="muted">You can change the name later. The address goes on your table cards, so pick it carefully.</p>
       <form id="claim-form" novalidate>
         <div class="f"><label for="c-name">Restaurant or café name</label><input class="input" id="c-name" maxlength="80" placeholder="e.g. Blue Door Café" autocomplete="organization" /></div>
-        <div class="f"><label for="c-slug">Address</label><div class="addr-in"><span>tappy.fyi/order/</span><input class="input" id="c-slug" maxlength="30" placeholder="blue-door" autocapitalize="none" spellcheck="false" /></div></div>
+        <div class="f"><label for="c-slug">Address</label><div class="addr-in"><span>tappy.fyi/order/</span><input class="input" id="c-slug" maxlength="30" placeholder="blue-door" autocapitalize="none" spellcheck="false" /></div><p class="note addr-st" id="c-st" aria-live="polite" hidden></p></div>
         <p class="err" id="claim-msg" role="alert" hidden></p>
         <button class="primary" type="submit" id="claim-go">Create</button>
       </form>
@@ -314,7 +316,7 @@
       <h3 id="new-title">Add a restaurant</h3>
       <form id="new-form" novalidate>
         <div class="f"><label for="n-name">Restaurant name</label><input class="input" id="n-name" maxlength="80" placeholder="Blue Door Café" /></div>
-        <div class="f"><label for="n-slug">Address</label><div class="addr-in"><span>tappy.fyi/order/</span><input class="input" id="n-slug" maxlength="30" placeholder="blue-door" autocapitalize="none" spellcheck="false" /></div></div>
+        <div class="f"><label for="n-slug">Address</label><div class="addr-in"><span>tappy.fyi/order/</span><input class="input" id="n-slug" maxlength="30" placeholder="blue-door" autocapitalize="none" spellcheck="false" /></div><p class="note addr-st" id="n-st" aria-live="polite" hidden></p></div>
         <div class="f"><label for="n-user">Owner’s username</label><input class="input" id="n-user" maxlength="30" placeholder="bluedoor" autocapitalize="none" spellcheck="false" autocomplete="off" /></div>
         <div class="f"><label for="n-pw">Password</label><div class="pw-row"><input class="input" id="n-pw" maxlength="100" autocomplete="off" spellcheck="false" /><button class="ghost" type="button" id="n-gen">New</button></div></div>
         <p class="note">The owner signs in at tappy.fyi/order with this username and password. You can set a new password later.</p>

@@ -20,6 +20,20 @@ export async function addressOwner(s) {
   const [a, b] = await Promise.all([getDoc(doc(db, 'restaurants', s)), getDoc(doc(db, 'restaurantSlugs', s))]);
   return a.exists() ? a.id : b.exists() ? b.data().rid : null;
 }
+// The first free address from a name's address: base, then base-2, base-3 … (an address this restaurant has had counts
+// as free for it). null if the name can't make an address.
+export const RESERVED = ['edit', 'admin'];
+export async function freeAddress(base, rid) {
+  base = String(base || '').replace(/^-+|-+$/g, '');
+  if (!base) return null;
+  for (let n = 1; n <= 30; n++) {
+    const end = n === 1 ? '' : '-' + n, s = base.slice(0, 30 - end.length).replace(/-+$/, '') + end;
+    if (!SLUG_RE.test(s) || RESERVED.includes(s)) continue;
+    const o = await addressOwner(s);
+    if (!o || o === rid) return s;
+  }
+  return null;
+}
 export const slugify = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
   .replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30).replace(/-+$/, '');
 
