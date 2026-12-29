@@ -463,7 +463,6 @@ ${F.bodyWeight ? 'main{font-weight:' + F.bodyWeight + '}' : ''}
 footer{text-align:center;padding:8px 20px calc(12px + env(safe-area-inset-bottom));font-family:${SUISSE};font-size:17px;font-weight:600;letter-spacing:-.01em}
 footer a{text-decoration:none;color:${fg};display:inline-flex;align-items:center;gap:7px;padding:12px 4px;opacity:.75}
 footer a:hover{opacity:1}
-footer .by{font-weight:400;opacity:.7;margin-left:-1px}
 footer svg{width:14px;height:17.5px;flex:none}`;
 }
 
@@ -503,7 +502,7 @@ export function pageBody(page, opts = {}) {
   // 'ordermenu' is a spot, not a block: tappy.fyi/order puts the restaurant's live menu there (opts.menu).
   const html = blocks.map((b) => (b && b.type === 'ordermenu' ? opts.menu || '' : b && BLOCK_TYPES[b.type] ? (block(b, page, opts) || (opts.placeholders ? placeholder(b) : '')) : '')).join('');
   return '<main>' + (html || '<p class="empty">' + (opts.preview ? 'Add a block to start your page.' : 'This page is empty.') + '</p>') + '</main>'
-    + '<footer><a href="https://imprint.3ambuilds.com/?ref=page" data-b="imprint" aria-label="imprint by 3AM Builds">' + MARK + 'imprint<span class="by">by 3AM Builds</span></a></footer>';
+    + '<footer><a href="https://imprint.3ambuilds.com/?ref=page" data-b="imprint" aria-label="Made with imprint">' + MARK + 'imprint</a></footer>';
 }
 
 // Who the page is about, for the browser tab and link previews.
