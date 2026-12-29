@@ -3,9 +3,10 @@
 // and password the admin shares with the owner, so the owner never has to sign up.
 //   { action: 'create', name, slug, username, password }  makes the owner's login and their restaurant (it's theirs)
 //   { action: 'password', slug, password }                 sets a new password for a restaurant's username login
+//   { action: 'delete', slug, confirm }                    deletes a restaurant and everything in it (confirm = its address)
 // A username is stored as an internal address, <username>@owners.tappy.fyi. Nothing is ever emailed there,
 // so owners can't reset it themselves: the admin sets a new one here.
-import { auth, db, userFrom, FieldValue } from './lib/firebase.mjs';
+import { auth, db, bucket, userFrom, FieldValue } from './lib/firebase.mjs';
 import { json, fail, readJson } from './lib/http.mjs';
 
 export const OWNER_DOMAIN = 'owners.tappy.fyi';
@@ -19,6 +20,7 @@ export default async (req) => {
   if (!user || user.firebase?.sign_in_provider === 'anonymous') return fail(401, 'Not signed in');
   if (!(await db().collection('admins').doc(user.uid).get()).exists) return fail(403, 'Admins only');
   const body = (await readJson(req)) || {};
+  if (body.action === 'delete') return remove(body);
   const password = String(body.password || '');
   if (password.length < 8 || password.length > 100) return fail(400, 'Use a password of 8 to 100 characters.');
   // A line in the restaurant's History, shown as Admin (the uid isn't the owner's).
@@ -69,3 +71,30 @@ export default async (req) => {
   }
   return fail(400, 'Unknown action');
 };
+
+// Deletes a restaurant: its menu, page, tables, bills, orders and history, and every address it has had (they become
+// free, and old table cards stop working). A username login made for it (and its uploaded pictures) goes too;
+// an owner who signed up with their own email keeps their account, which may have other imprint things.
+async function remove(body) {
+  const id = String(body.slug || '').trim().toLowerCase();
+  const ref = SLUG_RE.test(id) ? db().collection('restaurants').doc(id) : null;
+  const snap = ref && await ref.get();
+  if (!snap?.exists) return fail(404, 'Restaurant not found.');
+  const r = snap.data(), addr = r.slug || id;
+  if (String(body.confirm || '').trim().toLowerCase() !== addr) return fail(400, 'Type the address, ' + addr + ', to delete it.');
+  await db().recursiveDelete(ref); // the restaurant and everything under it
+  const aliases = await db().collection('restaurantSlugs').where('rid', '==', id).get();
+  const own = db().collection('restaurantOwners').doc(r.uid), o = await own.get();
+  const b = db().batch();
+  aliases.docs.forEach((d) => b.delete(d.ref));
+  if (o.exists && o.data().slug === id) b.delete(own);
+  await b.commit();
+  const owner = await auth().getUser(r.uid).catch(() => null);
+  let login = 'kept';
+  if (owner?.email?.endsWith('@' + OWNER_DOMAIN)) {
+    await bucket().deleteFiles({ prefix: 'pages/' + r.uid + '/' }).catch((e) => console.error('delete pictures', e));
+    await auth().deleteUser(r.uid).catch((e) => console.error('delete login', e));
+    login = 'deleted';
+  }
+  return json(200, { ok: true, login });
+}

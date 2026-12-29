@@ -261,11 +261,14 @@ async function drawAdmin() {
           <div class="nm"><b>${esc(x.name)} <span class="st-pill${x.open ? ' served' : ''}">${x.open ? 'Taking orders' : 'Closed'}</span></b>
             <small>${esc(ORDER_HOST + x.slug)} · ${usernameOf(x.email) ? 'username <b class="mono">' + esc(usernameOf(x.email)) + '</b>' : esc(x.email || 'owner email not known yet')} · since ${new Date(ms(x.createdAt)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</small>
             <small>${x.nDishes} dish${x.nDishes === 1 ? '' : 'es'} · ${x.nTables} table${x.nTables === 1 ? '' : 's'} · ${x.nOpen} open now · ${x.nToday} bill${x.nToday === 1 ? '' : 's'} today</small></div>
-          <div class="a-acts"><a class="primary" href="${dashUrl(x.id)}">Open</a><a class="ghost sm" href="${pageEditorUrl(x.id)}">Edit page</a><a class="ghost sm" href="${restaurantUrl(x.slug)}" target="_blank" rel="noopener">View</a>${usernameOf(x.email) ? `<button class="ghost sm" type="button" data-pw="${esc(x.id)}">New password</button>` : ''}</div></div>`).join('') + '</div>'
+          <div class="a-acts"><a class="primary" href="${dashUrl(x.id)}">Open</a><a class="ghost sm" href="${pageEditorUrl(x.id)}">Edit page</a><a class="ghost sm" href="${restaurantUrl(x.slug)}" target="_blank" rel="noopener">View</a>${usernameOf(x.email) ? `<button class="ghost sm" type="button" data-pw="${esc(x.id)}">New password</button>` : ''}<button class="ghost sm danger" type="button" data-del="${esc(x.id)}">Delete</button></div></div>`).join('') + '</div>'
         : '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0">' + (list.length ? 'No restaurant matches.' : 'No restaurants yet.') + '</p></div>';
     };
     $('admin-q').oninput = draw; draw();
-    box.onclick = (e) => { const b = e.target.closest('[data-pw]'); if (b) openPw(list.find((x) => x.id === b.dataset.pw)); };
+    box.onclick = (e) => {
+      const b = e.target.closest('[data-pw]'); if (b) return openPw(list.find((x) => x.id === b.dataset.pw));
+      const d = e.target.closest('[data-del]'); if (d) delRestaurant(list.find((x) => x.id === d.dataset.del), d);
+    };
   } catch (e) { console.error(e); box.innerHTML = '<div class="panel empty"><p class="muted">Couldn’t load the restaurants. Refresh to try again.</p></div>'; }
 }
 
@@ -300,6 +303,20 @@ $('new-form').addEventListener('submit', async (e) => {
     } catch (err) { newMsg(err.message); }
   });
 });
+// Delete a restaurant (admins). Two steps: a warning, then typing its address, since it can't be undone.
+async function delRestaurant(x, btn) {
+  const user = usernameOf(x.email);
+  const ok = await ask('Delete ' + x.name + '?', 'This deletes its menu, page, tables, bills, orders and history, for good. Its table cards and QR codes stop working, and ' + ORDER_HOST + x.slug + ' becomes free for anyone to take.'
+    + (user ? ' The owner’s login (username ' + user + ') is deleted too.' : ' The owner keeps their imprint account.'), 'Delete', true);
+  if (!ok) return;
+  const typed = await askText('Type ' + x.slug + ' to delete it', '', x.slug, 'Delete for good');
+  if (typed === null) return;
+  if (typed.trim().toLowerCase() !== x.slug) return ask('Not deleted', 'The address you typed didn’t match ' + x.slug + '.', 'OK', false, true);
+  await spin(btn, async () => {
+    try { await api('tappy-owners', { action: 'delete', slug: x.id, confirm: typed.trim() }); drawAdmin(); }
+    catch (err) { ask('Couldn’t delete it', err.message || 'Please try again.', 'OK', false, true); }
+  });
+}
 let pwFor = null;
 function openPw(x) {
   pwFor = x; $('pw-who').textContent = x.name + ' · username ' + usernameOf(x.email);
