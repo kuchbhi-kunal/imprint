@@ -1,12 +1,25 @@
 // tappy.fyi/order: helpers shared by the restaurant dashboard and the customer's table page.
 import { LOCAL, FIREBASE } from '/js/config.js';
 import { pageVars, newId as blockId, STOCK_HOST, STOCK_PATH } from '/js/page-render.js';
+import { db } from '/js/fb.js';
+import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // Restaurant address: tappy.fyi/order/<slug>. Same shape as page names.
 export const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;
+// A restaurant's id (restaurants/{id}) is its first address and never changes. Its address (r.slug) follows its name;
+// every address it has had stays in restaurantSlugs/{address} -> { rid }, so old table cards and QR codes keep working.
+export async function restaurantId(addr) {
+  const a = await getDoc(doc(db, 'restaurantSlugs', addr)).catch(() => null);
+  return a && a.exists() ? a.data().rid : addr;
+}
+// Which restaurant has used this address (as its id or any of its addresses), or null if it's free.
+export async function addressOwner(s) {
+  const [a, b] = await Promise.all([getDoc(doc(db, 'restaurants', s)), getDoc(doc(db, 'restaurantSlugs', s))]);
+  return a.exists() ? a.id : b.exists() ? b.data().rid : null;
+}
 export const slugify = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
   .replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30).replace(/-+$/, '');
 

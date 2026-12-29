@@ -33,14 +33,15 @@ export default async (req) => {
     if (!SLUG_RE.test(slug) || TAKEN.has(slug)) return fail(400, 'The address needs 3 to 30 letters, numbers or dashes, and can’t start or end with a dash.');
     if (!USERNAME_RE.test(username)) return fail(400, 'Username: 3 to 30 letters or numbers (dots, dashes and underscores are fine).');
     const ref = db().collection('restaurants').doc(slug);
-    if ((await ref.get()).exists) return fail(400, 'tappy.fyi/order/' + slug + ' is taken. Try another address.');
+    const alias = db().collection('restaurantSlugs').doc(slug); // an old address of another restaurant
+    if ((await ref.get()).exists || (await alias.get()).exists) return fail(400, 'tappy.fyi/order/' + slug + ' is taken. Try another address.');
     const email = `${username}@${OWNER_DOMAIN}`;
     if (await auth().getUserByEmail(email).catch(() => null)) return fail(400, 'That username is taken.');
     const u = await auth().createUser({ email, password, displayName: name, emailVerified: true });
     try {
       // Same shape as a restaurant the owner creates themselves (see the create rule in firestore.rules).
       await db().runTransaction(async (tx) => {
-        if ((await tx.get(ref)).exists) throw new Error('taken');
+        if ((await tx.get(ref)).exists || (await tx.get(alias)).exists) throw new Error('taken');
         const now = FieldValue.serverTimestamp();
         tx.set(ref, { uid: u.uid, slug, name, email, open: false, menu: [], charges: [], gstin: '', createdAt: now, updatedAt: now });
         tx.set(db().collection('restaurantOwners').doc(u.uid), { slug });

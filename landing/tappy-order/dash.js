@@ -7,9 +7,9 @@ import {
   doc, getDoc, collection, getDocs, writeBatch, updateDoc, setDoc, deleteDoc, serverTimestamp, onSnapshot, query, where,
   addDoc, orderBy, limit, Timestamp, getCountFromServer,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { $, esc, SLUG_RE, slugify, toPaise, rupees, plain, randomCode, newId, ORDER_HOST, tableUrl, FOOD_TYPES, foodMark, downloadQr, ask, askText, computeBill, billHtml, restaurantUrl, pageEditorUrl, dashUrl, adminUrl, chargeLabel, loginEmail, usernameOf, newPassword, USERNAME_RE } from '/tappy-order/shared.js';
+import { $, esc, SLUG_RE, slugify, toPaise, rupees, plain, randomCode, newId, ORDER_HOST, tableUrl, FOOD_TYPES, foodMark, downloadQr, ask, askText, computeBill, billHtml, restaurantUrl, pageEditorUrl, dashUrl, adminUrl, chargeLabel, loginEmail, usernameOf, restaurantId, addressOwner, newPassword, USERNAME_RE } from '/tappy-order/shared.js';
 
-let user = null, r = null; // the signed-in person and their restaurant (restaurants/{slug})
+let user = null, r = null; // the signed-in person and their restaurant (restaurants/{r.id}; its address is r.slug)
 // tappy.fyi/order/admin (locally ?admin=1): imprint admins see every restaurant. ?r=<slug>: open that restaurant's
 // dashboard. Owners can only open their own; admins can open any, to fix things (their changes show as Admin in History).
 const Q = new URLSearchParams(location.search);
@@ -39,15 +39,16 @@ onUser(async (u) => {
   try {
     if (ADMIN_PAGE || AS) amAdmin = await getDoc(doc(db, 'admins', user.uid)).then((d) => d.exists(), () => false);
     if (ADMIN_PAGE) { if (!amAdmin) return show('denied'); show('admin'); return drawAdmin(); }
-    let slug = AS;
-    if (!slug) {
+    let rid = AS && await restaurantId(AS); // ?r= may be an old or new address, or the id
+    if (!rid) {
       const own = await getDoc(doc(db, 'restaurantOwners', user.uid));
       if (!own.exists()) { show('claim'); $('c-name').focus(); return; }
-      slug = own.data().slug;
+      rid = own.data().slug; // the restaurant's id (its first address)
     }
-    const snap = await getDoc(doc(db, 'restaurants', slug));
+    const snap = await getDoc(doc(db, 'restaurants', rid));
     if (!snap.exists() || (snap.data().uid !== user.uid && !amAdmin)) return show('denied');
-    r = snap.data();
+    r = { ...snap.data(), id: snap.id };
+    if (!r.slug) r.slug = r.id;
     asAdmin = r.uid !== user.uid;
     if (asAdmin) { $('as-admin').hidden = false; $('as-name').textContent = r.name; $('as-back').href = adminUrl(); }
     // the owner's email, for the admin page (older restaurants didn't keep it)
@@ -113,7 +114,7 @@ $('claim-form').addEventListener('submit', async (e) => {
   if (slug === 'edit' || slug === 'admin') return claimMsg('That address is taken. Try another.');
   await spin($('claim-go'), async () => {
     try {
-      if ((await getDoc(doc(db, 'restaurants', slug))).exists()) return claimMsg(ORDER_HOST + slug + ' is taken. Try another address.');
+      if (await addressOwner(slug)) return claimMsg(ORDER_HOST + slug + ' is taken. Try another address.');
       const b = writeBatch(db);
       b.set(doc(db, 'restaurants', slug), { uid: user.uid, slug, name, email: user.email || '', open: false, menu: [], charges: [], gstin: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
       b.set(doc(db, 'restaurantOwners', user.uid), { slug });
@@ -127,7 +128,7 @@ $('claim-form').addEventListener('submit', async (e) => {
 // One line in the restaurant's history (restaurants/{slug}/logs). Staff actions only: what customers did is read
 // from their orders. Never blocks the action itself.
 function log(kind, text, table = '') {
-  addDoc(collection(db, 'restaurants', r.slug, 'logs'), { at: serverTimestamp(), kind, text: String(text).slice(0, 300), table: String(table).slice(0, 40), uid: user.uid })
+  addDoc(collection(db, 'restaurants', r.id, 'logs'), { at: serverTimestamp(), kind, text: String(text).slice(0, 300), table: String(table).slice(0, 40), uid: user.uid })
     .catch((e) => console.error('log', e));
 }
 
@@ -146,7 +147,7 @@ function drawDash() {
 let saving = Promise.resolve();
 function save(fields) {
   Object.assign(r, fields);
-  saving = saving.then(() => updateDoc(doc(db, 'restaurants', r.slug), { ...fields, updatedAt: serverTimestamp() }))
+  saving = saving.then(() => updateDoc(doc(db, 'restaurants', r.id), { ...fields, updatedAt: serverTimestamp() }))
     .catch((e) => { console.error(e); ask('Couldn’t save', 'Check your connection and try again. Refresh the page to see what was saved.', 'OK', false, true); });
   return saving;
 }
@@ -159,11 +160,11 @@ const hm = (t) => new Date(ms(t)).toLocaleTimeString('en-IN', { hour: 'numeric',
 async function loadHistory() {
   const day = histDay, start = Timestamp.fromDate(day), end = Timestamp.fromDate(new Date(day.getTime() + 864e5));
   const [ss, ls] = await Promise.all([
-    getDocs(query(collection(db, 'restaurants', r.slug, 'sessions'), where('openedAt', '>=', start), where('openedAt', '<', end), orderBy('openedAt', 'desc'), limit(200))),
-    getDocs(query(collection(db, 'restaurants', r.slug, 'logs'), where('at', '>=', start), where('at', '<', end), orderBy('at', 'desc'), limit(500))),
+    getDocs(query(collection(db, 'restaurants', r.id, 'sessions'), where('openedAt', '>=', start), where('openedAt', '<', end), orderBy('openedAt', 'desc'), limit(200))),
+    getDocs(query(collection(db, 'restaurants', r.id, 'logs'), where('at', '>=', start), where('at', '<', end), orderBy('at', 'desc'), limit(500))),
   ]);
   const sess = ss.docs.map((d) => ({ id: d.id, ...d.data() }));
-  const ords = await Promise.all(sess.map((x) => getDocs(collection(db, 'restaurants', r.slug, 'sessions', x.id, 'tableOrders')).then((q) => q.docs.map((o) => ({ id: o.id, ...o.data() })))));
+  const ords = await Promise.all(sess.map((x) => getDocs(collection(db, 'restaurants', r.id, 'sessions', x.id, 'tableOrders')).then((q) => q.docs.map((o) => ({ id: o.id, ...o.data() })))));
   const ev = [], sum = { bills: 0, orders: 0, cancelled: 0, total: 0 };
   const names = (o) => linesOf(o).map((l) => l.qty + ' × ' + l.name).join(', ');
   sess.forEach((x, i) => {
@@ -218,11 +219,11 @@ async function drawAdmin() {
   box.innerHTML = '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0">Loading…</p></div>';
   try {
     const today = new Date(); today.setHours(0, 0, 0, 0);
-    const list = (await getDocs(collection(db, 'restaurants'))).docs.map((d) => d.data()).sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
+    const list = (await getDocs(collection(db, 'restaurants'))).docs.map((d) => ({ ...d.data(), id: d.id, slug: d.data().slug || d.id })).sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
     const n = (q) => getCountFromServer(q).then((c) => c.data().count, () => 0);
     await Promise.all(list.map(async (x) => {
-      const sc = collection(db, 'restaurants', x.slug, 'sessions');
-      [x.nTables, x.nOpen, x.nToday] = await Promise.all([n(collection(db, 'restaurants', x.slug, 'tables')), n(query(sc, where('status', '==', 'open'))), n(query(sc, where('openedAt', '>=', Timestamp.fromDate(today))))]);
+      const sc = collection(db, 'restaurants', x.id, 'sessions');
+      [x.nTables, x.nOpen, x.nToday] = await Promise.all([n(collection(db, 'restaurants', x.id, 'tables')), n(query(sc, where('status', '==', 'open'))), n(query(sc, where('openedAt', '>=', Timestamp.fromDate(today))))]);
       x.nDishes = (x.menu || []).reduce((k, c) => k + (c.items || []).length, 0);
     }));
     const tot = (k) => list.reduce((a, x) => a + (x[k] || 0), 0);
@@ -235,11 +236,11 @@ async function drawAdmin() {
           <div class="nm"><b>${esc(x.name)} <span class="st-pill${x.open ? ' served' : ''}">${x.open ? 'Taking orders' : 'Closed'}</span></b>
             <small>${esc(ORDER_HOST + x.slug)} · ${usernameOf(x.email) ? 'username <b class="mono">' + esc(usernameOf(x.email)) + '</b>' : esc(x.email || 'owner email not known yet')} · since ${new Date(ms(x.createdAt)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</small>
             <small>${x.nDishes} dish${x.nDishes === 1 ? '' : 'es'} · ${x.nTables} table${x.nTables === 1 ? '' : 's'} · ${x.nOpen} open now · ${x.nToday} bill${x.nToday === 1 ? '' : 's'} today</small></div>
-          <div class="a-acts"><a class="primary" href="${dashUrl(x.slug)}">Open</a><a class="ghost sm" href="${pageEditorUrl(x.slug)}">Edit page</a><a class="ghost sm" href="${restaurantUrl(x.slug)}" target="_blank" rel="noopener">View</a>${usernameOf(x.email) ? `<button class="ghost sm" type="button" data-pw="${esc(x.slug)}">New password</button>` : ''}</div></div>`).join('') + '</div>'
+          <div class="a-acts"><a class="primary" href="${dashUrl(x.id)}">Open</a><a class="ghost sm" href="${pageEditorUrl(x.id)}">Edit page</a><a class="ghost sm" href="${restaurantUrl(x.slug)}" target="_blank" rel="noopener">View</a>${usernameOf(x.email) ? `<button class="ghost sm" type="button" data-pw="${esc(x.id)}">New password</button>` : ''}</div></div>`).join('') + '</div>'
         : '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0">' + (list.length ? 'No restaurant matches.' : 'No restaurants yet.') + '</p></div>';
     };
     $('admin-q').oninput = draw; draw();
-    box.onclick = (e) => { const b = e.target.closest('[data-pw]'); if (b) openPw(list.find((x) => x.slug === b.dataset.pw)); };
+    box.onclick = (e) => { const b = e.target.closest('[data-pw]'); if (b) openPw(list.find((x) => x.id === b.dataset.pw)); };
   } catch (e) { console.error(e); box.innerHTML = '<div class="panel empty"><p class="muted">Couldn’t load the restaurants. Refresh to try again.</p></div>'; }
 }
 
@@ -290,7 +291,7 @@ $('pw-form').addEventListener('submit', async (e) => {
   const password = $('pw-in').value, m = (t) => { $('pw-msg').textContent = t; $('pw-msg').hidden = false; };
   if (password.length < 8) return m('Use a password of at least 8 characters.');
   await spin($('pw-go'), async () => {
-    try { await api('tappy-owners', { action: 'password', slug: pwFor.slug, password }); closePw(); showCred(pwFor.name, usernameOf(pwFor.email), password); }
+    try { await api('tappy-owners', { action: 'password', slug: pwFor.id, password }); closePw(); showCred(pwFor.name, usernameOf(pwFor.email), password); }
     catch (err) { m(err.message); }
   });
 });
@@ -308,7 +309,7 @@ $('cred-ok').onclick = () => $('cred-bg').classList.remove('open');
 // The restaurant's page is built in the imprint page editor (restaurant mode); this tab shows it and links there.
 function drawPage() {
   const url = restaurantUrl(r.slug);
-  $('pg-edit').href = pageEditorUrl(r.slug);
+  $('pg-edit').href = pageEditorUrl(r.id);
   $('pg-view').href = url;
   $('pg-addr').textContent = ORDER_HOST + r.slug;
   if ($('pg-frame').dataset.src !== url) { $('pg-frame').dataset.src = url; $('pg-frame').src = url; }
@@ -414,7 +415,7 @@ $('i-del').addEventListener('click', async () => {
 
 /* ---------- tables ---------- */
 async function loadTables() {
-  const snap = await getDocs(collection(db, 'restaurants', r.slug, 'tables'));
+  const snap = await getDocs(collection(db, 'restaurants', r.id, 'tables'));
   tables = snap.docs.map((d) => ({ code: d.id, ...d.data() })).sort((a, b) => a.n - b.n);
 }
 function drawTables() {
@@ -433,7 +434,7 @@ async function addTable() {
   for (let tries = 0; tries < 3; tries++) {
     const code = randomCode(6);
     try {
-      await setDoc(doc(db, 'restaurants', r.slug, 'tables', code), { name: 'Table ' + n, n, session: null, createdAt: serverTimestamp() });
+      await setDoc(doc(db, 'restaurants', r.id, 'tables', code), { name: 'Table ' + n, n, session: null, createdAt: serverTimestamp() });
       tables.push({ code, name: 'Table ' + n, n, session: null }); drawTables(); log('tables', 'Added Table ' + n, 'Table ' + n); return;
     } catch (e) { console.error(e); } // a code clash (very unlikely) fails the create rule: try a new code
   }
@@ -448,11 +449,11 @@ $('p-tables').addEventListener('click', async (e) => {
     const n = await askText('Rename table', t.name, 'e.g. Table 4, Window, Patio 2'); if (!n) return;
     log('tables', 'Renamed ' + t.name + ' to ' + n.slice(0, 40), n.slice(0, 40));
     t.name = n.slice(0, 40);
-    await updateDoc(doc(db, 'restaurants', r.slug, 'tables', t.code), { name: t.name, n: t.n }).catch((err) => console.error(err));
+    await updateDoc(doc(db, 'restaurants', r.id, 'tables', t.code), { name: t.name, n: t.n }).catch((err) => console.error(err));
     drawTables();
   } else if (a.dataset.a === 'del') {
     if (!(await ask('Delete ' + t.name + '?', 'Its link and QR code stop working. A card with this link would need rewriting.', 'Delete', true))) return;
-    await deleteDoc(doc(db, 'restaurants', r.slug, 'tables', t.code)).catch((err) => console.error(err));
+    await deleteDoc(doc(db, 'restaurants', r.id, 'tables', t.code)).catch((err) => console.error(err));
     tables = tables.filter((x) => x !== t); drawTables(); log('tables', 'Deleted ' + t.name, t.name);
   }
 });
@@ -465,7 +466,7 @@ function drawSettings() {
   $('p-settings').innerHTML = `<form id="set-form" class="stack fields" novalidate style="max-width:460px">
       <div class="f"><label for="s-name">Restaurant name</label><input class="input" id="s-name" maxlength="80" value="${esc(r.name)}" /></div>
       <div class="f"><label for="s-gst">GSTIN <span class="opt">(optional, shown on the bill)</span></label><input class="input" id="s-gst" maxlength="15" value="${esc(r.gstin || '')}" placeholder="e.g. 27ABCDE1234F1Z5" autocapitalize="characters" spellcheck="false" /></div>
-      <div class="f"><label>Address</label><p class="muted">${esc(ORDER_HOST + r.slug)} · the address can’t be changed, because it’s on your table cards.</p></div>
+      <div class="f"><label>Address</label><p class="muted"><span id="s-addr">${esc(ORDER_HOST + r.slug)}</span> · follows the name. Old links, table cards and QR codes keep working.</p></div>
       <p class="err" id="set-msg" role="alert" hidden></p>
       <button class="primary" type="submit" style="width:auto;padding:0 28px;align-self:flex-start">Save</button></form>
     <p class="set-h">Charges on the bill</p>
@@ -484,10 +485,30 @@ function drawSettings() {
     const m = (t) => { $('set-msg').textContent = t; $('set-msg').hidden = false; };
     if (!name) return m('Enter a name.');
     if (gstin && !/^[0-9]{2}[A-Z0-9]{13}$/.test(gstin)) return m('A GSTIN has 15 letters and numbers, like 27ABCDE1234F1Z5.');
-    const what = [name.slice(0, 80) !== r.name && 'name to ' + name.slice(0, 80), gstin !== (r.gstin || '') && (gstin ? 'GSTIN to ' + gstin : 'removed the GSTIN')].filter(Boolean);
-    await spin(e.target.querySelector('[type=submit]'), () => save({ name: name.slice(0, 80), gstin }));
+    const nm = name.slice(0, 80), what = [nm !== r.name && 'name to ' + nm, gstin !== (r.gstin || '') && (gstin ? 'GSTIN to ' + gstin : 'removed the GSTIN')].filter(Boolean);
+    let note = '';
+    await spin(e.target.querySelector('[type=submit]'), async () => {
+      // A new name brings a new address, if it's free. The old one keeps working (it forwards to the new one).
+      const want = slugify(nm);
+      let addr = null;
+      if (nm !== r.name && want !== r.slug) {
+        const owner = SLUG_RE.test(want) && !['edit', 'admin'].includes(want) ? await addressOwner(want).catch(() => 'x') : 'x';
+        if (!owner || owner === r.id) addr = { slug: want, claim: !owner };
+        else note = owner === 'x' || !SLUG_RE.test(want) ? 'The name can’t be made into an address, so it stays ' + ORDER_HOST + r.slug + '.'
+          : ORDER_HOST + want + ' is taken, so the address stays ' + ORDER_HOST + r.slug + '.';
+      }
+      if (!addr) return save({ name: nm, gstin });
+      await saving;
+      const b = writeBatch(db);
+      if (addr.claim) b.set(doc(db, 'restaurantSlugs', addr.slug), { rid: r.id, at: serverTimestamp() });
+      b.update(doc(db, 'restaurants', r.id), { name: nm, gstin, slug: addr.slug, updatedAt: serverTimestamp() });
+      await b.commit();
+      Object.assign(r, { name: nm, gstin, slug: addr.slug });
+      what.push('address to ' + ORDER_HOST + addr.slug);
+    }).catch((err) => { console.error(err); note = 'Couldn’t save. Please try again.'; });
     if (what.length) log('settings', 'Changed ' + what.join(' and '));
     drawDash();
+    if (note) { $('set-msg').textContent = note; $('set-msg').hidden = false; }
   };
   $('add-chg').onclick = () => openCharge(-1);
 }
@@ -558,14 +579,14 @@ const subs = new Map(); // sid -> unsubscribe
 let firstLoad = true, seen = new Set();
 const ms = (t) => (t && t.toMillis ? t.toMillis() : Date.now()); // pending server times count as now
 function listen() {
-  onSnapshot(doc(db, 'restaurants', r.slug), (s) => { if (s.exists()) { const d = s.data(); r.open = d.open; if (pane === 'orders') drawOrders(); } });
-  onSnapshot(query(collection(db, 'restaurants', r.slug, 'sessions'), where('status', '==', 'open')), (snap) => {
+  onSnapshot(doc(db, 'restaurants', r.id), (s) => { if (s.exists()) { const d = s.data(); r.open = d.open; if (pane === 'orders') drawOrders(); } });
+  onSnapshot(query(collection(db, 'restaurants', r.id, 'sessions'), where('status', '==', 'open')), (snap) => {
     const live = new Set();
     snap.docs.forEach((d) => {
       const before = sessions.get(d.id);
       if (before && !before.billAt && d.data().billAt) ding(); // a table asked for the bill
       live.add(d.id); sessions.set(d.id, d.data());
-      if (!subs.has(d.id)) subs.set(d.id, onSnapshot(collection(db, 'restaurants', r.slug, 'sessions', d.id, 'tableOrders'), (os) => {
+      if (!subs.has(d.id)) subs.set(d.id, onSnapshot(collection(db, 'restaurants', r.id, 'sessions', d.id, 'tableOrders'), (os) => {
         orders.set(d.id, os.docs.map((o) => ({ id: o.id, ...o.data() })).sort((a, b) => ms(a.createdAt) - ms(b.createdAt)));
         changedOrders();
       }));
@@ -611,9 +632,9 @@ async function autoClear() {
 // by: 'staff' (Paid, clear table) or 'auto' (idle for 3 hours). Admins show as Admin in History (from the log's uid).
 async function closeSession(sid, s, by = 'staff') {
   const b = writeBatch(db);
-  b.update(doc(db, 'restaurants', r.slug, 'sessions', sid), { status: 'closed', closedAt: serverTimestamp(), closedBy: by });
+  b.update(doc(db, 'restaurants', r.id, 'sessions', sid), { status: 'closed', closedAt: serverTimestamp(), closedBy: by });
   // Only free the table if it still points at this bill (customers may have started a newer one after the auto-clear).
-  const tref = doc(db, 'restaurants', r.slug, 'tables', s.table), ts = await getDoc(tref);
+  const tref = doc(db, 'restaurants', r.id, 'tables', s.table), ts = await getDoc(tref);
   if (ts.exists() && ts.data().session === sid) b.update(tref, { session: null });
   await b.commit();
   const bill = computeBill(orders.get(sid) || [], r.charges);
@@ -664,7 +685,7 @@ $('p-orders').addEventListener('click', async (e) => {
   const a = e.target.closest('[data-a]'); if (!a) return;
   const card = e.target.closest('[data-s]'), sid = card?.dataset.s, s = sessions.get(sid);
   const oid = e.target.closest('[data-o]')?.dataset.o, o = (orders.get(sid) || []).find((x) => x.id === oid);
-  const ref = oid && doc(db, 'restaurants', r.slug, 'sessions', sid, 'tableOrders', oid);
+  const ref = oid && doc(db, 'restaurants', r.id, 'sessions', sid, 'tableOrders', oid);
   try {
     if (a.dataset.a === 'accept' && o) {
       const lines = linesOf(o).filter((l) => !l.gone && l.ok !== false).map(({ id, name, price, qty }) => ({ id, name, price, qty }));
@@ -679,7 +700,7 @@ $('p-orders').addEventListener('click', async (e) => {
       await spin(a, () => updateDoc(ref, { status: 'served', servedAt: serverTimestamp() }));
       log('served', 'Served ' + linesOf(o).map((l) => l.qty + ' × ' + l.name).join(', '), s.tableName);
     } else if (a.dataset.a === 'reopen' && s) {
-      await spin(a, () => updateDoc(doc(db, 'restaurants', r.slug, 'sessions', sid), { billAt: null }));
+      await spin(a, () => updateDoc(doc(db, 'restaurants', r.id, 'sessions', sid), { billAt: null }));
       log('reopen', 'Let the table order again after asking for the bill', s.tableName);
     } else if (a.dataset.a === 'clear' && s) {
       const pending = (orders.get(sid) || []).some((x) => x.status === 'new');

@@ -8,7 +8,8 @@
 import { db, ensureUser } from '/js/fb.js';
 import { spin } from '/js/spin.js';
 import { doc, collection, onSnapshot, runTransaction, serverTimestamp, updateDoc } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { $, esc, rupees, newId, computeBill, billHtml, menuHtml, pageBlocks, pageTheme, imageOkFor, orderThemeCss } from '/tappy-order/shared.js';
+import { $, esc, rupees, newId, computeBill, billHtml, menuHtml, pageBlocks, pageTheme, imageOkFor, orderThemeCss, restaurantId } from '/tappy-order/shared.js';
+import { LOCAL } from '/js/config.js';
 import { pageCss, pageBody, pageVars } from '/js/page-render.js';
 
 const q = new URLSearchParams(location.search);
@@ -17,14 +18,13 @@ const slug = (q.get('r') || parts[0] || '').toLowerCase(), code = (q.get('t') ||
 const IDLE = 3 * 3600e3;
 const browse = !code; // the restaurant's own page: no table, so nothing to order
 const valid = /^[a-z0-9-]{3,30}$/.test(slug) && (browse || /^[a-z0-9]{5,12}$/.test(code));
-// Refs only when the link is well formed (a bad path would throw and leave the page stuck loading).
-const rRef = valid ? doc(db, 'restaurants', slug) : null, tRef = valid && !browse ? doc(db, 'restaurants', slug, 'tables', code) : null;
+// The link's address may be an old one (the address follows the restaurant's name): it's looked up to the restaurant's
+// id, which never changes, and the address bar then shows the current address. Refs are made only for a well-formed link.
+let rid = '', rRef = null, tRef = null;
 
 let r = null, t = null, sess = null, sid = null, mine = [];
 let unSess = null, unOrders = null, drawn = false;
-const CART = 'tappy-cart-' + slug + '-' + code;
-let cart = {}; // dish id -> qty
-try { cart = JSON.parse(localStorage.getItem(CART) || '{}') || {}; } catch (_) {}
+let CART = '', cart = {}; // dish id -> qty, kept on this phone per restaurant and table
 const saveCart = () => { try { localStorage.setItem(CART, JSON.stringify(cart)); } catch (_) {} };
 const ms = (x) => (x && x.toMillis ? x.toMillis() : Date.now());
 
@@ -35,8 +35,19 @@ const liveSession = () => sess && sess.status === 'open' && Date.now() - ms(sess
 const canOrder = () => !browse && r && r.open && !(liveSession() && liveSession().billAt);
 
 if (!valid) gone();
-else {
-  onSnapshot(rRef, (s) => { if (!s.exists()) return gone(); r = s.data(); draw(); }, () => { $('loading').textContent = 'Couldn’t load the menu. Check your connection and refresh.'; });
+else start().catch(() => { $('loading').textContent = 'Couldn’t load the menu. Check your connection and refresh.'; });
+async function start() {
+  rid = await restaurantId(slug);
+  rRef = doc(db, 'restaurants', rid); tRef = browse ? null : doc(db, 'restaurants', rid, 'tables', code);
+  CART = 'tappy-cart-' + rid + '-' + code;
+  try { cart = JSON.parse(localStorage.getItem(CART) || '{}') || {}; } catch (_) {}
+  onSnapshot(rRef, (s) => {
+    if (!s.exists()) return gone();
+    r = s.data();
+    const now = r.slug || rid; // show the current address, so it's the one people copy and share
+    if (now !== slug) history.replaceState(null, '', LOCAL ? '?r=' + encodeURIComponent(now) + (code ? '&t=' + encodeURIComponent(code) : '') : '/order/' + now + (code ? '/' + code : ''));
+    draw();
+  }, () => { $('loading').textContent = 'Couldn’t load the menu. Check your connection and refresh.'; });
   if (browse) t = { name: '' };
   else onSnapshot(tRef, (s) => {
     if (!s.exists()) return gone();
@@ -50,8 +61,8 @@ function follow(id) {
   sid = id; sess = null; mine = [];
   unSess?.(); unOrders?.(); unSess = unOrders = null;
   if (!id) return;
-  unSess = onSnapshot(doc(db, 'restaurants', slug, 'sessions', id), (s) => { sess = s.exists() ? s.data() : null; draw(); });
-  unOrders = onSnapshot(collection(db, 'restaurants', slug, 'sessions', id, 'tableOrders'), (os) => {
+  unSess = onSnapshot(doc(db, 'restaurants', rid, 'sessions', id), (s) => { sess = s.exists() ? s.data() : null; draw(); });
+  unOrders = onSnapshot(collection(db, 'restaurants', rid, 'sessions', id, 'tableOrders'), (os) => {
     mine = os.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(a.createdAt) - ms(b.createdAt));
     draw();
   });
@@ -70,7 +81,7 @@ function drawPage() {
   $('theme').textContent = pageCss(theme) + orderThemeCss(theme);
   document.querySelector('meta[name="theme-color"]').content = v.t.bg;
   document.documentElement.toggleAttribute('data-dark', !v.light);
-  $('page').innerHTML = pageBody({ slug, blocks, theme }, { imageOk: imageOkFor(r.uid), menu: '<div id="om-slot"></div>' });
+  $('page').innerHTML = pageBody({ slug: r.slug || rid, blocks, theme }, { imageOk: imageOkFor(r.uid), menu: '<div id="om-slot"></div>' });
   $('page').querySelector('main').insertAdjacentHTML('afterbegin', '<div id="top"></div>');
 }
 function draw() {
@@ -157,7 +168,7 @@ $('page').addEventListener('click', (e) => { if (e.target.closest('#bill-btn')) 
 $('bill').addEventListener('click', (e) => { if (e.target === $('bill')) closeBill(); });
 $('bill-close').addEventListener('click', closeBill);
 $('bill-go').addEventListener('click', () => spin($('bill-go'), async () => {
-  try { await ensureUser(); await updateDoc(doc(db, 'restaurants', slug, 'sessions', sid), { billAt: serverTimestamp() }); }
+  try { await ensureUser(); await updateDoc(doc(db, 'restaurants', rid, 'sessions', sid), { billAt: serverTimestamp() }); }
   catch (e) { console.error(e); toast('Couldn’t ask for the bill. Please ask a member of staff.'); }
 }));
 function openReview() {
@@ -196,20 +207,20 @@ $('rv-form').addEventListener('submit', async (e) => {
         const cur = ts.data().session;
         let use = null;
         if (cur) {
-          const ss = await tx.get(doc(db, 'restaurants', slug, 'sessions', cur));
+          const ss = await tx.get(doc(db, 'restaurants', rid, 'sessions', cur));
           const sd = ss.exists() ? ss.data() : null;
           if (sd && sd.status === 'open' && Date.now() - ms(sd.lastAt) < IDLE - 60e3) {
             if (sd.billAt) throw new Error('You’ve asked for the bill, so ordering is paused. Please ask a member of staff.');
             use = cur;
           }
         }
-        if (use) tx.update(doc(db, 'restaurants', slug, 'sessions', use), { lastAt: serverTimestamp() });
+        if (use) tx.update(doc(db, 'restaurants', rid, 'sessions', use), { lastAt: serverTimestamp() });
         else {
           use = newId() + newId();
-          tx.set(doc(db, 'restaurants', slug, 'sessions', use), { table: code, tableName: ts.data().name, status: 'open', openedAt: serverTimestamp(), lastAt: serverTimestamp(), billAt: null });
+          tx.set(doc(db, 'restaurants', rid, 'sessions', use), { table: code, tableName: ts.data().name, status: 'open', openedAt: serverTimestamp(), lastAt: serverTimestamp(), billAt: null });
           tx.update(tRef, { session: use });
         }
-        tx.set(doc(db, 'restaurants', slug, 'sessions', use, 'tableOrders', newId()), { table: code, items, note: $('rv-note').value.trim().slice(0, 200), status: 'new', by: u.uid, createdAt: serverTimestamp() });
+        tx.set(doc(db, 'restaurants', rid, 'sessions', use, 'tableOrders', newId()), { table: code, items, note: $('rv-note').value.trim().slice(0, 200), status: 'new', by: u.uid, createdAt: serverTimestamp() });
       });
       cart = {}; saveCart(); $('rv-note').value = '';
       closeReview(); draw(); toast('Order sent. Staff will confirm it shortly.');

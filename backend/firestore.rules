@@ -137,9 +137,15 @@ service cloud.firestore {
         && request.resource.data.open == false && request.resource.data.menu == [] && request.resource.data.charges == []
         && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
         && !exists(/databases/$(database)/documents/restaurantOwners/$(request.auth.uid))
+        && !exists(/databases/$(database)/documents/restaurantSlugs/$(rid)) // an old address of another restaurant
         && getAfter(/databases/$(database)/documents/restaurantOwners/$(request.auth.uid)).data.slug == rid;
       allow update: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin())
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'email', 'open', 'menu', 'charges', 'gstin', 'page', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'slug', 'email', 'open', 'menu', 'charges', 'gstin', 'page', 'updatedAt'])
+        // slug: the address, which follows the name. It must be the restaurant's id (its first address) or an address
+        // it holds in restaurantSlugs (claimed in the same batch, or earlier).
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['slug']) || request.resource.data.slug == rid
+          || (existsAfter(/databases/$(database)/documents/restaurantSlugs/$(request.resource.data.slug))
+            && getAfter(/databases/$(database)/documents/restaurantSlugs/$(request.resource.data.slug)).data.rid == rid))
         // email: the owner's sign-in email, so the admin page can show who runs each restaurant. Only the owner sets it.
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email'])
           || (resource.data.uid == request.auth.uid && request.resource.data.email == request.auth.token.get('email', '')))
@@ -230,6 +236,17 @@ service cloud.firestore {
           allow delete: if false;
         }
       }
+    }
+    // Every address a restaurant has had after its first one (its id): address -> { rid }. Kept forever, so old table
+    // cards, QR codes and links keep working and nobody else can take the address. Claimed in a batch with the rename.
+    match /restaurantSlugs/{s} {
+      allow get: if true;
+      allow create: if signedIn() && s.matches('[a-z0-9][a-z0-9-]{1,28}[a-z0-9]') && !(s in ['edit', 'admin'])
+        && request.resource.data.keys().hasOnly(['rid', 'at']) && request.resource.data.at == request.time
+        && request.resource.data.rid is string && ownsRestaurant(request.resource.data.rid)
+        && !exists(/databases/$(database)/documents/restaurants/$(s))
+        && getAfter(/databases/$(database)/documents/restaurants/$(request.resource.data.rid)).data.slug == s;
+      allow update, delete: if false;
     }
     match /restaurantOwners/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;

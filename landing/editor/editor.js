@@ -16,7 +16,7 @@ let user = null, page = null, imageOk = () => false, mine = () => false, open = 
 
 // Restaurant mode (?r=<slug>, from the tappy.fyi/order dashboard): the same editor for a restaurant's page,
 // saved on restaurants/{slug}. The live menu is one fixed block ('ordermenu') that can move but not be deleted.
-const R = (new URLSearchParams(location.search).get('r') || '').toLowerCase();
+let R = (new URLSearchParams(location.search).get('r') || '').toLowerCase(); // restaurant mode: becomes the restaurant's id once loaded
 let T = null, rest = null, loggedEdit = false; // tappy-order/shared.js and the restaurant, in restaurant mode
 
 const views = ['loading', 'claim', 'editor'];
@@ -878,6 +878,7 @@ async function load(slug) {
 // Restaurant mode: load restaurants/{R}. Only its owner can edit it.
 async function loadRestaurant() {
   T = await import('/tappy-order/shared.js');
+  R = await T.restaurantId(R); // ?r= may be the restaurant's address (old or current) rather than its id
   const s = await getDoc(doc(db, 'restaurants', R));
   // imprint admins may step in to fix any restaurant's page (it shows as Admin in the restaurant's History)
   const admin = s.exists() && s.data().uid !== user.uid && await getDoc(doc(db, 'admins', user.uid)).then((d) => d.exists(), () => false);
@@ -885,13 +886,13 @@ async function loadRestaurant() {
     $('loading').innerHTML = 'You can only edit your own restaurant’s page. <a href="' + T.dashUrl() + '">Back to your dashboard</a>';
     return;
   }
-  rest = { slug: R, ...s.data() };
+  rest = { ...s.data(), id: R }; if (!rest.slug) rest.slug = R;
   page = { slug: R, blocks: T.pageBlocks(rest).filter((b) => b.type === 'ordermenu' || BLOCK_TYPES[b.type]), theme: cleanTheme(T.pageTheme(rest)), published: true };
   page.blocks.forEach((b) => { if (!b.id) b.id = newId(); });
   const prefix = (LOCAL ? 'http://127.0.0.1:9199' : 'https://firebasestorage.googleapis.com') + '/v0/b/' + FIREBASE.storageBucket + '/o/' + encodeURIComponent('pages/' + user.uid + '/');
   mine = (u) => typeof u === 'string' && u.startsWith(prefix);
   imageOk = T.imageOkFor(user.uid);
-  $('page-link').href = T.restaurantUrl(R); $('page-addr').textContent = 'tappy.fyi/order/' + R;
+  $('page-link').href = T.restaurantUrl(rest.slug); $('page-addr').textContent = 'tappy.fyi/order/' + rest.slug;
   $('live').hidden = true; $('del-page').hidden = true;
   document.querySelector('#tabs [data-tab="stats"]').hidden = true;
   document.title = 'Page · ' + rest.name;
