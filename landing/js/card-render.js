@@ -17,7 +17,7 @@
     { id: 'coffee', name: 'Coffee', hex: '#5a3a22' },
   ];
   var FONTS = { modern: 'Modern', classic: 'Classic', elegant: 'Elegant', mono: 'Mono', bold: 'Bold', friendly: 'Friendly',
-    inter: 'Neutral', jakarta: 'Startup', fraunces: 'Editorial', newsreader: 'Literary', bodoni: 'Fashion', playfair: 'Luxury', caslon: 'Heritage', cinzel: 'Engraved', marcellus: 'Carved', syne: 'Creative', bricolage: 'Quirky', caveat: 'Handwritten', pinyon: 'Script' };
+    inter: 'Neutral', allo: 'Allo', jakarta: 'Startup', fraunces: 'Editorial', newsreader: 'Literary', bodoni: 'Fashion', playfair: 'Luxury', caslon: 'Heritage', cinzel: 'Engraved', marcellus: 'Carved', syne: 'Creative', bricolage: 'Quirky', caveat: 'Handwritten', pinyon: 'Script' };
   var POS = { tl: 'Top left', c: 'Centre', bl: 'Bottom left' };
   var BACKS = { imprint: 'imprint logo', logo: 'Your logo', qr: 'QR code', blank: 'Blank' };
   var pick = function (v, allowed, dflt) { return allowed.indexOf(v) >= 0 ? v : dflt; };

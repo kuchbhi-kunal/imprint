@@ -166,6 +166,7 @@ export const PAGE_FONTS = {
   friendly: { name: 'Friendly', body: '"Nunito", ' + SUISSE, face: FACE('Nunito', 'Nunito-VF.woff2', '600 800'), bodyWeight: 600, headWeight: 800 },
   // more fonts (OFL). Script fonts (handwritten, script) only style names and headings: body text stays readable.
   inter: { name: 'Neutral', body: '"Inter", ' + SUISSE, face: FACE('Inter', 'Inter-VF.woff2', '400 700') },
+  allo: { name: 'Allo', body: '"Allo", ' + SUISSE, face: FACE('Allo', 'Allo-VF.woff2', '400 800') },
   jakarta: { name: 'Startup', body: '"Plus Jakarta Sans", ' + SUISSE, face: FACE('Plus Jakarta Sans', 'PlusJakartaSans-VF.woff2', '400 800'), headWeight: 700 },
   fraunces: { name: 'Editorial', body: '"Fraunces", Georgia, serif', face: FACE('Fraunces', 'Fraunces-VF.woff2', '400 700', 105) },
   newsreader: { name: 'Literary', body: '"Newsreader", Georgia, serif', face: FACE('Newsreader', 'Newsreader-VF.woff2', '400 700', 113) },

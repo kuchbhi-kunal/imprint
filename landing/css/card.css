@@ -5,6 +5,7 @@
 @font-face { font-family: "JetBrains Mono"; src: url("/fonts/JetBrainsMono-VF.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
 @font-face { font-family: "Archivo Black"; src: url("/fonts/ArchivoBlack-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Nunito"; src: url("/fonts/Nunito-VF.woff2") format("woff2"); font-weight: 600 800; font-display: swap; }
+@font-face { font-family: "Allo"; src: url("/fonts/Allo-VF.woff2") format("woff2"); font-weight: 400 800; font-display: swap; }
 @font-face { font-family: "Inter"; src: url("/fonts/Inter-VF.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 @font-face { font-family: "Plus Jakarta Sans"; src: url("/fonts/PlusJakartaSans-VF.woff2") format("woff2"); font-weight: 400 800; font-display: swap; }
 @font-face { font-family: "Fraunces"; src: url("/fonts/Fraunces-VF.woff2") format("woff2"); font-weight: 400 700; font-display: swap; size-adjust: 105%; }
@@ -105,6 +106,9 @@
 .font-grid [data-font="friendly"] b { font-family: "Nunito", "Suisse Intl", sans-serif; font-weight: 600; }
 .card.f-friendly .name { font-weight: 800; letter-spacing: -0.02em; }
 /* more fonts (OFL): the name in the font; script fonts only for the name, so small lines stay easy to read */
+.card.f-allo .name, .card.f-allo .line2, .card.f-allo .line3,
+.font-grid [data-font="allo"] b { font-family: "Allo", "Suisse Intl", sans-serif; font-weight: 400; }
+.card.f-allo .name { font-weight: 600; letter-spacing: -0.02em; }
 .card.f-inter .name, .card.f-inter .line2, .card.f-inter .line3,
 .font-grid [data-font="inter"] b { font-family: "Inter", "Suisse Intl", sans-serif; font-weight: 400; }
 .card.f-inter .name { font-weight: 600; letter-spacing: -0.02em; }
