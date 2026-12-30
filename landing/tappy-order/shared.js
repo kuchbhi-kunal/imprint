@@ -86,20 +86,22 @@ export function orderThemeCss(theme) {
   return `:root{--bg:${bg};--text:${fg};--surface:${mix(8)};--surface-2:${mix(14)};--surface-3:${mix(22)};--secondary:${v.mute};--tertiary:color-mix(in srgb,${fg} 40%,transparent);--separator:${v.line};--acc:${v.accent};--on-acc:${v.onAccent};--rb:${rb};color-scheme:${v.light ? 'light' : 'dark'}}
 .primary,.om .add,.bar button{background:var(--acc);color:var(--on-acc);border-radius:${v.t.radius === 'pill' ? '999px' : rb}}
 .om .add,.om .qty{border-radius:${v.t.radius === 'pill' ? '17px' : rb}}
-.om .chips a.on{background:var(--acc);color:var(--on-acc)}
+.om .chips button.on{background:var(--acc);color:var(--on-acc)}
 .om .chips{background:color-mix(in srgb,${bg} 88%,transparent)}
 .bar{background:linear-gradient(color-mix(in srgb,${bg} 0%,transparent),${bg} 30%)}
 .toast{background:var(--acc);color:var(--on-acc)}
 .input:focus{border-color:color-mix(in srgb,${fg} 35%,transparent)}`;
 }
 // The menu in its spot on the page. orderable: show Add / quantity buttons (cart: dish id -> qty).
-export function menuHtml(r, { cart = {}, orderable = false } = {}) {
+// With more than one section the chips are tabs: only section `tab` is shown (the others are hidden).
+export function menuHtml(r, { cart = {}, orderable = false, tab = 0 } = {}) {
   const secs = (r.menu || []).filter((c) => c.items && c.items.length);
   if (!secs.length) return '<div class="om"><p class="muted om-empty">The menu isn’t ready yet.</p></div>';
   const okImg = imageOkFor();
   let h = '<div class="om">';
-  if (secs.length > 1) h += '<nav class="chips" id="chips">' + secs.map((c, i) => `<a href="#s-${i}"${i ? '' : ' class="on"'}>${esc(c.name)}</a>`).join('') + '</nav>';
-  h += secs.map((c, i) => `<section class="sec" id="s-${i}"><h2>${esc(c.name)}</h2><div class="group">`
+  const cur = secs.length > 1 && tab >= 0 && tab < secs.length ? tab : 0;
+  if (secs.length > 1) h += '<nav class="chips" id="chips" role="tablist">' + secs.map((c, i) => `<button type="button" role="tab" data-tab="${i}" aria-selected="${i === cur}"${i === cur ? ' class="on"' : ''}>${esc(c.name)}</button>`).join('') + '</nav>';
+  h += secs.map((c, i) => `<section class="sec" id="s-${i}"${secs.length > 1 && i !== cur ? ' hidden' : ''}><h2>${esc(c.name)}</h2><div class="group">`
     + c.items.map((it) => {
       const n = cart[it.id] || 0, off = it.available === false;
       const ctl = !orderable || off ? '' : n

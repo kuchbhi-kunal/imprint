@@ -108,11 +108,12 @@ function draw() {
     h += '</section>';
   }
   $('top').innerHTML = h;
-  $('om-slot').innerHTML = (browse ? '<p class="browse-note">To order, tap the card or scan the code on your table.</p>' : '') + menuHtml(r, { cart, orderable });
+  $('om-slot').innerHTML = (browse ? '<p class="browse-note">To order, tap the card or scan the code on your table.</p>' : '') + menuHtml(r, { cart, orderable, tab });
+  centerChip(false);
   document.body.classList.toggle('ordering', orderable);
   if (drawn) scrollTo(0, y);
   $('loading').hidden = true; $('page').hidden = false; drawn = true;
-  drawBar(); watchChips();
+  drawBar();
   saveCart();
   if ($('bill').classList.contains('open')) drawBill();
 }
@@ -122,17 +123,23 @@ function drawBar() {
   $('bar').hidden = !n || !canOrder();
   $('bar-go').innerHTML = `<span>${n} item${n > 1 ? 's' : ''}</span><b>Review order</b><span>${rupees(total)}</span>`;
 }
-let io;
-function watchChips() {
-  io?.disconnect();
-  const chips = $('chips'); if (!chips) return;
-  io = new IntersectionObserver((es) => es.forEach((e) => {
-    if (!e.isIntersecting) return;
-    chips.querySelectorAll('a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id));
-    chips.querySelector('a.on')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-  }), { rootMargin: '-40% 0px -55% 0px' });
-  document.querySelectorAll('.sec').forEach((s) => io.observe(s));
+// Section tabs: tapping a chip shows only that section. Kept across redraws (the cart redraws the menu).
+let tab = 0;
+// Scroll the chip row (only sideways) so the selected chip is in the middle.
+function centerChip(smooth) {
+  const row = $('chips'), on = row && row.querySelector('.on'); if (!on) return;
+  row.scrollTo({ left: on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'instant' });
 }
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('#chips [data-tab]'); if (!b) return;
+  tab = +b.dataset.tab;
+  document.querySelectorAll('#chips [data-tab]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
+  document.querySelectorAll('.om .sec').forEach((sec, i) => { sec.hidden = i !== tab; });
+  centerChip(true);
+  // If the chips are stuck at the top (scrolled into a long section), start the new section from its top.
+  const om = document.querySelector('.om'), top = om && om.getBoundingClientRect().top;
+  if (top < 0) window.scrollTo({ top: window.scrollY + top, behavior: 'instant' });
+});
 
 /* ---------- cart ---------- */
 function bump(id, by) {
