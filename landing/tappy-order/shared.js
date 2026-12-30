@@ -96,6 +96,7 @@ export function orderThemeCss(theme) {
 export function menuHtml(r, { cart = {}, orderable = false } = {}) {
   const secs = (r.menu || []).filter((c) => c.items && c.items.length);
   if (!secs.length) return '<div class="om"><p class="muted om-empty">The menu isn’t ready yet.</p></div>';
+  const okImg = imageOkFor();
   let h = '<div class="om">';
   if (secs.length > 1) h += '<nav class="chips" id="chips">' + secs.map((c, i) => `<a href="#s-${i}"${i ? '' : ' class="on"'}>${esc(c.name)}</a>`).join('') + '</nav>';
   h += secs.map((c, i) => `<section class="sec" id="s-${i}"><h2>${esc(c.name)}</h2><div class="group">`
@@ -104,9 +105,14 @@ export function menuHtml(r, { cart = {}, orderable = false } = {}) {
       const ctl = !orderable || off ? '' : n
         ? `<div class="qty" data-id="${it.id}"><button type="button" data-a="dec" aria-label="One less">−</button><output>${n}</output><button type="button" data-a="inc" aria-label="One more">+</button></div>`
         : `<button class="add" type="button" data-id="${it.id}" data-a="inc">Add</button>`;
-      return `<div class="dish${off ? ' off' : ''}">${foodMark(it.type) || '<i class="fm" style="visibility:hidden"></i>'}<div class="info"><b>${esc(it.name)}</b>`
+      // With a photo: details on the left; the photo on the right, with the Add button on its bottom edge.
+      const img = it.img && okImg(it.img) ? it.img : '';
+      const info = `<div class="info"><b>${esc(it.name)}</b>`
         + (it.desc ? '<small>' + esc(it.desc) + '</small>' : '')
-        + `<span class="pr">${rupees(it.price)}${off ? ' <span class="sold">· Sold out</span>' : ''}</span></div>${ctl}</div>`;
+        + `<span class="pr">${rupees(it.price)}${off ? ' <span class="sold">· Sold out</span>' : ''}</span></div>`;
+      const mark = foodMark(it.type) || '<i class="fm" style="visibility:hidden"></i>';
+      if (img) return `<div class="dish has-img${off ? ' off' : ''}">${mark}${info}<div class="pic${ctl ? '' : ' bare'}"><img src="${esc(img)}" alt="" loading="lazy" width="120" height="120">${ctl}</div></div>`;
+      return `<div class="dish${off ? ' off' : ''}">${mark}${info}${ctl}</div>`;
     }).join('') + '</div></section>').join('');
   return h + '</div>';
 }

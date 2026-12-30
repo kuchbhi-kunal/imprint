@@ -52,4 +52,14 @@
 .om .qty, .rv .qty { flex: none; align-self: center; display: inline-flex; align-items: center; background: var(--surface-2); border-radius: 17px; height: 34px; }
 .om .qty button, .rv .qty button { width: 34px; height: 34px; border: 0; background: none; color: var(--text); font-size: 20px; cursor: pointer; }
 .om .qty output, .rv .qty output { min-width: 18px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+/* a dish with a photo: details left, photo right, Add / quantity sitting on the photo's bottom edge */
+.om .dish.has-img small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.om .dish .pic { position: relative; flex: none; width: 120px; padding-bottom: 18px; align-self: flex-start; }
+.om .dish .pic.bare { padding-bottom: 0; }
+.om .dish .pic img { display: block; width: 120px; height: 120px; object-fit: cover; border-radius: 14px; background: var(--surface-2); }
+.om .dish .pic .add, .om .dish .pic .qty { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); align-self: auto; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); white-space: nowrap; }
+.om .dish .pic .add { min-width: 92px; }
+.om .dish .pic .qty { background: #fff; color: #000; }
+.om .dish .pic .qty button { color: #000; }
+@media (max-width: 380px) { .om .dish .pic, .om .dish .pic img { width: 104px; } .om .dish .pic img { height: 104px; } }
 .om-empty { text-align: center; font-size: 15px; padding: 20px 0; }

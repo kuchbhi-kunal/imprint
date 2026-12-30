@@ -136,6 +136,9 @@
     .live b { font-weight: 500; }
     .live .note { margin-top: 2px; }
     .addr-st { margin: 6px 4px 0; }
+    .i-photo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .i-photo .th { width: 64px; height: 64px; border-radius: 12px; background: var(--surface-2) center / cover no-repeat; flex: none; }
+    .item .nm .dthumb { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex: none; }
     .addr-st .use { background: none; border: 0; padding: 0; color: var(--text); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .o-h { font-size: 13px; color: var(--secondary); text-transform: uppercase; letter-spacing: 0.04em; margin: 22px 4px 10px; }
     .o-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
@@ -165,11 +168,12 @@
   </style>
   <!-- modulepreload:start -->
   <link rel="modulepreload" href="/js/spin.js" />
+  <link rel="modulepreload" href="/js/crop.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js" />
   <link rel="modulepreload" href="/js/fb.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js" />
-  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js" />
   <link rel="modulepreload" href="/js/config.js" />
   <link rel="modulepreload" href="/tappy-order/shared.js" />
   <link rel="modulepreload" href="/js/page-render.js" />
@@ -274,6 +278,7 @@
       <form id="item-form" novalidate>
         <div class="f"><label for="i-name">Name</label><input class="input" id="i-name" maxlength="80" placeholder="e.g. Masala dosa" /></div>
         <div class="f"><label for="i-desc">Description <span class="opt">(optional)</span></label><input class="input" id="i-desc" maxlength="160" placeholder="e.g. Served with sambar and chutney" /></div>
+        <div class="f"><label>Photo <span class="opt">(optional)</span></label><div class="i-photo"><div class="th" id="i-th"></div><button class="ghost sm" type="button" id="i-up">Upload</button><button class="ghost sm" type="button" id="i-rm" hidden>Remove</button><span class="err note" id="i-perr" hidden></span></div></div>
         <div class="f"><label for="i-price">Price</label><div class="price-in"><span>₹</span><input class="input" id="i-price" inputmode="decimal" maxlength="9" placeholder="0" /></div></div>
         <div class="f"><label>Type</label><div class="seg" id="i-type"></div></div>
         <div class="row tog"><span>Available</span><button class="switch" type="button" role="switch" id="i-avail" aria-checked="true" aria-label="Available"></button></div>

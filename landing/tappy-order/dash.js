@@ -2,7 +2,9 @@
 // Everything is read and written straight from the browser (Firestore is in Mumbai, so it's quick);
 // backend/firestore.rules decides who may change what.
 import { spin } from '/js/spin.js';
-import { db, auth, onUser, isMember, signIn, signUp, signInWithGoogle, signOut, resetPassword, api } from '/js/fb.js';
+import { cropPhoto } from '/js/crop.js';
+import { ref, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js';
+import { db, auth, storage, onUser, isMember, signIn, signUp, signInWithGoogle, signOut, resetPassword, api } from '/js/fb.js';
 import {
   doc, getDoc, collection, getDocs, writeBatch, updateDoc, setDoc, deleteDoc, serverTimestamp, onSnapshot, query, where,
   addDoc, orderBy, limit, Timestamp, getCountFromServer,
@@ -370,7 +372,7 @@ function drawMenu() {
         <button class="icon-btn sm" type="button" data-a="cname" aria-label="Rename section">${ICON.edit}</button>
         <button class="icon-btn sm" type="button" data-a="cdel" aria-label="Delete section">${ICON.del}</button></div>
       <div class="group">${c.items.map((it, ii) => `<div class="row item${it.available ? '' : ' off'}" data-i="${ii}" role="button" tabindex="0">
-          <div class="nm">${foodMark(it.type)}<div><b>${esc(it.name)}</b>${it.desc ? '<small>' + esc(it.desc) + '</small>' : ''}</div></div>
+          <div class="nm">${it.img ? '<img class="dthumb" src="' + esc(it.img) + '" alt="" loading="lazy">' : ''}${foodMark(it.type)}<div><b>${esc(it.name)}</b>${it.desc ? '<small>' + esc(it.desc) + '</small>' : ''}</div></div>
           <div class="pr">${it.available ? '' : '<span class="sold">Sold out · </span>'}${rupees(it.price)}</div></div>`).join('')}
         <button class="row add-row" type="button" data-a="iadd">+ Add item</button></div></div>`).join('')
     + '<button class="ghost" type="button" id="add-cat">Add a section</button>';
@@ -402,6 +404,35 @@ async function addCat() {
 
 // Add / edit one dish.
 let editing = null; // [section index, item index or -1]
+let itemImg = ''; // the dish's photo (a pages/ upload), '' for none
+const drawPhoto = () => {
+  $('i-th').style.backgroundImage = itemImg ? 'url(' + JSON.stringify(itemImg) + ')' : '';
+  $('i-up').textContent = itemImg ? 'Change' : 'Upload'; $('i-rm').hidden = !itemImg; $('i-perr').hidden = true;
+};
+// A dish photo: cropped square, shrunk to 800px, uploaded with the person's other page pictures.
+$('i-up').onclick = () => {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    const err = (t) => { $('i-perr').textContent = t; $('i-perr').hidden = false; };
+    try {
+      const bmp = await createImageBitmap(f).catch(() => null);
+      if (!bmp) return err('That file isn’t an image we can read.');
+      const a = await cropPhoto(bmp, { ratio: 1, title: 'Crop dish photo' }); if (!a) return;
+      $('i-up').disabled = true; $('i-up').textContent = 'Uploading…';
+      const s = Math.min(1, 800 / a.w), c = document.createElement('canvas'); c.width = Math.round(a.w * s); c.height = Math.round(a.h * s);
+      c.getContext('2d').drawImage(bmp, a.x, a.y, a.w, a.h, 0, 0, c.width, c.height);
+      let blob = await new Promise((ok) => c.toBlob(ok, 'image/webp', 0.85));
+      if (!blob || blob.type !== 'image/webp') blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.86));
+      const r2 = ref(storage, 'pages/' + user.uid + '/' + Date.now().toString(36) + newId() + (blob.type === 'image/webp' ? '.webp' : '.jpg'));
+      await uploadBytes(r2, blob, { contentType: blob.type, cacheControl: 'public, max-age=31536000, immutable' });
+      itemImg = await getDownloadURL(r2); drawPhoto();
+    } catch (e) { console.error(e); err('Upload failed. Please try again.'); }
+    finally { $('i-up').disabled = false; if (!itemImg) $('i-up').textContent = 'Upload'; }
+  };
+  inp.click();
+};
+$('i-rm').onclick = () => { itemImg = ''; drawPhoto(); };
 let itemType = 'veg';
 function drawType() {
   $('i-type').innerHTML = FOOD_TYPES.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === itemType}">${l}</button>`).join('');
@@ -415,6 +446,7 @@ function openItem(ci, ii) {
   $('i-name').value = it.name; $('i-desc').value = it.desc || ''; $('i-price').value = Number.isFinite(it.price) ? plain(it.price) : '';
   itemType = it.type || ''; drawType();
   $('i-avail').setAttribute('aria-checked', String(it.available !== false));
+  itemImg = it.img || ''; drawPhoto();
   $('i-del').hidden = ii < 0; $('item-msg').hidden = true;
   $('item-bg').classList.add('open'); $('i-name').focus();
 }
@@ -429,7 +461,7 @@ $('item-form').addEventListener('submit', (e) => {
   if (!Number.isFinite(price) || price < 0 || price > 10000000) return msg('Enter a price, like 180 or 149.50.');
   const [ci, ii] = editing;
   const menu = r.menu.map((c) => ({ ...c, items: c.items.slice() }));
-  const it = { id: ii >= 0 ? menu[ci].items[ii].id : newId(), name: name.slice(0, 80), desc: $('i-desc').value.trim().slice(0, 160), price, type: itemType, available: $('i-avail').getAttribute('aria-checked') === 'true' };
+  const it = { id: ii >= 0 ? menu[ci].items[ii].id : newId(), name: name.slice(0, 80), desc: $('i-desc').value.trim().slice(0, 160), price, type: itemType, available: $('i-avail').getAttribute('aria-checked') === 'true', ...(itemImg ? { img: itemImg } : {}) };
   const was = ii >= 0 ? menu[ci].items[ii] : null;
   if (ii >= 0) menu[ci].items[ii] = it; else menu[ci].items.push(it);
   save({ menu }); closeItem(); drawMenu();

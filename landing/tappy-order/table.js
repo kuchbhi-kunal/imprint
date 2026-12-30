@@ -95,8 +95,8 @@ function draw() {
   const named = pageBlocks(r).some((b) => b.type === 'profile' && b.name);
   let h = named ? '' : `<div class="tp-head"><h1>${esc(r.name)}</h1></div>`; // their own profile block replaces the plain name
   if (!browse) h += `<span class="tbl-tag">${esc(t.name)}</span>`;
-  if (!browse && !r.open) h += '<p class="banner">Ordering is paused right now. Please ask a member of staff.</p>';
-  else if (live && live.billAt) h += '<p class="banner">You’ve asked for the bill. Need something else? Please ask a member of staff.</p>';
+  if (!browse && !r.open) h += '<p class="notice">Ordering is paused right now. Please ask a member of staff.</p>';
+  else if (live && live.billAt) h += '<p class="notice">You’ve asked for the bill. Need something else? Please ask a member of staff.</p>';
   if (live && mine.length) {
     h += '<section class="mine"><h2>Orders at this table</h2><div class="group">' + mine.map((o) => {
       const ls = o.lines || (o.items || []).map((i) => ({ name: dish(i.id)?.name || 'Item', qty: i.qty, price: dish(i.id)?.price || 0 }));
