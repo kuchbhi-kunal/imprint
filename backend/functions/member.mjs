@@ -42,6 +42,18 @@ const randomCode = () => {
     if (/[a-z]/.test(c) && /\d/.test(c)) return c;
   }
 };
+// Makes n new, unused card IDs for a program.
+async function makeCards(ref, n) {
+  const made = [];
+  for (let tries = 0; made.length < n && tries < n * 5; tries++) {
+    const code = randomCode(), cRef = ref.collection('cards').doc(code);
+    try { await cRef.create({ status: 'new', member: null, createdAt: now() }); made.push(code); }
+    catch (e) { if (e.code !== 6 && !/already exists/i.test(e.message)) throw e; } // taken: try another
+  }
+  return made;
+}
+// Every new program starts with this many free cards.
+const FREE_CARDS = 10;
 
 // Phone numbers are kept as +<country><number>. A plain 10-digit number is Indian.
 export function normPhone(v) {
@@ -143,13 +155,7 @@ const ACTIONS = {
   async cards(club, b) {
     const n = int(b.n);
     if (!(n >= 1 && n <= 200)) throw oops('Make between 1 and 200 cards at a time.');
-    const made = [];
-    for (let tries = 0; made.length < n && tries < n * 5; tries++) {
-      const code = randomCode(), cRef = club.ref.collection('cards').doc(code);
-      try { await cRef.create({ status: 'new', member: null, createdAt: now() }); made.push(code); }
-      catch (e) { if (e.code !== 6 && !/already exists/i.test(e.message)) throw e; } // taken: try another
-    }
-    return json(200, { codes: made });
+    return json(200, { codes: await makeCards(club.ref, n) });
   },
 
   // Gives a new card to a customer.
@@ -296,6 +302,7 @@ async function adminAction(b) {
         tx.set(db().collection('clubOwners').doc(u.uid), { cid: slug });
       });
     } catch (e) { if (made) await auth().deleteUser(u.uid).catch(() => {}); throw e; }
+    await makeCards(ref, FREE_CARDS);
     return json(200, { club: slug, username, existing: !made });
   }
   const cid = clip(b.club, 30).toLowerCase();

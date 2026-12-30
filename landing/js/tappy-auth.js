@@ -94,10 +94,8 @@ function draw(product) {
       </div>
       <input class="input" name="name" placeholder="Your name" autocomplete="name" maxlength="80" />
       <input class="input" name="business" placeholder="Restaurant or café name" autocomplete="organization" maxlength="100" />
-      <div class="two">
-        <input class="input" name="city" placeholder="City" autocomplete="address-level2" maxlength="60" />
-        <input class="input" name="phone" type="tel" placeholder="Phone" inputmode="tel" autocomplete="tel" maxlength="20" />
-      </div>
+      <input class="input" name="phone" type="tel" placeholder="Phone number" inputmode="tel" autocomplete="tel" maxlength="20" />
+      <input class="input" name="city" placeholder="City" autocomplete="address-level2" maxlength="60" />
       <input class="input" name="email" type="email" placeholder="Email (optional)" autocomplete="email" maxlength="120" />
       <textarea class="input" name="message" placeholder="Anything else? (optional)" maxlength="1000"></textarea>
       <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
