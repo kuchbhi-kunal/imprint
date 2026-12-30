@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Membership · tappy</title>
+  <meta name="description" content="Membership cards for restaurants and cafés: points on every bill, prepaid balance and top-up offers, on a tap card." />
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/favicon-96.png" sizes="96x96" type="image/png" />
+  <link rel="preload" href="/fonts/SuisseIntl-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/SuisseIntl-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/tappy-order/order.css" />
+  <link rel="stylesheet" href="/tappy-member/member.css" />
+  <!-- modulepreload:start -->
+  <link rel="modulepreload" href="/js/spin.js" />
+  <link rel="modulepreload" href="/js/fb.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js" />
+  <link rel="modulepreload" href="/js/config.js" />
+  <link rel="modulepreload" href="/js/tappy-auth.js" />
+  <link rel="modulepreload" href="/js/tappy-leads.js" />
+  <link rel="modulepreload" href="/tappy-order/shared.js" />
+  <link rel="modulepreload" href="/js/page-render.js" />
+  <link rel="modulepreload" href="/tappy-member/shared.js" />
+  <!-- modulepreload:end -->
+</head>
+<body>
+  <nav class="top">
+    <div class="wrap">
+      <a class="brand" href="https://imprint.3ambuilds.com/"><svg viewBox="330 280 362 462" fill="none" stroke="currentColor" stroke-width="32" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M513 298H412Q348 298 348 362V650"/><path d="M612 298Q675 306 675 368V660Q675 725 610 725H486Q420 725 420 660V572"/><path d="M420 452V428Q420 380 466 380H566Q602 380 602 418V600Q602 642 560 642H526Q494 642 494 612V510"/><rect x="456" y="478" width="70" height="56" rx="9" fill="currentColor" stroke="none"/></svg>imprint</a>
+      <div class="nav-right"><button class="ghost sm" type="button" id="signout" hidden>Sign out</button></div>
+    </div>
+  </nav>
+
+  <div class="as-admin" id="as-admin" hidden><span><b>Admin</b> · You’re working in <b id="as-name"></b>. Nothing you do here is shown to them as yours.</span><a class="ghost sm" id="as-back">All programs</a></div>
+  <main class="wrap">
+    <p class="muted" id="loading" style="text-align:center;padding:60px 0"><span class="loader" role="status" aria-label="Loading"></span></p>
+
+    <!-- tappy.fyi/member/admin: imprint admins only -->
+    <section id="admin" hidden>
+      <p class="eyebrow">tappy member admin</p>
+      <div class="head-acts" style="margin:6px 0 0"><h1>Membership programs</h1><button class="primary" type="button" id="new-c" style="width:auto;padding:0 22px;flex:none">Add program</button></div>
+      <div class="h-sum a-sum" id="admin-sum"></div>
+      <div id="admin-list"></div>
+      <h2 class="set-h">Requests from the website</h2>
+      <div id="leads"></div>
+    </section>
+    <section class="auth" id="denied" hidden>
+      <h1 style="text-align:center">Not available</h1>
+      <p class="muted" style="text-align:center;margin-top:10px">This account can’t open that page. <a href="/member" style="color:inherit">Go to your dashboard</a></p>
+    </section>
+
+    <section id="auth" hidden></section>
+
+    <section class="auth" id="claim" hidden>
+      <p class="eyebrow" style="text-align:center">Membership</p>
+      <h1 style="margin-top:6px">No membership program here yet</h1>
+      <p class="muted">This login isn’t linked to a membership program. Sign in with the username imprint gave you, or ask us to set one up.</p>
+      <button class="primary" type="button" id="claim-lead">Fill in the form</button>
+    </section>
+
+    <!-- the dashboard -->
+    <section id="dash" hidden>
+      <div class="dash-head"><div><p class="eyebrow">Membership</p><h1 id="c-name"></h1><p class="muted" id="c-sub" style="margin-top:6px"></p></div></div>
+      <div class="seg tabs" id="tabs">
+        <button type="button" data-tab="counter" aria-pressed="true">Counter</button>
+        <button type="button" data-tab="members" aria-pressed="false">Members</button>
+        <button type="button" data-tab="cards" aria-pressed="false">Cards</button>
+        <button type="button" data-tab="page" aria-pressed="false">Page</button>
+        <button type="button" data-tab="settings" aria-pressed="false">Settings</button>
+      </div>
+
+      <section data-pane="counter" id="p-counter">
+        <form class="find" id="find-form" novalidate>
+          <input class="input" id="find-in" placeholder="Card ID or phone number" autocapitalize="none" spellcheck="false" maxlength="20" aria-label="Card ID or phone number" />
+          <button class="primary" type="submit" id="find-go">Find</button>
+          <button class="ghost" type="button" id="tap-go" hidden>Tap card</button>
+        </form>
+        <p class="note" id="tap-note" hidden></p>
+        <div id="found"></div>
+      </section>
+      <section data-pane="members" id="p-members" hidden>
+        <input class="input" id="m-q" type="search" placeholder="Search by name, phone or card" aria-label="Search members" style="max-width:420px;margin-bottom:16px" />
+        <div class="h-sum" id="m-sum"></div>
+        <div id="m-list"></div>
+      </section>
+      <section data-pane="cards" id="p-cards" hidden></section>
+      <section data-pane="page" id="p-page" hidden>
+        <div class="pg-pane">
+          <div class="pg-text">
+            <h2>Card page</h2>
+            <p class="muted">What customers see when they tap their card. Add photos, links, your menu, location, opening hours and more, and choose colours, fonts and button styles. Their name and their points are always on it; you can move them and change how they look.</p>
+            <div class="pg-acts"><a class="primary" id="pg-edit">Edit page and design</a><a class="ghost" id="pg-view" target="_blank" rel="noopener">View sample</a></div>
+            <p class="note">The sample shows a made-up member, so you can see the page without a card.</p>
+          </div>
+          <div class="pg-phone"><iframe id="pg-frame" title="Card page" tabindex="-1" loading="lazy"></iframe></div>
+        </div>
+      </section>
+      <section data-pane="settings" id="p-settings" hidden></section>
+    </section>
+  </main>
+
+  <!-- add points / top up / use points: one sheet, filled in by dash.js -->
+  <div class="sheet-bg" id="act-bg" role="dialog" aria-modal="true" aria-labelledby="act-title"><div class="sheet" id="act"></div></div>
+
+  <!-- admin: add a program -->
+  <div class="sheet-bg" id="new-bg" role="dialog" aria-modal="true" aria-labelledby="new-title">
+    <div class="sheet">
+      <h3 id="new-title">Add a membership program</h3>
+      <form id="new-form" novalidate>
+        <div class="f"><label for="n-name">Restaurant or café name</label><input class="input" id="n-name" maxlength="80" autocomplete="off" /></div>
+        <div class="f"><label for="n-slug">Address</label><div class="addr-in"><span>tappy.fyi/member/</span><input class="input" id="n-slug" maxlength="30" autocapitalize="none" spellcheck="false" /></div><p class="note addr-st" id="n-st" aria-live="polite" hidden></p></div>
+        <div class="f"><label for="n-user">Owner’s username</label><input class="input" id="n-user" maxlength="30" autocapitalize="none" spellcheck="false" autocomplete="off" />
+          <p class="note">If they already sign in to tappy order with this username, the same login opens this too, and the password stays as it is.</p></div>
+        <div class="f"><label for="n-pw">Password</label><div class="pw-row"><input class="input" id="n-pw" maxlength="100" autocomplete="off" spellcheck="false" /><button class="ghost" type="button" id="n-gen">New</button></div></div>
+        <p class="err" id="new-msg" role="alert" hidden></p>
+        <div class="acts"><button class="ghost" type="button" id="new-no">Cancel</button><button class="primary" type="submit" id="new-go">Add</button></div>
+      </form>
+    </div>
+  </div>
+  <!-- admin: new password -->
+  <div class="sheet-bg" id="pw-bg" role="dialog" aria-modal="true" aria-labelledby="pw-title">
+    <div class="sheet">
+      <h3 id="pw-title">New password</h3>
+      <form id="pw-form" novalidate>
+        <p class="muted" id="pw-who" style="margin-bottom:4px"></p>
+        <div class="pw-row"><input class="input" id="pw-in" maxlength="100" autocomplete="off" spellcheck="false" aria-label="New password" /><button class="ghost" type="button" id="pw-gen">New</button></div>
+        <p class="note">They’re signed out everywhere and sign in again with this password. It also changes their tappy order password if they use the same username.</p>
+        <p class="err" id="pw-msg" role="alert" hidden></p>
+        <div class="acts"><button class="ghost" type="button" id="pw-no">Cancel</button><button class="primary" type="submit" id="pw-go">Set password</button></div>
+      </form>
+    </div>
+  </div>
+  <div class="sheet-bg" id="cred-bg" role="dialog" aria-modal="true" aria-labelledby="cred-title">
+    <div class="sheet">
+      <h3 id="cred-title">Send these to the owner</h3>
+      <div class="cred" id="cred-box"></div>
+      <p class="note" style="margin-top:10px" id="cred-note">This password isn’t shown again. If it’s lost, set a new one.</p>
+      <div class="acts"><button class="ghost" type="button" id="cred-copy">Copy</button><button class="primary" type="button" id="cred-ok">Done</button></div>
+    </div>
+  </div>
+  <div class="sheet-bg" id="name-bg" role="dialog" aria-modal="true" aria-labelledby="name-title">
+    <div class="sheet">
+      <h3 id="name-title"></h3>
+      <form id="name-form" novalidate><input class="input" id="name-in" maxlength="60" autocomplete="off" spellcheck="false" />
+        <div class="acts"><button class="ghost" type="button" id="name-no">Cancel</button><button class="primary" type="submit" id="name-ok">Save</button></div></form>
+    </div>
+  </div>
+  <div class="sheet-bg" id="ask" role="dialog" aria-modal="true" aria-labelledby="ask-title">
+    <div class="sheet ask">
+      <h3 id="ask-title"></h3>
+      <p class="muted" id="ask-text"></p>
+      <div class="ask-actions"><button class="primary" type="button" id="ask-ok">OK</button><button class="ghost" type="button" id="ask-no">Cancel</button></div>
+    </div>
+  </div>
+  <script type="module" src="/tappy-member/dash.js"></script>
+</body>
+</html>

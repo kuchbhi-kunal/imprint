@@ -45,6 +45,7 @@
     .pw-row .input { flex: 1; font-family: ui-monospace, Menlo, monospace; }
     .pw-row .ghost { height: auto; flex: none; }
     .cred { background: var(--surface-2); border-radius: 12px; padding: 14px 16px; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 15px; }
+    .mono { font-family: ui-monospace, Menlo, monospace; }
     .cred span { color: var(--secondary); }
     .cred b { font-family: ui-monospace, Menlo, monospace; font-weight: 500; overflow-wrap: anywhere; }
     @media (max-width: 640px) { .a-row { flex-wrap: wrap; } .a-acts { width: 100%; } .a-acts > * { flex: 1; } }
@@ -175,6 +176,8 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js" />
   <link rel="modulepreload" href="/js/config.js" />
+  <link rel="modulepreload" href="/js/tappy-auth.js" />
+  <link rel="modulepreload" href="/js/tappy-leads.js" />
   <link rel="modulepreload" href="/tappy-order/shared.js" />
   <link rel="modulepreload" href="/js/page-render.js" />
   <!-- modulepreload:end -->
@@ -187,7 +190,7 @@
     </div>
   </nav>
 
-  <div class="as-admin" id="as-admin" hidden><span><b>Admin</b> · You’re working in <b id="as-name"></b>. Your changes show as Admin in its History.</span><a class="ghost sm" id="as-back">All restaurants</a></div>
+  <div class="as-admin" id="as-admin" hidden><span><b>Admin</b> · You’re working in <b id="as-name"></b>. Nothing you do here shows in its History.</span><a class="ghost sm" id="as-back">All restaurants</a></div>
   <main class="wrap">
     <p class="muted" id="loading" style="text-align:center;padding:60px 0"><span class="loader" role="status" aria-label="Loading"></span></p>
 
@@ -198,6 +201,8 @@
       <div class="h-sum a-sum" id="admin-sum"></div>
       <input class="input" id="admin-q" type="search" placeholder="Search by name, address or email" aria-label="Search restaurants" style="max-width:420px;margin-bottom:16px" />
       <div id="admin-list"></div>
+      <h2 class="set-h">Requests from the website</h2>
+      <div id="leads"></div>
     </section>
     <section class="auth" id="denied" hidden>
       <h1 style="text-align:center">Not available</h1>
@@ -205,38 +210,14 @@
     </section>
 
     <!-- signed out -->
-    <section class="auth" id="auth" hidden>
-      <p class="eyebrow" style="text-align:center">Table ordering</p>
-      <h1 id="auth-title" style="margin-top:6px">Sign in</h1>
-      <p class="muted">Customers tap the card on their table, see your menu and order. Orders arrive here.</p>
-      <div class="seg" id="auth-tabs">
-        <button type="button" data-tab="in" aria-pressed="true">Sign in</button>
-        <button type="button" data-tab="up" aria-pressed="false">Create account</button>
-      </div>
-      <form id="auth-form" novalidate>
-        <input class="input" name="name" placeholder="Your name" autocomplete="name" maxlength="80" hidden />
-        <input class="input" name="email" type="text" placeholder="Email or username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" />
-        <div class="phone-in" id="phone-row" hidden><span>+91</span><input class="input" name="phone" type="tel" placeholder="Mobile number" inputmode="numeric" autocomplete="tel-national" maxlength="14" /></div>
-        <input class="input" name="password" type="password" placeholder="Password" autocomplete="current-password" maxlength="100" />
-        <p class="err" id="auth-msg" role="alert" hidden></p>
-        <button class="primary" type="submit" id="auth-go">Sign in</button>
-        <button class="forgot" type="button" id="forgot">Forgot password?</button>
-      </form>
-      <div class="or">or</div>
-      <button class="primary google" type="button" id="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continue with Google</button>
-    </section>
+    <section id="auth" hidden></section>
 
-    <!-- signed in, no restaurant yet -->
+    <!-- signed in, but this login has no restaurant -->
     <section class="auth" id="claim" hidden>
       <p class="eyebrow" style="text-align:center">Table ordering</p>
-      <h1 style="margin-top:6px">Set up your restaurant</h1>
-      <p class="muted">You can change the name later. The address goes on your table cards, so pick it carefully.</p>
-      <form id="claim-form" novalidate>
-        <div class="f"><label for="c-name">Restaurant or café name</label><input class="input" id="c-name" maxlength="80" placeholder="e.g. Blue Door Café" autocomplete="organization" /></div>
-        <div class="f"><label for="c-slug">Address</label><div class="addr-in"><span>tappy.fyi/order/</span><input class="input" id="c-slug" maxlength="30" placeholder="blue-door" autocapitalize="none" spellcheck="false" /></div><p class="note addr-st" id="c-st" aria-live="polite" hidden></p></div>
-        <p class="err" id="claim-msg" role="alert" hidden></p>
-        <button class="primary" type="submit" id="claim-go">Create</button>
-      </form>
+      <h1 style="margin-top:6px">No restaurant here yet</h1>
+      <p class="muted">This login isn’t linked to a restaurant. Sign in with the username imprint gave you, or ask us to set one up.</p>
+      <button class="primary" type="button" id="claim-lead">Fill in the form</button>
     </section>
 
     <!-- the dashboard -->

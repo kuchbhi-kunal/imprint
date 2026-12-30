@@ -23,9 +23,7 @@ export default async (req) => {
   if (body.action === 'delete') return remove(body);
   const password = String(body.password || '');
   if (password.length < 8 || password.length > 100) return fail(400, 'Use a password of 8 to 100 characters.');
-  // A line in the restaurant's History, shown as Admin (the uid isn't the owner's).
-  const log = (slug, text) => db().collection('restaurants').doc(slug).collection('logs')
-    .add({ at: FieldValue.serverTimestamp(), kind: 'admin', text, table: '', uid: user.uid });
+  // Nothing an admin does here goes in the restaurant's History: restaurants never see admin activity.
 
   if (body.action === 'create') {
     const name = String(body.name || '').trim().slice(0, 80);
@@ -52,7 +50,6 @@ export default async (req) => {
       await auth().deleteUser(u.uid).catch(() => {}); // don't leave a login with no restaurant
       return fail(400, e.message === 'taken' ? 'tappy.fyi/order/' + slug + ' was just taken. Try another address.' : 'Couldn’t create it. Please try again.');
     }
-    await log(slug, `Restaurant set up by imprint admin, with the username ${username}`).catch(() => {});
     return json(200, { slug, username });
   }
 
@@ -66,7 +63,6 @@ export default async (req) => {
     if (!owner.email?.endsWith('@' + OWNER_DOMAIN)) return fail(400, 'This owner signs in with their own email. They can use “Forgot password?” on the sign-in page.');
     await auth().updateUser(owner.uid, { password });
     await auth().revokeRefreshTokens(owner.uid).catch(() => {}); // signs them out everywhere
-    await log(slug, 'Set a new password for the owner’s login').catch(() => {});
     return json(200, { ok: true });
   }
   return fail(400, 'Unknown action');

@@ -132,8 +132,8 @@ export async function signIn(email, password) {
   if (!validEmail(email)) throw new Error('Enter a valid email address.');
   // Dashboard member logins (usernames) only work on /admin, not on the shop.
   if (/@members\.3ambuilds\.com$/i.test(String(email).trim()) && !location.pathname.startsWith('/admin')) throw authError({ code: 'auth/invalid-credential' });
-  // Restaurant owner logins the admin made (tappy.fyi/order/admin) only work on the tappy dashboard.
-  if (/@owners\.tappy\.fyi$/i.test(String(email).trim()) && !/^\/(order|tappy-order)(\/|$)/.test(location.pathname)) throw authError({ code: 'auth/invalid-credential' });
+  // Restaurant owner logins the admin made (tappy.fyi/order/admin) only work on the tappy dashboards (order and member).
+  if (/@owners\.tappy\.fyi$/i.test(String(email).trim()) && !/^\/(order|tappy-order|member|tappy-member)(\/|$)/.test(location.pathname)) throw authError({ code: 'auth/invalid-credential' });
   await ready;
   const guest = await guestTokenNow();
   try {

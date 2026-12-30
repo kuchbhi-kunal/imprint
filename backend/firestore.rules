@@ -248,6 +248,43 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/restaurants/$(request.resource.data.rid)).data.slug == s;
       allow update, delete: if false;
     }
+    // tappy member (tappy.fyi/member): membership cards. Every write goes through functions/member.mjs, so points and
+    // balances can only change on the server. Owners read their own program; imprint admins read every program.
+    // The customer's card page reads nothing here directly (functions/member-card.mjs checks the phone number).
+    function ownsClub(cid) {
+      return signedIn() && (get(/databases/$(database)/documents/clubs/$(cid)).data.uid == request.auth.uid || isAdmin());
+    }
+    match /clubs/{cid} {
+      allow read: if ownsClub(cid);
+      // The only browser write: the card page's blocks and design, from the page editor (membership mode).
+      allow update: if ownsClub(cid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['page', 'updatedAt'])
+        && request.resource.data.page is map && request.resource.data.page.keys().hasOnly(['blocks', 'theme'])
+        && request.resource.data.page.blocks is list && request.resource.data.page.blocks.size() <= 42
+        && request.resource.data.page.theme is map
+        && request.resource.data.updatedAt == request.time;
+      allow create, delete: if false;
+      match /{sub=**} {
+        allow read: if ownsClub(cid);
+        allow write: if false;
+      }
+    }
+    match /clubSlugs/{s} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+    match /clubOwners/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    // "Want this for your restaurant?" requests (functions/lead.mjs). Admins read them and mark them done.
+    match /leads/{id} {
+      allow read: if isAdmin();
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      allow create, delete: if false;
+    }
     match /restaurantOwners/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
       allow create: if memberUser() && request.auth.uid == uid

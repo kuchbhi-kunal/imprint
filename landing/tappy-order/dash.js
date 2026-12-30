@@ -4,7 +4,9 @@
 import { spin } from '/js/spin.js';
 import { cropPhoto } from '/js/crop.js';
 import { ref, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js';
-import { db, auth, storage, onUser, isMember, signIn, signUp, signInWithGoogle, signOut, resetPassword, api } from '/js/fb.js';
+import { db, auth, storage, onUser, isMember, signOut, api } from '/js/fb.js';
+import { mountSignIn, openLead } from '/js/tappy-auth.js';
+import { drawLeads } from '/js/tappy-leads.js';
 import {
   doc, getDoc, collection, getDocs, writeBatch, updateDoc, setDoc, deleteDoc, serverTimestamp, onSnapshot, query, where,
   addDoc, orderBy, limit, Timestamp, getCountFromServer,
@@ -13,7 +15,7 @@ import { $, esc, SLUG_RE, slugify, toPaise, rupees, plain, randomCode, newId, OR
 
 let user = null, r = null; // the signed-in person and their restaurant (restaurants/{r.id}; its address is r.slug)
 // tappy.fyi/order/admin (locally ?admin=1): imprint admins see every restaurant. ?r=<slug>: open that restaurant's
-// dashboard. Owners can only open their own; admins can open any, to fix things (their changes show as Admin in History).
+// dashboard. Owners can only open their own; admins can open any, to fix things. Nothing an admin does shows in the restaurant's History.
 const Q = new URLSearchParams(location.search);
 const ADMIN_PAGE = /^\/order\/admin\/?$/.test(location.pathname) || Q.get('admin') === '1';
 const AS = (Q.get('r') || '').toLowerCase();
@@ -40,11 +42,11 @@ onUser(async (u) => {
   if (!user) { show('auth'); return; }
   try {
     if (ADMIN_PAGE || AS) amAdmin = await getDoc(doc(db, 'admins', user.uid)).then((d) => d.exists(), () => false);
-    if (ADMIN_PAGE) { if (!amAdmin) return show('denied'); show('admin'); return drawAdmin(); }
+    if (ADMIN_PAGE) { if (!amAdmin) return show('denied'); show('admin'); drawLeads($('leads')); return drawAdmin(); }
     let rid = AS && await restaurantId(AS); // ?r= may be an old or new address, or the id
     if (!rid) {
       const own = await getDoc(doc(db, 'restaurantOwners', user.uid));
-      if (!own.exists()) { show('claim'); $('c-name').focus(); return; }
+      if (!own.exists()) return show('claim');
       rid = own.data().slug; // the restaurant's id (its first address)
     }
     const snap = await getDoc(doc(db, 'restaurants', rid));
@@ -59,48 +61,14 @@ onUser(async (u) => {
     drawDash();
     show('dash');
     listen();
-  } catch (e) { console.error(e); show('auth'); authMsg('Couldn’t load your restaurant. Please refresh.'); }
+  } catch (e) { console.error(e); show('claim'); $('claim').querySelector('h1').textContent = 'Couldn’t load your restaurant'; $('claim').querySelector('.muted').textContent = 'Check your connection and refresh the page.'; }
 });
 
-/* ---------- sign in ---------- */
-let tab = 'in', busy = false;
-const authMsg = (t, ok) => { const m = $('auth-msg'); m.textContent = t || ''; m.className = ok ? 'ok note' : 'err'; m.hidden = !t; };
-function setTab(t) {
-  tab = t;
-  document.querySelectorAll('#auth-tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === t)));
-  const f = $('auth-form');
-  f.elements.name.hidden = t !== 'up'; $('phone-row').hidden = t !== 'up';
-  f.elements.password.autocomplete = t === 'up' ? 'new-password' : 'current-password';
-  f.elements.password.placeholder = t === 'up' ? 'Password (8+ characters)' : 'Password';
-  $('auth-go').textContent = $('auth-title').textContent = t === 'up' ? 'Create account' : 'Sign in';
-  $('forgot').hidden = t === 'up'; authMsg('');
-  f.elements.email.placeholder = t === 'up' ? 'Email' : 'Email or username';
-}
-$('auth-tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setTab(b.dataset.tab); });
-const afterSignIn = () => { busy = false; location.reload(); }; // simplest way to land on the right screen
-$('auth-form').addEventListener('submit', async (e) => {
-  e.preventDefault(); authMsg('');
-  const f = e.target; busy = true;
-  await spin($('auth-go'), async () => {
-    try {
-      if (tab === 'up') await signUp(f.elements.name.value, f.elements.email.value, f.elements.phone.value, f.elements.password.value);
-      else await signIn(loginEmail(f.elements.email.value), f.elements.password.value); // a username, or an email
-      afterSignIn();
-    } catch (err) { busy = false; authMsg(f.elements.email.value.includes('@') ? err.message : err.message.replace('email and password', 'username and password')); }
-  });
-});
-$('google').addEventListener('click', async () => {
-  authMsg(''); busy = true;
-  await spin($('google'), async () => { try { await signInWithGoogle(); afterSignIn(); } catch (err) { busy = false; authMsg(err.message); } });
-});
-$('forgot').addEventListener('click', async () => {
-  const email = $('auth-form').elements.email.value; authMsg('');
-  if (email.trim() && !email.includes('@')) return authMsg('Usernames are set up by imprint. Ask them for a new password.');
-  await spin($('forgot'), async () => {
-    try { await resetPassword(email); authMsg('If ' + email.trim() + ' has an account, a reset link is on its way.', true); }
-    catch (err) { authMsg(err.message); }
-  });
-});
+/* ---------- sign in ----------
+   Username and password only (imprint sets up each restaurant's login); Google only on the admin page. */
+let busy = false;
+mountSignIn($('auth'), { product: 'order', eyebrow: 'Table ordering', admin: ADMIN_PAGE, onStart: () => { busy = true; }, onFail: () => { busy = false; } });
+$('claim-lead').addEventListener('click', () => openLead('order'));
 $('signout').addEventListener('click', () => spin($('signout'), async () => { await signOut(); location.reload(); }));
 
 /* ---------- live address check ----------
@@ -130,31 +98,11 @@ function addrCheck(nameIn, slugIn, out, rid) {
   return { reset: () => { touched = false; seq++; clearTimeout(t); say(''); }, busy: () => out.textContent === 'Checking…' };
 }
 
-/* ---------- set up the restaurant ---------- */
-const claimCheck = addrCheck($('c-name'), $('c-slug'), $('c-st'));
-const claimMsg = (t) => { $('claim-msg').textContent = t || ''; $('claim-msg').hidden = !t; };
-$('claim-form').addEventListener('submit', async (e) => {
-  e.preventDefault(); claimMsg('');
-  const name = $('c-name').value.trim(), slug = $('c-slug').value.trim();
-  if (!name) return claimMsg('Enter your restaurant’s name.');
-  if (!SLUG_RE.test(slug)) return claimMsg('The address needs 3 to 30 letters, numbers or dashes, and can’t start or end with a dash.');
-  if (slug === 'edit' || slug === 'admin') return claimMsg('That address is taken. Try another.');
-  await spin($('claim-go'), async () => {
-    try {
-      if (await addressOwner(slug)) return claimMsg(ORDER_HOST + slug + ' is taken. Try another address.');
-      const b = writeBatch(db);
-      b.set(doc(db, 'restaurants', slug), { uid: user.uid, slug, name, email: user.email || '', open: false, menu: [], charges: [], gstin: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-      b.set(doc(db, 'restaurantOwners', user.uid), { slug });
-      await b.commit();
-      location.reload();
-    } catch (err) { console.error(err); claimMsg('Couldn’t create it. The address may have just been taken, or you already have a restaurant. Please try again.'); }
-  });
-});
-
 /* ---------- history log ---------- */
 // One line in the restaurant's history (restaurants/{slug}/logs). Staff actions only: what customers did is read
 // from their orders. Never blocks the action itself.
 function log(kind, text, table = '') {
+  if (asAdmin) return; // restaurants never see admin activity
   addDoc(collection(db, 'restaurants', r.id, 'logs'), { at: serverTimestamp(), kind, text: String(text).slice(0, 300), table: String(table).slice(0, 40), uid: user.uid })
     .catch((e) => console.error('log', e));
 }
@@ -182,7 +130,7 @@ function save(fields) {
 /* ---------- history ---------- */
 // One day at a time: what customers did (from bills and orders) and what staff did (from the log), newest first.
 let histDay = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })(), histTable = '', histData = null;
-const WHO = { customer: 'Customer', staff: 'Staff', admin: 'Admin', auto: 'Automatic' };
+const WHO = { customer: 'Customer', staff: 'Staff', auto: 'Automatic' };
 const hm = (t) => new Date(ms(t)).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 async function loadHistory() {
   const day = histDay, start = Timestamp.fromDate(day), end = Timestamp.fromDate(new Date(day.getTime() + 864e5));
@@ -207,7 +155,8 @@ async function loadHistory() {
   });
   ls.docs.forEach((d) => {
     const l = d.data();
-    ev.push({ at: l.at, table: l.table, who: l.uid !== r.uid ? 'admin' : l.kind === 'clear' && /automatically/.test(l.text) ? 'auto' : 'staff', text: l.text });
+    if (l.uid !== r.uid || l.kind === 'admin') return; // admin activity never shows
+    ev.push({ at: l.at, table: l.table, who: l.kind === 'clear' && /automatically/.test(l.text) ? 'auto' : 'staff', text: l.text });
   });
   ev.sort((a, b) => ms(b.at) - ms(a.at) || (b.seq || 0) - (a.seq || 0));
   if (day === histDay) histData = { ev, sum };
@@ -226,7 +175,7 @@ function drawHistory() {
     + `<div class="h-sum"><div><b>${sum.bills}</b><span>bill${sum.bills === 1 ? '' : 's'} paid</span></div><div><b>${rupees(sum.total)}</b><span>billed</span></div><div><b>${sum.orders}</b><span>order${sum.orders === 1 ? '' : 's'}</span></div><div><b>${sum.cancelled}</b><span>cancelled</span></div></div>`
     + (shown.length ? '<div class="group h-list">' + shown.map((e) => `<div class="ev"><span class="ev-t">${hm(e.at)}</span><div class="ev-b"><div class="ev-h">${e.table ? '<b>' + esc(e.table) + '</b>' : '<b class="muted">Restaurant</b>'}<span class="who ${e.who}">${WHO[e.who]}</span></div><p>${esc(e.text)}</p></div></div>`).join('') + '</div>'
       : '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0">Nothing happened ' + (label === 'Today' ? 'yet today' : 'on this day') + '.</p></div>')
-    + '<p class="note" style="margin:12px 4px 0">Bills are listed on the day they were opened. Changes made by imprint support show as Admin.</p>';
+    + '<p class="note" style="margin:12px 4px 0">Bills are listed on the day they were opened.</p>';
   fillTableFilter(ev);
 }
 function fillTableFilter(ev) {
@@ -261,7 +210,7 @@ async function drawAdmin() {
       const rows = list.filter((x) => !f || [x.name, x.slug, x.email].some((v) => (v || '').toLowerCase().includes(f)));
       box.innerHTML = rows.length ? '<div class="group">' + rows.map((x) => `<div class="row a-row">
           <div class="nm"><b>${esc(x.name)} <span class="st-pill${x.open ? ' served' : ''}">${x.open ? 'Taking orders' : 'Closed'}</span></b>
-            <small>${esc(ORDER_HOST + x.slug)} · ${usernameOf(x.email) ? 'username <b class="mono">' + esc(usernameOf(x.email)) + '</b>' : esc(x.email || 'owner email not known yet')} · since ${new Date(ms(x.createdAt)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</small>
+            <small>${esc(ORDER_HOST + x.slug)} · ${usernameOf(x.email) ? 'username <span class="mono">' + esc(usernameOf(x.email)) + '</span>' : esc(x.email || 'owner email not known yet')} · since ${new Date(ms(x.createdAt)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</small>
             <small>${x.nDishes} dish${x.nDishes === 1 ? '' : 'es'} · ${x.nTables} table${x.nTables === 1 ? '' : 's'} · ${x.nOpen} open now · ${x.nToday} bill${x.nToday === 1 ? '' : 's'} today</small></div>
           <div class="a-acts"><a class="primary" href="${dashUrl(x.id)}">Open</a><a class="ghost sm" href="${pageEditorUrl(x.id)}">Edit page</a><a class="ghost sm" href="${restaurantUrl(x.slug)}" target="_blank" rel="noopener">View</a>${usernameOf(x.email) ? `<button class="ghost sm" type="button" data-pw="${esc(x.id)}">New password</button>` : ''}<button class="ghost sm danger" type="button" data-del="${esc(x.id)}">Delete</button></div></div>`).join('') + '</div>'
         : '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0">' + (list.length ? 'No restaurant matches.' : 'No restaurants yet.') + '</p></div>';
@@ -715,7 +664,7 @@ async function autoClear() {
     await closeSession(sid, s, 'auto').catch((e) => console.error(e));
   }
 }
-// by: 'staff' (Paid, clear table) or 'auto' (idle for 3 hours). Admins show as Admin in History (from the log's uid).
+// by: 'staff' (Paid, clear table) or 'auto' (idle for 3 hours). Admin activity isn't shown.
 async function closeSession(sid, s, by = 'staff') {
   const b = writeBatch(db);
   b.update(doc(db, 'restaurants', r.id, 'sessions', sid), { status: 'closed', closedAt: serverTimestamp(), closedBy: by });

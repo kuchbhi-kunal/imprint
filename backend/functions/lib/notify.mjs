@@ -144,3 +144,16 @@ export async function emailPasswordReset(to, link) {
       <p style="margin:16px 0 0;color:#888;font-size:13px">The link works once and expires in an hour. If you didn't ask for this, you can ignore this email; your password stays the same.</p>`),
   });
 }
+
+// A restaurant or café asked for tappy (the form under the sign-in on tappy.fyi/order and tappy.fyi/member).
+export async function emailLead(l) {
+  const row = (k, v) => v ? `<tr><td style="padding:4px 12px 4px 0;color:#888">${k}</td><td style="padding:4px 0">${esc(v)}</td></tr>` : '';
+  return send({
+    to: process.env.ADMIN_EMAIL, replyTo: l.email || undefined,
+    subject: `tappy ${l.product === 'member' ? 'membership' : 'table ordering'} request: ${l.business}`,
+    html: shell('New tappy request', `<table style="border-collapse:collapse;font-size:15px">
+      ${row('For', l.product === 'member' ? 'Membership cards (tappy member)' : 'Table ordering (tappy order)')}
+      ${row('Name', l.name)}${row('Restaurant / café', l.business)}${row('City', l.city)}
+      ${row('Phone', phone(l.phone))}${row('Email', l.email)}${row('Message', l.message)}</table>`),
+  });
+}

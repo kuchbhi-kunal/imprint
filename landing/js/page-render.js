@@ -12,7 +12,7 @@ export const STOCK_HOST = 'https://imprint.3ambuilds.com', STOCK_PATH = '/media/
 export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/; // 3–30: letters, numbers, hyphens (not at the ends)
 // Names that are site sections, files or likely future ones.
 export const RESERVED = new Set(('tappy about account admin api app apps assets auth blog cart checkout contact css dashboard docs '
-  + 'download editor edit faq favicon fonts help home how-it-works imprint index js legal llms login logout new news '
+  + 'download editor edit faq favicon fonts help home how-it-works imprint index js legal llms login logout m member members new news '
   + 'order orders p page pages pay payment privacy refunds register reset robots search settings shipping shop signin '
   + 'signup sitemap soumyaeow static status store support team terms user users vendor video videos www 3am 3ambuilds netlify').split(' '));
 export const slugProblem = (s) => {
@@ -498,10 +498,13 @@ function placeholder(b) {
   }
 }
 
+export const SPOTS = new Set(['ordermenu', 'membername', 'memberpoints']);
 export function pageBody(page, opts = {}) {
   const blocks = (Array.isArray(page.blocks) ? page.blocks : []).slice(0, MAX_BLOCKS);
-  // 'ordermenu' is a spot, not a block: tappy.fyi/order puts the restaurant's live menu there (opts.menu).
-  const html = blocks.map((b) => (b && b.type === 'ordermenu' ? opts.menu || '' : b && BLOCK_TYPES[b.type] ? (block(b, page, opts) || (opts.placeholders ? placeholder(b) : '')) : '')).join('');
+  // Spots aren't blocks: the page around them fills them in. tappy.fyi/order puts the restaurant's live menu in
+  // 'ordermenu' (opts.menu); tappy.fyi/member puts the member's name and points in 'membername' and 'memberpoints' (opts.spot).
+  const html = blocks.map((b) => (b && SPOTS.has(b.type) ? (opts.spot ? opts.spot(b) : b.type === 'ordermenu' ? opts.menu || '' : '')
+    : b && BLOCK_TYPES[b.type] ? (block(b, page, opts) || (opts.placeholders ? placeholder(b) : '')) : '')).join('');
   return '<main>' + (html || '<p class="empty">' + (opts.preview ? 'Add a block to start your page.' : 'This page is empty.') + '</p>') + '</main>'
     + '<footer><a href="https://imprint.3ambuilds.com/?ref=page" data-b="imprint" aria-label="Made with imprint">' + MARK + 'imprint</a></footer>';
 }
@@ -535,7 +538,7 @@ export function renderPage(page, opts = {}) {
 // Optional styling for Text and Heading blocks; nothing set = the page's normal look.
 // Headings are bold unless turned off; text is regular unless turned on.
 // Returns [the font's @font-face if it needs one, the style="" attribute].
-function textStyle(b, heading) {
+export function textStyle(b, heading) {
   const F = PAGE_FONTS[b.font], st = [];
   if (F) st.push('font-family:' + (F.head || F.body));
   const px = (heading ? { s: 17, l: 26, xl: 30 } : { s: 13, l: 17, xl: 19 })[b.size]; if (px) st.push('font-size:' + px + 'px');

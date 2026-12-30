@@ -50,6 +50,19 @@ https://imprint.3ambuilds.com/tappy-order/index.html  /404.html  404!
 https://imprint.3ambuilds.com/tappy-order/table.html  /404.html  404!
 https://imprint.3ambuilds.com/tappy-order/            /404.html  404!
 
+# Membership cards (files in landing/tappy-member/): tappy.fyi/member is the restaurant's dashboard,
+# tappy.fyi/member/admin is imprint's, and tappy.fyi/member/<restaurant>/<card id> is what a card opens.
+https://tappy.fyi/member    /tappy-member/index.html  200!
+https://tappy.fyi/member/   /tappy-member/index.html  200!
+https://tappy.fyi/member/admin   /tappy-member/index.html  200!
+https://tappy.fyi/member/admin/  /tappy-member/index.html  200!
+# The card page's editor: the imprint pages editor in membership mode (?c=<program>).
+https://tappy.fyi/member/edit  /editor/index.html  200!
+https://tappy.fyi/member/*  /tappy-member/card.html  200!
+https://imprint.3ambuilds.com/tappy-member/index.html  /404.html  404!
+https://imprint.3ambuilds.com/tappy-member/card.html   /404.html  404!
+https://imprint.3ambuilds.com/tappy-member/            /404.html  404!
+
 # Hand-made pages we host on tappy.fyi (files in landing/<name>/). Their names are also in RESERVED in js/page-render.js.
 https://tappy.fyi/soumyaeow   /soumyaeow/index.html  200!
 # They exist only on tappy.fyi, so on imprint.3ambuilds.com they're a plain 404.
