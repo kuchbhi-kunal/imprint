@@ -219,7 +219,7 @@ function drawHistory() {
   const head = `<div class="h-bar"><div class="h-day"><button class="icon-btn sm" type="button" data-a="prev" aria-label="Day before">${ICON.left}</button>
       <b>${label}</b><button class="icon-btn sm" type="button" data-a="next" aria-label="Day after"${histDay >= today ? ' disabled' : ''}>${ICON.right}</button></div>
       <select class="input h-tbl" id="h-tbl" aria-label="Table"></select></div>`;
-  if (!histData) { box.innerHTML = head + '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0">Loading…</p></div>'; fillTableFilter([]); loadHistory().then(drawHistory, (e) => { console.error(e); box.innerHTML = head + '<div class="panel empty"><p class="muted">Couldn’t load the history. Refresh to try again.</p></div>'; }); return; }
+  if (!histData) { box.innerHTML = head + '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0"><span class="loader" role="status" aria-label="Loading"></span></p></div>'; fillTableFilter([]); loadHistory().then(drawHistory, (e) => { console.error(e); box.innerHTML = head + '<div class="panel empty"><p class="muted">Couldn’t load the history. Refresh to try again.</p></div>'; }); return; }
   const { ev, sum } = histData;
   const shown = ev.filter((e) => !histTable || (histTable === '-' ? !e.table : e.table === histTable));
   box.innerHTML = head
@@ -243,7 +243,7 @@ $('p-history').addEventListener('click', (e) => {
 /* ---------- admin: every restaurant ---------- */
 async function drawAdmin() {
   const box = $('admin-list');
-  box.innerHTML = '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0">Loading…</p></div>';
+  box.innerHTML = '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0"><span class="loader" role="status" aria-label="Loading"></span></p></div>';
   try {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const list = (await getDocs(collection(db, 'restaurants'))).docs.map((d) => ({ ...d.data(), id: d.id, slug: d.data().slug || d.id })).sort((a, b) => ms(b.createdAt) - ms(a.createdAt));

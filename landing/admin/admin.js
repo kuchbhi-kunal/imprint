@@ -511,7 +511,7 @@ const PAGE_HOST = /^(localhost|127\.)/.test(location.hostname) ? 'http://tappy.l
 async function loadPages(force) {
   if ((pages && !force) || pagesBusy) return;
   pagesBusy = true;
-  if (!pages) { $('pages-empty').textContent = 'Loading…'; $('pages-empty').hidden = false; }
+  if (!pages) { $('pages-empty').innerHTML = '<span class="loader" role="status" aria-label="Loading"></span>'; $('pages-empty').hidden = false; }
   try { pages = (await api('admin-pages', {})).pages || []; paintPages(); }
   catch (e) { console.error(e); if (!pages) $('pages-empty').textContent = 'Couldn’t load pages. ' + (e.message || ''); }
   pagesBusy = false;

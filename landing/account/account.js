@@ -123,7 +123,7 @@ $('pw-form').addEventListener('submit', async (e) => {
 
 async function loadOrders(u) {
   const box = $('orders');
-  box.innerHTML = '<p class="muted">Loading orders…</p>';
+  box.innerHTML = '<p class="muted"><span class="loader" role="status" aria-label="Loading"></span></p>';
   try {
     const snap = await getDocs(query(collection(db, 'orders'), where('uid', '==', u.uid), orderBy('createdAt', 'desc')));
     const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((o) => !['pending_payment', 'expired'].includes(o.status));
