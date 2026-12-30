@@ -78,12 +78,16 @@ onUser(async (u) => {
 async function loadClub(cid) {
   const s = await getDoc(doc(db, 'clubs', cid));
   club = s.exists() ? { ...s.data(), id: s.id } : null;
-  if (club) club.rules = { earnPct: 5, pointValue: 100, welcomePoints: 0, offers: [], topupBonusPct: 0, ...(club.rules || {}) };
+  if (club) club.rules = { mode: 'both', earnPct: 5, pointValue: 100, welcomePoints: 0, offers: [], topupBonusPct: 0, ...(club.rules || {}) };
 }
+// What the card holds (Settings): points, a prepaid balance, or both. Buttons, fields and totals follow it.
+const usesP = () => club.rules.mode !== 'balance', usesB = () => club.rules.mode !== 'points';
 function drawHead() {
   $('c-name').textContent = club.name;
   const r = club.rules;
-  $('c-sub').textContent = (r.earnPct ? r.earnPct + '% back as points · ' : '') + '1 point = ' + rupees(r.pointValue) + (r.welcomePoints ? ' · ' + pts(r.welcomePoints) + ' to join' : '');
+  const p = usesP() ? (r.earnPct ? r.earnPct + '% back as points · ' : '') + '1 point = ' + rupees(r.pointValue) + (r.welcomePoints ? ' · ' + pts(r.welcomePoints) + ' to join' : '') : '';
+  const b = usesB() ? (r.offers.length ? r.offers.map((o) => rupees(o.pay) + ' → ' + rupees(o.get)).join(', ') : 'Prepaid balance') : '';
+  $('c-sub').textContent = [p, b].filter(Boolean).join(' · ');
 }
 
 /* ---------- tabs ---------- */
@@ -162,7 +166,7 @@ function drawRegister(code) {
       <div class="f"><label for="r-dob">Date of birth</label><input class="input" id="r-dob" name="dob" type="date" max="${new Date().toISOString().slice(0, 10)}" /></div>
       <div class="phone-in"><span>+91</span><input class="input" name="phone" type="tel" placeholder="Phone number" inputmode="numeric" autocomplete="off" maxlength="14" /></div>
       <input class="input" name="email" type="email" placeholder="Email (optional)" autocomplete="off" maxlength="120" />
-      <p class="note">The phone number is how they use their points and balance, and see them on their own phone by tapping the card.${club.rules.welcomePoints ? ' They get ' + pts(club.rules.welcomePoints) + ' for joining.' : ''}</p>
+      <p class="note">The phone number is how they use their card, and see it on their own phone by tapping the card.${usesP() && club.rules.welcomePoints ? ' They get ' + pts(club.rules.welcomePoints) + ' for joining.' : ''}</p>
       <p class="err" role="alert" hidden></p>
       <button class="primary" type="submit">Give card</button>
     </form></div>`;
@@ -213,10 +217,10 @@ function drawMember(flash) {
     <div class="who-l"><div><h2>${esc(m.first + ' ' + m.last)}</h2>
       <small>${esc(showPhone(m.phone))}${m.email ? ' · ' + esc(m.email) : ''} · card <b class="mono">${esc((m.card || '').toUpperCase())}</b> · member since ${date(m.joinedAt)}</small></div>
       <span class="st-pill ${blocked ? 'off' : 'on'}">${blocked ? 'Blocked' : 'Active'}</span></div>
-    <div class="nums"><div><b>${(m.points || 0).toLocaleString('en-IN')}</b><span>points · worth ${rupees((m.points || 0) * r.pointValue)}</span></div><div><b>${rupees(m.balance || 0)}</b><span>balance</span></div></div>
-    ${blocked ? '<p class="note" style="margin:0">This card is blocked. Unblock it, or move them to a new card.</p>' : `<div class="acts3">
-      <button class="primary" type="button" data-act="earn">Add bill</button>
-      <button class="primary" type="button" data-act="topup">Top up</button>
+    <div class="nums"${usesP() && usesB() ? '' : ' style="grid-template-columns:1fr"'}>${usesP() ? `<div><b>${(m.points || 0).toLocaleString('en-IN')}</b><span>points · worth ${rupees((m.points || 0) * r.pointValue)}</span></div>` : ''}${usesB() ? `<div><b>${rupees(m.balance || 0)}</b><span>balance</span></div>` : ''}</div>
+    ${blocked ? '<p class="note" style="margin:0">This card is blocked. Unblock it, or move them to a new card.</p>' : `<div class="acts3"${usesP() && usesB() ? '' : ' style="grid-template-columns:repeat(2,1fr)"'}>
+      ${usesP() ? '<button class="primary" type="button" data-act="earn">Add bill</button>' : ''}
+      ${usesB() ? '<button class="primary" type="button" data-act="topup">Top up</button>' : ''}
       <button class="primary" type="button" data-act="spend">Pay with card</button></div>`}
     <div class="more">
       <button class="ghost sm" type="button" data-act="edit">Edit details</button>
@@ -258,15 +262,15 @@ function openAct(kind) {
     topup: `<h3 id="act-title">Top up</h3><p class="muted">Money ${esc(m.first)} pays you now, added to their card.</p>
       <form novalidate>${r.offers.length ? '<div class="chips2">' + r.offers.map((o) => `<button type="button" data-pay="${o.pay}">Pay ${rupees(o.pay)} → get ${rupees(o.get)}</button>`).join('') + '</div>' : ''}
       ${money('paid', 'Amount paid')}<div class="calc" id="act-calc">Enter the amount paid.</div>`,
-    spend: `<h3 id="act-title">Pay with card</h3><p class="muted">${esc(m.first)} has ${pts(m.points || 0)} (worth ${rupees((m.points || 0) * r.pointValue)}) and ${rupees(m.balance || 0)} balance.</p>
-      <form novalidate><div class="f"><label>Points to use</label><input class="input" name="points" inputmode="numeric" placeholder="0" autocomplete="off" /></div>
-      <div class="f"><label>Balance to use</label>${money('amount', '0')}</div>
+    spend: `<h3 id="act-title">Pay with card</h3><p class="muted">${esc(m.first)} has ${[usesP() ? pts(m.points || 0) + ' (worth ' + rupees((m.points || 0) * r.pointValue) + ')' : '', usesB() ? rupees(m.balance || 0) + ' balance' : ''].filter(Boolean).join(' and ')}.</p>
+      <form novalidate>${usesP() ? '<div class="f"><label>Points to use</label><input class="input" name="points" inputmode="numeric" placeholder="0" autocomplete="off" /></div>' : ''}
+      ${usesB() ? '<div class="f"><label>Balance to use</label>' + money('amount', '0') + '</div>' : ''}
       <div class="calc" id="act-calc">Takes ${rupees(0)} off the bill.</div>
       <div class="f"><label>Their phone number</label><div class="phone-in"><span>+91</span><input class="input" name="phone" type="tel" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Ask them to say it" /></div>
       <p class="note">Must match the number on the card.</p></div>`,
     adjust: `<h3 id="act-title">Correction</h3><p class="muted">Fix a mistake. Use a minus sign to take away.</p>
-      <form novalidate><div class="f"><label>Points</label><input class="input" name="points" inputmode="numeric" placeholder="e.g. 50 or -50" autocomplete="off" /></div>
-      <div class="f"><label>Balance (₹)</label><input class="input" name="amount" inputmode="decimal" placeholder="e.g. 200 or -200" autocomplete="off" /></div>
+      <form novalidate>${usesP() ? '<div class="f"><label>Points</label><input class="input" name="points" inputmode="numeric" placeholder="e.g. 50 or -50" autocomplete="off" /></div>' : ''}
+      ${usesB() ? '<div class="f"><label>Balance (₹)</label><input class="input" name="amount" inputmode="decimal" placeholder="e.g. 200 or -200" autocomplete="off" /></div>' : ''}
       <input class="input" name="note" placeholder="Reason" maxlength="120" autocomplete="off" />`,
     edit: `<h3 id="act-title">Edit details</h3>
       <form novalidate><input class="input" name="first" placeholder="First name" maxlength="40" value="${esc(m.first)}" /><input class="input" name="last" placeholder="Last name" maxlength="40" value="${esc(m.last)}" />
@@ -284,7 +288,7 @@ function openAct(kind) {
       const p = toPaise(f.elements.paid.value), o = r.offers.find((x) => x.pay === p), g = o ? o.get : p + Math.floor(p * r.topupBonusPct / 100);
       calc.innerHTML = p > 0 ? 'Adds <b>' + rupees(g) + '</b> to the card' + (g > p ? ' (' + rupees(g - p) + ' extra' + (o ? ', offer' : '') + ')' : '') : 'Enter the amount paid.';
     }
-    if (kind === 'spend') { const n = parseInt(f.elements.points.value, 10) || 0, a = toPaise(f.elements.amount.value) || 0; calc.innerHTML = 'Takes <b>' + rupees(n * r.pointValue + a) + '</b> off the bill.'; }
+    if (kind === 'spend') { const n = f.elements.points ? parseInt(f.elements.points.value, 10) || 0 : 0, a = f.elements.amount ? toPaise(f.elements.amount.value) || 0 : 0; calc.innerHTML = 'Takes <b>' + rupees(n * r.pointValue + a) + '</b> off the bill.'; }
   };
   f.addEventListener('input', upd);
   f.querySelectorAll('[data-pay]').forEach((b) => b.addEventListener('click', () => { f.elements.paid.value = plain(+b.dataset.pay); upd(); }));
@@ -297,7 +301,7 @@ function openAct(kind) {
     if (kind === 'topup') { const paid = toPaise(v('paid')); if (!(paid > 0)) return fail('Enter the amount paid.'); body2 = { paid }; done = (x) => rupees(x.added) + ' added to the card.'; }
     if (kind === 'spend') {
       const points = parseInt(v('points'), 10) || 0, amount = toPaise(v('amount')) || 0;
-      if (points < 0 || amount < 0 || (!points && !amount)) return fail('Enter the points or balance to use.');
+      if (points < 0 || amount < 0 || (!points && !amount)) return fail(usesP() && usesB() ? 'Enter the points or balance to use.' : usesP() ? 'Enter the points to use.' : 'Enter the amount to use.');
       if (points > (m.points || 0)) return fail('They have ' + pts(m.points || 0) + '.');
       if (amount > (m.balance || 0)) return fail('Their balance is ' + rupees(m.balance || 0) + '.');
       if (!normPhone(v('phone'))) return fail('Enter their phone number.');
@@ -305,7 +309,7 @@ function openAct(kind) {
     }
     if (kind === 'adjust') {
       const points = parseInt(v('points'), 10) || 0, amount = Math.round((parseFloat(v('amount')) || 0) * 100);
-      if (!points && !amount) return fail('Enter the points or balance to change.');
+      if (!points && !amount) return fail(usesP() && usesB() ? 'Enter the points or balance to change.' : usesP() ? 'Enter the points to change.' : 'Enter the amount to change.');
       if (!v('note')) return fail('Add a short reason.');
       body2 = { points, amount, note: v('note') }; done = () => 'Correction saved.';
     }
@@ -332,14 +336,16 @@ async function drawMembers() {
     members = (await getDocs(query(collection(db, 'clubs', club.id, 'members'), orderBy('lastAt', 'desc'), limit(1000)))).docs.map((d) => ({ ...d.data(), id: d.id }));
   } catch (e) { console.error(e); box.innerHTML = msgPanel('Couldn’t load the members.'); return; }
   const sum = (k) => members.reduce((a, m) => a + (m[k] || 0), 0);
-  $('m-sum').innerHTML = `<div><b>${members.length}</b><span>member${members.length === 1 ? '' : 's'}</span></div><div><b>${sum('points').toLocaleString('en-IN')}</b><span>points held</span></div>`
-    + `<div><b>${rupees(sum('balance'))}</b><span>balance held</span></div><div><b>${sum('visits').toLocaleString('en-IN')}</b><span>visits</span></div>`;
+  $('m-sum').innerHTML = `<div><b>${members.length}</b><span>member${members.length === 1 ? '' : 's'}</span></div>`
+    + (usesP() ? `<div><b>${sum('points').toLocaleString('en-IN')}</b><span>points held</span></div>` : '')
+    + (usesB() ? `<div><b>${rupees(sum('balance'))}</b><span>balance held</span></div>` : '')
+    + `<div><b>${sum('visits').toLocaleString('en-IN')}</b><span>visits</span></div>`;
   const draw = () => {
     const f = $('m-q').value.trim().toLowerCase(), fd = f.replace(/\D/g, '');
     const rows = members.filter((m) => !f || (m.first + ' ' + m.last).toLowerCase().includes(f) || (m.card || '').includes(f) || (fd.length >= 3 && (m.phone || '').includes(fd)));
     box.innerHTML = rows.length ? '<div class="group">' + rows.slice(0, 300).map((m) => `<div class="row m-row" data-m="${m.id}" role="button" tabindex="0">
         <div class="nm"><b>${esc(m.first + ' ' + m.last)}</b><small>${esc(showPhone(m.phone))} · <span class="mono">${esc((m.card || '').toUpperCase())}</span></small></div>
-        <div class="r">${pts(m.points || 0)}<small>${rupees(m.balance || 0)}</small></div></div>`).join('') + '</div>'
+        <div class="r">${usesP() ? pts(m.points || 0) : rupees(m.balance || 0)}${usesP() && usesB() ? '<small>' + rupees(m.balance || 0) + '</small>' : ''}</div></div>`).join('') + '</div>'
       : msgPanel(members.length ? 'No member matches.' : 'No members yet. Give a card at the Counter to add the first one.');
   };
   $('m-q').oninput = draw; draw();
@@ -394,28 +400,42 @@ function drawSettings() {
     <button class="icon-btn sm" type="button" data-del-o aria-label="Remove offer"><svg viewBox="0 0 512 512" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="40" d="M368 368L144 144M368 144L144 368"/></svg></button></div>`;
   box.innerHTML = `<form id="set-form" novalidate>
     <div class="f"><label for="s-name">Restaurant name</label><input class="input" id="s-name" maxlength="80" value="${esc(club.name)}" /></div>
-    <h2 class="set-h">Points</h2>
+    <h2 class="set-h">The card holds</h2>
+    <div class="seg" id="s-mode" role="group" aria-label="What the card holds" style="display:grid;width:100%;max-width:520px">
+      ${[['both', 'Points and balance'], ['points', 'Points only'], ['balance', 'Balance only']].map(([v, l]) => `<button type="button" data-mode="${v}" aria-pressed="${r.mode === v}">${l}</button>`).join('')}</div>
+    <p class="note" id="s-mode-note" style="margin:8px 4px 0"></p>
+    <div data-sec="points"><h2 class="set-h">Points</h2>
     <div class="set-grid">
       <div class="f"><label for="s-earn">Points back on a bill (%)</label><input class="input" id="s-earn" inputmode="decimal" value="${r.earnPct}" /><p class="note">0 turns off points for bills.</p></div>
       <div class="f"><label for="s-pv">One point is worth (₹)</label><input class="input" id="s-pv" inputmode="decimal" value="${plain(r.pointValue)}" /></div>
       <div class="f"><label for="s-wel">Points for joining</label><input class="input" id="s-wel" inputmode="numeric" value="${r.welcomePoints}" /></div>
     </div>
-    <p class="note" id="s-eg" style="margin-top:10px"></p>
-    <h2 class="set-h">Top-ups</h2>
+    <p class="note" id="s-eg" style="margin-top:10px"></p></div>
+    <div data-sec="balance"><h2 class="set-h">Top-ups</h2>
     <p class="note" style="margin:-4px 4px 10px">Offers for set amounts, like pay ₹1,000 and get ₹1,200 on the card. Other amounts get the extra % below.</p>
     <div id="offers" style="display:flex;flex-direction:column;gap:8px">${r.offers.map(offerRow).join('')}</div>
     <button class="ghost sm" type="button" id="add-o" style="margin-top:10px">Add offer</button>
-    <div class="f" style="margin-top:16px;max-width:300px"><label for="s-bonus">Extra on other top-ups (%)</label><input class="input" id="s-bonus" inputmode="decimal" value="${r.topupBonusPct}" /></div>
+    <div class="f" style="margin-top:16px;max-width:300px"><label for="s-bonus">Extra on other top-ups (%)</label><input class="input" id="s-bonus" inputmode="decimal" value="${r.topupBonusPct}" /></div></div>
     <p class="err" id="set-msg" role="alert" hidden></p>
     <div class="set-acts"><button class="primary" type="submit" id="set-go">Save</button><span class="ok note" id="set-ok" hidden>Saved</span></div>
     <h2 class="set-h">Card links</h2>
-    <p class="note" style="margin:0 4px">Each card opens <b>${esc(HOST + (club.slug || club.id))}/&lt;card id&gt;</b>. Customers enter their phone number there to see their points and balance.</p>
+    <p class="note" style="margin:0 4px">Each card opens <b>${esc(HOST + (club.slug || club.id))}/&lt;card id&gt;</b>. Customers enter their phone number there to see what’s on their card.</p>
   </form>`;
   const eg = () => {
     const pct = parseFloat($('s-earn').value) || 0, pv = toPaise($('s-pv').value) || 100, p = Math.floor(100000 * pct / 100 / pv);
     $('s-eg').textContent = pct ? 'A ₹1,000 bill earns ' + pts(p) + ', worth ' + rupees(p * pv) + ' off a later bill.' : 'Bills don’t earn points.';
   };
   eg(); $('set-form').addEventListener('input', eg);
+  let mode = r.mode;
+  const NOTE = { both: 'Points as a reward on every bill, and a prepaid balance customers top up.', points: 'A rewards card: points on every bill, used for money off later. No top-ups.', balance: 'A prepaid card: customers pay in advance and spend it here. No points.' };
+  const setMode = (v) => {
+    mode = v;
+    $('s-mode').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.mode === v)));
+    box.querySelector('[data-sec=points]').hidden = v === 'balance'; box.querySelector('[data-sec=balance]').hidden = v === 'points';
+    $('s-mode-note').textContent = NOTE[v];
+  };
+  setMode(mode);
+  $('s-mode').onclick = (e) => { const x = e.target.closest('[data-mode]'); if (x) setMode(x.dataset.mode); };
   $('add-o').onclick = () => { $('offers').insertAdjacentHTML('beforeend', offerRow()); $('offers').lastElementChild.querySelector('input').focus(); };
   $('offers').onclick = (e) => { const b = e.target.closest('[data-del-o]'); if (b) b.parentElement.remove(); };
   $('set-form').addEventListener('submit', async (e) => {
@@ -429,7 +449,7 @@ function drawSettings() {
       if (get > pay * 3) return say('An offer can give at most 3 times what’s paid.');
       offers.push({ pay, get });
     }
-    const rules = { earnPct: parseFloat($('s-earn').value) || 0, pointValue: toPaise($('s-pv').value), welcomePoints: parseInt($('s-wel').value, 10) || 0, offers, topupBonusPct: parseFloat($('s-bonus').value) || 0 };
+    const rules = { mode, earnPct: parseFloat($('s-earn').value) || 0, pointValue: toPaise($('s-pv').value), welcomePoints: parseInt($('s-wel').value, 10) || 0, offers, topupBonusPct: parseFloat($('s-bonus').value) || 0 };
     if (!(rules.pointValue > 0)) return say('Enter what one point is worth.');
     const name = $('s-name').value.trim(); if (!name) return say('Enter the restaurant’s name.');
     await spin($('set-go'), async () => {

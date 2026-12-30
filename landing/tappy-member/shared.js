@@ -10,7 +10,7 @@ export const demoUrl = (slug) => LOCAL ? location.origin + '/tappy-member/card.h
 
 export const MEMBER_SPOTS = ['membername', 'memberpoints'];
 export const SPOT_NAMES = { membername: 'Member name', memberpoints: 'Points and balance' };
-export const SPOT_NOTES = { membername: 'The member’s name, from their card. Always on the page.', memberpoints: 'Their points and balance. Before they enter their phone number, the place to enter it. Always on the page.' };
+export const SPOT_NOTES = { membername: 'The member’s name, from their card. Always on the page.', memberpoints: 'Their points and/or balance (as set in Settings). Before they enter their phone number, the place to enter it. Always on the page.' };
 
 // The blocks, always with exactly one of each spot (added if missing). A new program gets just the two.
 export function memberBlocks(club) {
@@ -53,10 +53,13 @@ export function spotHtml(b, s) {
       const sub = [t.at ? new Date(t.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '', t.bill ? 'bill ' + rupees(t.bill) : '', t.paid ? 'paid ' + rupees(t.paid) : ''].filter(Boolean).join(' · ');
       return `<div class="mp-tx"><div>${esc(TX[t.kind] || t.kind)}<small>${esc(sub)}</small></div><div class="d">${d.join('<br>') || '—'}</div></div>`;
     };
-    const hist = b.history !== false && (m.history || []).length;
+    // what the card holds: 'points', 'balance' or 'both' (the program's setting)
+    const mode = m.mode || (s.club && (s.club.mode || (s.club.rules && s.club.rules.mode))) || 'both';
+    const items = (m.history || []).filter((t) => t.kind === 'move' || (mode === 'points' ? t.points : mode === 'balance' ? t.amount : true));
+    const hist = b.history !== false && items.length;
     return `<div class="mp-pts">
-      <div class="mp-nums${b.layout === 'stack' ? ' stack' : ''}"><div><b>${(m.points || 0).toLocaleString('en-IN')}</b><span>points</span></div><div><b>${rupees(m.balance || 0)}</b><span>balance</span></div></div>
-      ${hist ? '<p class="mp-h">Recent</p><div class="mp-list">' + m.history.map(line).join('') + '</div>' : ''}</div>`;
+      <div class="mp-nums${b.layout === 'stack' || mode !== 'both' ? ' stack' : ''}">${mode !== 'balance' ? `<div><b>${(m.points || 0).toLocaleString('en-IN')}</b><span>points</span></div>` : ''}${mode !== 'points' ? `<div><b>${rupees(m.balance || 0)}</b><span>balance</span></div>` : ''}</div>
+      ${hist ? '<p class="mp-h">Recent</p><div class="mp-list">' + items.map(line).join('') + '</div>' : ''}</div>`;
   }
   return '';
 }

@@ -20,7 +20,7 @@ export default async (req, context) => {
   const cid = alias.exists ? alias.data().cid : addr;
   const cs = await db().collection('clubs').doc(cid).get();
   if (!cs.exists) return json(200, { status: 'none' });
-  const club = cs.data(), out = { club: { name: club.name, slug: club.slug, page: club.page || null } };
+  const club = cs.data(), out = { club: { name: club.name, slug: club.slug, page: club.page || null, mode: cleanRules(club.rules).mode } };
   if (code === 'demo') return json(200, { ...out, status: 'demo' });
   const cRef = cs.ref.collection('cards').doc(code), c = (await cRef.get()).data();
   if (!c) return json(200, { ...out, status: 'none' });
@@ -41,7 +41,7 @@ export default async (req, context) => {
   const tx = await mRef.collection('tx').orderBy('at', 'desc').limit(20).get();
   const rules = cleanRules(club.rules);
   out.member = {
-    first: m.first, points: m.points || 0, balance: m.balance || 0, pointValue: rules.pointValue,
+    first: m.first, points: m.points || 0, balance: m.balance || 0, pointValue: rules.pointValue, mode: rules.mode,
     history: tx.docs.map((d) => { const t = d.data(); return { kind: t.kind, points: t.points || 0, amount: t.amount || 0, bill: t.bill || 0, paid: t.paid || 0, at: t.at?.toMillis?.() || 0 }; }),
   };
   return json(200, out);

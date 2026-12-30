@@ -26,7 +26,11 @@ const CODE_RE = /^[a-z0-9]{6}$/;
 const ALPHA = 'abcdefghjkmnpqrstuvwxyz23456789'; // no 0/o, 1/l/i: people read card IDs aloud
 const MAX_TRIES = 5, LOCK_MS = 3600e3; // wrong phone numbers on one card, then it pauses for an hour
 
-export const DEFAULT_RULES = { earnPct: 5, pointValue: 100, welcomePoints: 0, offers: [], topupBonusPct: 0 };
+// mode: what the card holds. 'points' (rewards only), 'balance' (prepaid money only) or 'both'.
+export const MODES = ['both', 'points', 'balance'];
+export const DEFAULT_RULES = { mode: 'both', earnPct: 5, pointValue: 100, welcomePoints: 0, offers: [], topupBonusPct: 0 };
+export const usesPoints = (rules) => rules.mode !== 'balance';
+export const usesBalance = (rules) => rules.mode !== 'points';
 const clip = (v, n) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, n);
 const int = (v) => (Number.isFinite(+v) ? Math.round(+v) : NaN);
 const now = () => FieldValue.serverTimestamp();
@@ -53,6 +57,7 @@ export const cleanRules = (r = {}) => {
     .filter((o) => o.pay > 0 && o.get >= o.pay && o.get <= o.pay * 3 && o.pay <= 10000000)
     .sort((a, b) => a.pay - b.pay);
   return {
+    mode: MODES.includes(r.mode) ? r.mode : 'both',
     earnPct: pct(r.earnPct ?? DEFAULT_RULES.earnPct, 100),
     pointValue: Math.min(100000, Math.max(1, int(r.pointValue) || DEFAULT_RULES.pointValue)),
     welcomePoints: Math.min(100000, Math.max(0, int(r.welcomePoints) || 0)),
@@ -159,7 +164,7 @@ const ACTIONS = {
     const cRef = club.ref.collection('cards').doc(code), mRef = club.ref.collection('members').doc();
     const dupe = await club.ref.collection('members').where('phone', '==', phone).limit(1).get();
     if (!dupe.empty) throw oops('That phone number already has a card here (' + String(dupe.docs[0].data().card).toUpperCase() + '). Use Replace card on that member instead.');
-    const welcome = club.rules.welcomePoints;
+    const welcome = usesPoints(club.rules) ? club.rules.welcomePoints : 0;
     await db().runTransaction(async (tx) => {
       const c = await tx.get(cRef);
       if (!c.exists) throw oops('There’s no card ' + code.toUpperCase() + ' in this program.', 404);
@@ -173,6 +178,7 @@ const ACTIONS = {
 
   // Points for a bill, by the restaurant's earn %.
   async earn(club, b) {
+    if (!usesPoints(club.rules)) throw oops('This program doesn’t use points.');
     const bill = money(b.bill, 'bill amount');
     return json(200, await change(club, b.member, (m, tx, card) => {
       if (card?.data()?.status === 'blocked') throw oops('This card is blocked.');
@@ -182,6 +188,7 @@ const ACTIONS = {
 
   // Money paid at the counter (to the restaurant) goes on the card, with the offer or bonus.
   async topup(club, b) {
+    if (!usesBalance(club.rules)) throw oops('This program doesn’t take top-ups.');
     const paid = money(b.paid, 'amount paid');
     return json(200, await change(club, b.member, (m, tx, card) => {
       if (card?.data()?.status === 'blocked') throw oops('This card is blocked.');
@@ -193,6 +200,8 @@ const ACTIONS = {
   async spend(club, b) {
     const points = Math.max(0, int(b.points) || 0), amount = Math.max(0, int(b.amount) || 0);
     if (!points && !amount) throw oops('Enter the points or amount to use.');
+    if (points && !usesPoints(club.rules)) throw oops('This program doesn’t use points.');
+    if (amount && !usesBalance(club.rules)) throw oops('This program doesn’t use a balance.');
     const phone = normPhone(b.phone);
     const mRef = await memberRef(club, b.member);
     // Wrong numbers are counted on the card, outside the spend transaction (so a failed try still counts).
