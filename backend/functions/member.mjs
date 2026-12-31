@@ -34,6 +34,15 @@ export const usesBalance = (rules) => rules.mode !== 'points';
 const clip = (v, n) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, n);
 const int = (v) => (Number.isFinite(+v) ? Math.round(+v) : NaN);
 const now = () => FieldValue.serverTimestamp();
+// The program's History (clubs/{cid}/logs): who did what and when. by: 'staff' (the owner's login at the counter)
+// or 'customer' (their own card page). What imprint admins do is never written. Never blocks the action itself.
+export function clubLog(ref, by, kind, text, extra = {}) {
+  return ref.collection('logs').add({ at: now(), by, kind, text: String(text).slice(0, 300), card: extra.card || '', member: extra.member || '' })
+    .catch((e) => console.error('[member log]', e));
+}
+const rs = (paise) => '₹' + ((paise || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const ps = (n) => (n || 0).toLocaleString('en-IN') + ' pt' + (Math.abs(n) === 1 ? '' : 's');
+const signed = (v, f) => (v > 0 ? '+' : '−') + f(Math.abs(v));
 // Card IDs always mix letters and numbers (e.g. k7m2qx), so they read as an ID.
 const randomCode = () => {
   for (;;) {
@@ -92,6 +101,7 @@ export default async (req) => {
   if (!user || user.firebase?.sign_in_provider === 'anonymous') return fail(401, 'Please sign in again.');
   const b = (await readJson(req)) || {};
   const admin = (await db().collection('admins').doc(user.uid).get()).exists;
+  const pending = []; // History lines still being written: waited for before the reply, so none are lost
   try {
     if (['create', 'password', 'delete'].includes(b.action)) {
       if (!admin) return fail(403, 'Admins only');
@@ -104,12 +114,16 @@ export default async (req) => {
     const ref = db().collection('clubs').doc(cid), snap = await ref.get();
     if (!snap.exists) return fail(404, 'Program not found.');
     const club = { ...snap.data(), id: cid, ref };
+    club.log = admin ? () => {} : (kind, text, extra) => { pending.push(clubLog(ref, 'staff', kind, text, extra)); };
     club.rules = cleanRules(club.rules);
     const fn = ACTIONS[b.action];
     if (!fn) return fail(400, 'Unknown action');
     if (b.action === 'cards' && !admin) return fail(403, 'Ask imprint for more member pages.'); // extra pages are paid: admins make them
-    return await fn(club, b, admin);
+    const res = await fn(club, b, admin);
+    await Promise.all(pending);
+    return res;
   } catch (e) {
+    await Promise.all(pending); // a failed try (wrong number) is still logged
     if (e.userMessage) return fail(e.status || 400, e.userMessage);
     console.error('[member]', b.action, e);
     return fail(500, 'Something went wrong. Please try again.');
@@ -140,7 +154,7 @@ async function change(club, mid, fn) {
     tx.update(mRef, upd);
     tx.set(mRef.collection('tx').doc(), { kind: res.kind, points: res.points || 0, amount: res.amount || 0, ...(res.bill ? { bill: res.bill } : {}),
       ...(res.paid ? { paid: res.paid } : {}), ...(res.note ? { note: res.note } : {}), at: now(), after: { points, balance } });
-    return { points, balance, earned: res.points || 0, added: res.amount || 0 };
+    return { points, balance, earned: res.points || 0, added: res.amount || 0, name: m.first + ' ' + m.last, card: m.card || '' };
   });
 }
 const money = (v, what) => { const n = int(v); if (!(n > 0) || n > 100000000) throw oops('Enter the ' + what + '.'); return n; };
@@ -150,6 +164,7 @@ const ACTIONS = {
     const name = admin ? clip(b.name, 80) : ''; // the name is changed by imprint admins only
     if (admin && b.name !== undefined && !name) throw oops('Enter the restaurant’s name.');
     await club.ref.update({ rules: cleanRules(b.rules || club.rules), ...(name ? { name } : {}), updatedAt: now() });
+    club.log('settings', 'Changed the program settings');
     return json(200, { ok: true });
   },
 
@@ -198,6 +213,7 @@ const ACTIONS = {
       tx.set(mRef, { first, last, dob, phone, email, card: code, points: welcome, balance: welcomeBal, visits: 0, joinedAt: now(), lastAt: now() });
       if (welcome || welcomeBal) tx.set(mRef.collection('tx').doc(), { kind: 'welcome', points: welcome, amount: welcomeBal, at: now(), after: { points: welcome, balance: welcomeBal } });
     });
+    club.log('give', 'Gave card ' + code.toUpperCase() + ' to ' + first + ' ' + last + (welcome || welcomeBal ? ' · welcome gift ' + [welcome && ps(welcome), welcomeBal && rs(welcomeBal)].filter(Boolean).join(' + ') : ''), { card: code, member: mRef.id });
     return json(200, { member: mRef.id });
   },
 
@@ -208,7 +224,7 @@ const ACTIONS = {
     return json(200, await change(club, b.member, (m, tx, card) => {
       if (card?.data()?.status === 'blocked') throw oops('This card is blocked.');
       return { kind: 'earn', bill, points: earnPoints(bill, club.rules), visit: true };
-    }));
+    }).then((r) => (club.log('earn', 'Bill of ' + rs(bill) + ' for ' + r.name + ' · +' + ps(r.earned), { card: r.card, member: b.member }), r)));
   },
 
   // Money paid at the counter (to the restaurant) goes on the card, with the offer or bonus.
@@ -218,7 +234,7 @@ const ACTIONS = {
     return json(200, await change(club, b.member, (m, tx, card) => {
       if (card?.data()?.status === 'blocked') throw oops('This card is blocked.');
       return { kind: 'topup', paid, amount: topupGets(paid, club.rules) };
-    }));
+    }).then((r) => (club.log('topup', 'Top-up for ' + r.name + ' · paid ' + rs(paid) + ', got ' + rs(r.added), { card: r.card, member: b.member }), r)));
   },
 
   // Paying with points and/or balance. The customer's phone number must match the card's.
@@ -237,13 +253,14 @@ const ACTIONS = {
     if (!phone || phone !== m0.phone) {
       const tries = (c0.tries || 0) + 1;
       await cRef.set(tries >= MAX_TRIES ? { tries: 0, lockedUntil: new Date(Date.now() + LOCK_MS) } : { tries }, { merge: true });
+      club.log('wrong', 'Wrong phone number at the counter for ' + m0.first + ' ' + m0.last + (tries >= MAX_TRIES ? ' · card paused for an hour' : ' (' + tries + ' of ' + MAX_TRIES + ')'), { card: m0.card, member: mRef.id });
       throw oops(tries >= MAX_TRIES ? 'Too many wrong numbers. This card is paused for an hour.' : 'That phone number doesn’t match this card.', 403);
     }
     if (c0.tries) await cRef.set({ tries: 0 }, { merge: true });
     return json(200, await change(club, b.member, (m, tx, card) => {
       if (card?.data()?.status === 'blocked') throw oops('This card is blocked.');
       return { kind: 'spend', points: -points, amount: -amount, note: points ? 'Points worth ' + (points * club.rules.pointValue / 100).toLocaleString('en-IN') + ' rupees' : '', visit: true };
-    }));
+    }).then((r) => (club.log('spend', r.name + ' paid with card · ' + [points && ps(points), amount && rs(amount)].filter(Boolean).join(' + '), { card: r.card, member: b.member }), r)));
   },
 
   // A correction by the restaurant (plus or minus), with a reason.
@@ -251,7 +268,8 @@ const ACTIONS = {
     const points = int(b.points) || 0, amount = int(b.amount) || 0, note = clip(b.note, 120);
     if (!points && !amount) throw oops('Enter the points or amount to change.');
     if (!note) throw oops('Add a short reason.');
-    return json(200, await change(club, b.member, () => ({ kind: 'adjust', points, amount, note })));
+    return json(200, await change(club, b.member, () => ({ kind: 'adjust', points, amount, note }))
+      .then((r) => (club.log('adjust', 'Correction for ' + r.name + ' · ' + [points && signed(points, ps), amount && signed(amount, rs)].filter(Boolean).join(', ') + ' · “' + note + '”', { card: r.card, member: b.member }), r)));
   },
 
   async edit(club, b) {
@@ -263,7 +281,11 @@ const ACTIONS = {
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw oops('That email doesn’t look right.');
     const dupe = await club.ref.collection('members').where('phone', '==', phone).limit(2).get();
     if (dupe.docs.some((d) => d.id !== mRef.id)) throw oops('Another member already has that phone number.');
+    const old = (await mRef.get()).data();
+    if (!old) throw oops('Member not found.', 404);
     await mRef.update({ first, last, dob, phone, email });
+    const changed = [old.first !== first || old.last !== last ? 'name' : '', old.dob !== dob ? 'date of birth' : '', old.phone !== phone ? 'phone' : '', (old.email || '') !== email ? 'email' : ''].filter(Boolean);
+    if (changed.length) club.log('edit', 'Changed ' + changed.join(', ') + ' for ' + first + ' ' + last + (changed.includes('name') ? ' (was ' + old.first + ' ' + old.last + ')' : ''), { card: old.card, member: mRef.id });
     return json(200, { ok: true });
   },
 
@@ -272,6 +294,7 @@ const ACTIONS = {
     const code = clip(b.code, 6).toLowerCase();
     if (!CODE_RE.test(code)) throw oops('A card ID has 6 letters and numbers.');
     const mRef = await memberRef(club, b.member), nRef = club.ref.collection('cards').doc(code);
+    let moved = null;
     await db().runTransaction(async (tx) => {
       const [ms, ns] = [await tx.get(mRef), await tx.get(nRef)];
       if (!ms.exists) throw oops('Member not found.', 404);
@@ -282,7 +305,9 @@ const ACTIONS = {
       tx.update(nRef, { status: 'active', member: mRef.id, activatedAt: now() });
       tx.update(mRef, { card: code });
       tx.set(mRef.collection('tx').doc(), { kind: 'move', points: 0, amount: 0, note: 'Moved from card ' + String(m.card || '').toUpperCase() + ' to ' + code.toUpperCase(), at: now(), after: { points: m.points || 0, balance: m.balance || 0 } });
+      moved = m;
     });
+    club.log('replace', 'Moved ' + moved.first + ' ' + moved.last + ' from card ' + String(moved.card || '').toUpperCase() + ' to ' + code.toUpperCase() + ' · old card blocked', { card: code, member: mRef.id });
     return json(200, { ok: true });
   },
   async block(club, b) { return setBlocked(club, b, true); },
@@ -308,13 +333,16 @@ const ACTIONS = {
       }
       t.delete(mRef);
     });
-    return json(200, { freed: snap.data().card || null });
+    const g = snap.data(), lost = [g.points && ps(g.points), g.balance && rs(g.balance)].filter(Boolean);
+    club.log('remove', 'Deleted member ' + g.first + ' ' + g.last + ' · card ' + String(g.card || '').toUpperCase() + ' freed' + (lost.length ? ' · ' + lost.join(' + ') + ' removed' : ''), { card: g.card });
+    return json(200, { freed: g.card || null });
   },
 };
 async function setBlocked(club, b, on) {
   const mRef = await memberRef(club, b.member), m = (await mRef.get()).data();
   if (!m?.card) throw oops('Member not found.', 404);
   await club.ref.collection('cards').doc(m.card).update({ status: on ? 'blocked' : 'active', tries: 0, lockedUntil: null });
+  club.log(on ? 'block' : 'unblock', (on ? 'Blocked' : 'Unblocked') + ' card ' + m.card.toUpperCase() + ' (' + m.first + ' ' + m.last + ')', { card: m.card, member: mRef.id });
   return json(200, { ok: true });
 }
 

@@ -9,7 +9,7 @@
 // a member from paying): 5 wrong and the card page pauses for an hour. Counted in a transaction, so parallel guesses all count.
 import { db } from './lib/firebase.mjs';
 import { json, fail, readJson, allow, clientIp } from './lib/http.mjs';
-import { normPhone, cleanRules } from './member.mjs';
+import { normPhone, cleanRules, clubLog } from './member.mjs';
 
 const MAX_TRIES = 5, LOCK_MS = 3600e3;
 
@@ -45,6 +45,9 @@ export default async (req, context) => {
     if (cur.pageTries) t.set(cRef, { pageTries: 0 }, { merge: true });
     return { m };
   });
+  const who = r.m ? r.m.first + ' ' + r.m.last : '';
+  if (r.wrong) await clubLog(cs.ref, 'customer', 'wrong', 'Wrong phone number on the card page for card ' + code.toUpperCase() + (r.wrong >= MAX_TRIES ? ' · card page paused for an hour' : ' (' + r.wrong + ' of ' + MAX_TRIES + ')'), { card: code, member: c.member });
+  if (r.m) await clubLog(cs.ref, 'customer', 'view', who + ' checked their card', { card: code, member: c.member });
   if (r.locked) return fail(429, 'Too many wrong numbers. Try again after ' + new Date(r.locked).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + '.');
   if (r.wrong) return fail(403, r.wrong >= MAX_TRIES ? 'Too many wrong numbers. Try again in an hour.' : 'That number doesn’t match this card. Use the number you gave when you got it.');
   const m = r.m;

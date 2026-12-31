@@ -267,6 +267,13 @@ service cloud.firestore {
         && request.resource.data.page.theme is map
         && request.resource.data.updatedAt == request.time;
       allow create, delete: if false;
+      // History. Written by the server, except one line per page-editor visit (an owner, never an admin's visit).
+      match /logs/{id} {
+        allow create: if ownsClub(cid) && get(/databases/$(database)/documents/clubs/$(cid)).data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['at', 'by', 'kind', 'text', 'card', 'member'])
+          && request.resource.data.at == request.time && request.resource.data.by == 'staff' && request.resource.data.kind == 'page'
+          && request.resource.data.text == 'Edited the member page' && request.resource.data.card == '' && request.resource.data.member == '';
+      }
       match /{sub=**} {
         allow read: if ownsClub(cid);
         allow write: if false;

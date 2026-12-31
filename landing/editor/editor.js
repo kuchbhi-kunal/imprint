@@ -52,10 +52,12 @@ function save() {
   const data = R || C ? { page: { blocks: page.blocks, theme: page.theme }, updatedAt: serverTimestamp() } : { blocks: page.blocks, theme: page.theme, updatedAt: serverTimestamp() };
   saving = saving.then(() => updateDoc(doc(db, R ? 'restaurants' : C ? 'clubs' : 'pages', page.slug), data))
     .then(() => savedLabel('Saved'))
-    .then(() => { // restaurant mode: one line in the restaurant's History per editing visit
-      if (!R || loggedEdit || (rest && rest.uid !== user.uid)) return; // admins editing someone's page leave no trace
+    .then(() => { // restaurant and membership mode: one line in its History per editing visit
+      if (!(R || C) || loggedEdit) return;
+      if (R ? rest && rest.uid !== user.uid : club && club.uid !== user.uid) return; // admins editing someone's page leave no trace
       loggedEdit = true;
-      addDoc(collection(db, 'restaurants', R, 'logs'), { at: serverTimestamp(), kind: 'page', text: 'Edited the page', table: '', uid: user.uid }).catch((e) => console.error('log', e));
+      (R ? addDoc(collection(db, 'restaurants', R, 'logs'), { at: serverTimestamp(), kind: 'page', text: 'Edited the page', table: '', uid: user.uid })
+        : addDoc(collection(db, 'clubs', C, 'logs'), { at: serverTimestamp(), by: 'staff', kind: 'page', text: 'Edited the member page', card: '', member: '' })).catch((e) => console.error('log', e));
     })
     .catch((e) => { console.error(e); savedLabel('Couldn’t save. Retrying…'); clearTimeout(saveT); saveT = setTimeout(save, 3000); });
 }

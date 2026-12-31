@@ -9,7 +9,7 @@ import { mountSignIn, openLead } from '/js/tappy-auth.js';
 import { mountLeads } from '/js/tappy-leads.js';
 import { LOCAL } from '/js/config.js';
 import {
-  doc, getDoc, getDocs, collection, query, where, orderBy, limit,
+  doc, getDoc, getDocs, collection, query, where, orderBy, limit, Timestamp,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { $, esc, SLUG_RE, slugify, rupees, ask, askText, newPassword, USERNAME_RE, usernameOf } from '/tappy-order/shared.js';
 import { demoUrl } from '/tappy-member/shared.js';
@@ -100,9 +100,48 @@ function setTab(t) {
   if (t === 'cards') drawCards();
   if (t === 'settings') drawSettings();
   if (t === 'page') drawPagePane();
+  if (t === 'history') { histData = null; drawHistory(); }
   if (t === 'counter') setTimeout(() => $('find-in').focus(), 0);
 }
 $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setTab(b.dataset.tab); });
+
+/* ---------- history ---------- */
+// One day at a time, newest first: what staff did at the counter and what customers did on their card page
+// (clubs/{cid}/logs, written by the server). What imprint admins do is never logged.
+const ARROW = (d) => '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="' + (d === 'left' ? 'M328 112L184 256l144 144' : 'M184 112l144 144-144 144') + '"/></svg>';
+let histDay = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })(), histWho = '', histData = null;
+const hm = (t) => new Date(ms(t)).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+async function loadHistory() {
+  const day = histDay, start = Timestamp.fromDate(day), end = Timestamp.fromDate(new Date(day.getTime() + 864e5));
+  const q = await getDocs(query(collection(db, 'clubs', club.id, 'logs'), where('at', '>=', start), where('at', '<', end), orderBy('at', 'desc'), limit(500)));
+  if (day === histDay) histData = q.docs.map((d) => d.data());
+}
+function drawHistory() {
+  const box = $('p-history');
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const label = histDay.getTime() === today.getTime() ? 'Today' : histDay.getTime() === today.getTime() - 864e5 ? 'Yesterday' : histDay.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  const head = `<div class="h-bar"><div class="h-day"><button class="icon-btn sm" type="button" data-a="prev" aria-label="Day before">${ARROW('left')}</button>
+      <b>${label}</b><button class="icon-btn sm" type="button" data-a="next" aria-label="Day after"${histDay >= today ? ' disabled' : ''}>${ARROW('right')}</button></div>
+      <select class="input h-tbl" id="h-who" aria-label="Show"><option value="">Everyone</option><option value="staff"${histWho === 'staff' ? ' selected' : ''}>Staff</option><option value="customer"${histWho === 'customer' ? ' selected' : ''}>Customers</option></select></div>`;
+  if (!histData) {
+    box.innerHTML = head + '<div class="panel empty"><p class="muted"><span class="loader" role="status" aria-label="Loading"></span></p></div>';
+    loadHistory().then(drawHistory, (e) => { console.error(e); box.innerHTML = head + msgPanel('Couldn’t load the history. Please try again.'); });
+    return;
+  }
+  const n = (k) => histData.filter((l) => l.kind === k).length;
+  const cells = [['Card' + (n('give') === 1 ? '' : 's') + ' given', n('give')], usesP() && ['Bill' + (n('earn') === 1 ? '' : 's'), n('earn')], usesB() && ['Top-up' + (n('topup') === 1 ? '' : 's'), n('topup')], ['Paid with card', n('spend')]].filter(Boolean);
+  const shown = histData.filter((l) => !histWho || l.by === histWho);
+  box.innerHTML = head
+    + `<div class="h-sum"${cells.length === 3 ? ' style="grid-template-columns:repeat(3,1fr)"' : ''}>${cells.map(([t, v]) => `<div><b>${v}</b><span>${t}</span></div>`).join('')}</div>`
+    + (shown.length ? '<div class="group h-list">' + shown.map((l) => `<div class="ev"><span class="ev-t">${hm(l.at)}</span><div class="ev-b"><div class="ev-h">${l.card ? '<b class="mono">' + esc(l.card.toUpperCase()) + '</b>' : '<b class="muted">Program</b>'}<span class="who ${l.by === 'customer' ? 'customer' : 'staff'}">${l.by === 'customer' ? 'Customer' : 'Staff'}</span></div><p>${esc(l.text)}</p></div></div>`).join('') + '</div>'
+      : '<div class="panel empty"><p class="muted">Nothing happened ' + (label === 'Today' ? 'yet today' : 'on this day') + '.</p></div>');
+  $('h-who').onchange = () => { histWho = $('h-who').value; drawHistory(); };
+}
+$('p-history').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-a]'); if (!a || a.disabled) return;
+  const d = new Date(histDay); d.setDate(d.getDate() + (a.dataset.a === 'prev' ? -1 : 1)); d.setHours(0, 0, 0, 0);
+  histDay = d; histData = null; drawHistory();
+});
 
 /* ---------- counter: find a card ---------- */
 // A card's link is tappy.fyi/member/<address>/<id> (locally ?k=<id>). Staff can type the ID, paste the link, or type a phone number.
@@ -251,7 +290,10 @@ async function blockCard(a, b) {
 async function removeMember(b) {
   const left = [usesP() && M.points && pts(M.points), usesB() && M.balance && rupees(M.balance) + ' balance'].filter(Boolean);
   const text = (left.length ? 'They still have ' + left.join(' and ') + ', which will be lost. ' : '') + 'Their history is deleted and card ' + (M.card || '').toUpperCase() + ' is freed to give to someone new.';
-  if (!(await ask('Delete ' + M.first + ' ' + M.last + '?', text, 'Delete member', true))) return;
+  if (!(await ask('Delete ' + M.first + ' ' + M.last + '?', text, 'Continue', true))) return;
+  const typed = await askText('Confirm delete', '', 'Type ' + M.first + ' to confirm', 'Delete member');
+  if (typed === null) return;
+  if (typed.trim().toLowerCase() !== M.first.trim().toLowerCase()) return ask('Not deleted', 'The name didn’t match, so ' + M.first + ' is still a member.', 'Got it', false, true);
   await spin(b, async () => {
     try {
       const r = await call('remove', { member: M.id });
