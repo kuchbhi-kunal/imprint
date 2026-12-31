@@ -105,8 +105,8 @@ export function menuHtml(r, { cart = {}, orderable = false, tab = 0 } = {}) {
     + c.items.map((it) => {
       const n = cart[it.id] || 0, off = it.available === false;
       const ctl = !orderable || off ? '' : n
-        ? `<div class="qty" data-id="${it.id}"><button type="button" data-a="dec" aria-label="One less">−</button><output>${n}</output><button type="button" data-a="inc" aria-label="One more">+</button></div>`
-        : `<button class="add" type="button" data-id="${it.id}" data-a="inc">Add</button>`;
+        ? `<div class="qty" data-id="${esc(it.id)}"><button type="button" data-a="dec" aria-label="One less">−</button><output>${n}</output><button type="button" data-a="inc" aria-label="One more">+</button></div>`
+        : `<button class="add" type="button" data-id="${esc(it.id)}" data-a="inc">Add</button>`;
       // With a photo: details on the left; the photo on the right, with the Add button on its bottom edge.
       const img = it.img && okImg(it.img) ? it.img : '';
       const info = `<div class="info"><b>${esc(it.name)}</b>`
@@ -157,11 +157,11 @@ export function askText(title, value, placeholder, ok) {
 }
 
 // A yes/no question in the site's own dialog (needs the #ask markup on the page).
-export function ask(title, text, ok, danger, alone) {
+export function ask(title, text, ok, danger, alone, no) {
   return new Promise((done) => {
     const bg = $('ask'), okb = $('ask-ok'), nob = $('ask-no');
     $('ask-title').textContent = title; $('ask-text').textContent = text || ''; $('ask-text').hidden = !text;
-    okb.textContent = ok || 'OK'; okb.classList.toggle('danger', !!danger); nob.hidden = !!alone;
+    okb.textContent = ok || 'OK'; okb.classList.toggle('danger', !!danger); nob.hidden = !!alone; nob.textContent = no || 'Cancel';
     const end = (v) => { bg.classList.remove('open'); removeEventListener('keydown', key); okb.onclick = nob.onclick = bg.onclick = null; done(v); };
     const key = (e) => { if (e.key === 'Escape') end(false); };
     okb.onclick = () => end(true); nob.onclick = () => end(false);

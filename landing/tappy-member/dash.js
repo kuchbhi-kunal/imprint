@@ -6,7 +6,7 @@
 import { spin } from '/js/spin.js';
 import { db, onUser, isMember, signOut, api } from '/js/fb.js';
 import { mountSignIn, openLead } from '/js/tappy-auth.js';
-import { drawLeads } from '/js/tappy-leads.js';
+import { mountLeads } from '/js/tappy-leads.js';
 import { LOCAL } from '/js/config.js';
 import {
   doc, getDoc, getDocs, collection, query, where, orderBy, limit,
@@ -55,7 +55,7 @@ onUser(async (u) => {
   if (!user) return show('auth');
   try {
     if (ADMIN_PAGE || AS) amAdmin = await getDoc(doc(db, 'admins', user.uid)).then((d) => d.exists(), () => false);
-    if (ADMIN_PAGE) { if (!amAdmin) return show('denied'); show('admin'); drawLeads($('leads')); return drawAdmin(); }
+    if (ADMIN_PAGE) { if (!amAdmin) return show('denied'); show('admin'); if (!$('admin').querySelector('.lead-btn')) mountLeads($('new-c')); return drawAdmin(); }
     let cid = '';
     if (AS) { const a = await getDoc(doc(db, 'clubSlugs', AS)); cid = a.exists() ? a.data().cid : AS; }
     if (!cid) {
@@ -188,7 +188,7 @@ function drawRegister(code) {
 let M = null; // the member open at the counter
 async function openMember(mid, flash) {
   const box = $('found');
-  box.innerHTML = '<div class="panel empty" style="padding:24px"><span class="loader" role="status" aria-label="Loading"></span></div>';
+  box.innerHTML = '<div class="panel empty"><span class="loader" role="status" aria-label="Loading"></span></div>';
   setTab('counter');
   try {
     const [m, tx] = await Promise.all([
@@ -242,14 +242,14 @@ async function blockCard(a, b) {
   if (a === 'block' && !(await ask('Block card ' + M.card.toUpperCase() + '?', 'Use this if the card is lost. It can’t be used until you unblock it. Their points and balance stay safe.', 'Block', true))) return;
   await spin(b, async () => {
     try { await call(a, { member: M.id }); openMember(M.id, a === 'block' ? 'Card blocked.' : 'Card unblocked.'); }
-    catch (x) { await ask('Couldn’t do that', x.message, 'OK', false, true); }
+    catch (x) { await ask('Couldn’t do that', x.message, 'Got it', false, true); }
   });
 }
 async function replaceCard() {
   const code = await askText('New card for ' + M.first, '', 'New card’s ID, like ab3k9m', 'Move to this card');
   if (!code) return;
   try { await call('replace', { member: M.id, code: codeFrom(code) || code.trim().toLowerCase() }); openMember(M.id, 'Moved to the new card. The old card is blocked.'); }
-  catch (x) { await ask('Couldn’t move the card', x.message, 'OK', false, true); }
+  catch (x) { await ask('Couldn’t move the card', x.message, 'Got it', false, true); }
 }
 
 /* ---------- counter: add bill, top up, pay, correction, edit ---------- */
@@ -331,7 +331,7 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('act-bg').class
 let members = null;
 async function drawMembers() {
   const box = $('m-list');
-  box.innerHTML = '<div class="panel empty" style="padding:24px"><span class="loader" role="status" aria-label="Loading"></span></div>';
+  box.innerHTML = '<div class="panel empty"><span class="loader" role="status" aria-label="Loading"></span></div>';
   try {
     members = (await getDocs(query(collection(db, 'clubs', club.id, 'members'), orderBy('lastAt', 'desc'), limit(1000)))).docs.map((d) => ({ ...d.data(), id: d.id }));
   } catch (e) { console.error(e); box.innerHTML = msgPanel('Couldn’t load the members.'); return; }
@@ -356,21 +356,21 @@ async function drawMembers() {
 /* ---------- cards ---------- */
 async function drawCards(fresh) {
   const box = $('p-cards');
-  box.innerHTML = '<div class="panel empty" style="padding:24px"><span class="loader" role="status" aria-label="Loading"></span></div>';
+  box.innerHTML = '<div class="panel empty"><span class="loader" role="status" aria-label="Loading"></span></div>';
   let cards;
   try { cards = (await getDocs(collection(db, 'clubs', club.id, 'cards'))).docs.map((d) => ({ ...d.data(), id: d.id })).sort((a, b) => ms(b.createdAt) - ms(a.createdAt)); }
   catch (e) { console.error(e); box.innerHTML = msgPanel('Couldn’t load the cards.'); return; }
   const n = (s) => cards.filter((c) => c.status === s).length;
   const unused = cards.filter((c) => c.status === 'new');
   box.innerHTML = `<div class="h-sum"><div><b>${cards.length}</b><span>cards</span></div><div><b>${n('new')}</b><span>ready to give</span></div><div><b>${n('active')}</b><span>given out</span></div><div><b>${n('blocked')}</b><span>blocked</span></div></div>
-    ${amAdmin ? `<div class="card-make"><span>Make</span><input class="input" id="mk-n" type="number" min="1" max="200" value="10" aria-label="How many cards" /><span>new card IDs</span><button class="primary" type="button" id="mk-go">Make</button></div>` : `<p class="note" style="margin-bottom:16px">Need more member pages or cards? <button type="button" class="link" id="more-cards" style="background:none;border:0;color:var(--text);text-decoration:underline;font:inherit;cursor:pointer;padding:0">Ask imprint</button></p>`}
+    ${amAdmin ? `<div class="card-make input-row"><span>New member pages</span><input class="input" id="mk-n" type="number" min="1" max="200" value="10" aria-label="How many new member pages" /><button class="primary" type="button" id="mk-go">Add</button></div>` : `<p class="note" style="margin-bottom:16px">Need more member pages or cards? <button type="button" class="link" id="more-cards">Ask imprint</button></p>`}
     ${unused.length ? `<div class="head-acts"><p class="o-h" style="margin:0">Ready to give (${unused.length})</p><button class="ghost sm" type="button" id="csv">Download list</button></div>
       <div class="group">${unused.slice(0, 200).map((c) => `<div class="row"><span class="mono">${esc(c.id.toUpperCase())}${fresh && fresh.includes(c.id) ? ' <span class="st-pill new">just made</span>' : ''}</span><span class="note" style="overflow-wrap:anywhere">${esc(cardUrl(club.slug || club.id, c.id).replace(/^https?:\/\//, ''))}</span><button class="ghost sm" type="button" data-give="${esc(c.id)}">Give</button></div>`).join('')}</div>` : ''}`;
   box.querySelectorAll('[data-give]').forEach((b) => { b.onclick = () => { setTab('counter'); $('find-in').value = b.dataset.give; find(); }; });
   const mk = $('mk-go');
   if (mk) mk.onclick = () => spin(mk, async () => {
     try { const r = await call('cards', { n: parseInt($('mk-n').value, 10) }); drawCards(r.codes); }
-    catch (x) { await ask('Couldn’t make cards', x.message, 'OK', false, true); }
+    catch (x) { await ask('Couldn’t make cards', x.message, 'Got it', false, true); }
   });
   const more = $('more-cards'); if (more) more.onclick = () => openLead('member');
   const csv = $('csv');
@@ -464,7 +464,7 @@ function drawSettings() {
 let programs = [];
 async function drawAdmin() {
   const box = $('admin-list');
-  box.innerHTML = '<div class="panel empty" style="padding:24px"><span class="loader" role="status" aria-label="Loading"></span></div>';
+  box.innerHTML = '<div class="panel empty"><span class="loader" role="status" aria-label="Loading"></span></div>';
   try {
     programs = (await getDocs(collection(db, 'clubs'))).docs.map((d) => ({ ...d.data(), id: d.id, slug: d.data().slug || d.id })).sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
     await Promise.all(programs.map(async (p) => {
@@ -563,9 +563,9 @@ $('pw-form').addEventListener('submit', async (e) => {
 async function delProgram(p, btn) {
   const typed = await askText('Delete ' + p.name + '?', '', 'Type ' + p.slug + ' to confirm', 'Delete');
   if (!typed) return;
-  if (typed.trim().toLowerCase() !== p.slug) return ask('Not deleted', 'The address didn’t match.', 'OK', false, true);
+  if (typed.trim().toLowerCase() !== p.slug) return ask('Not deleted', 'The address didn’t match.', 'Got it', false, true);
   await spin(btn, async () => {
     try { await api('member', { action: 'delete', club: p.id, confirm: typed.trim() }); drawAdmin(); }
-    catch (x) { await ask('Couldn’t delete', x.message, 'OK', false, true); }
+    catch (x) { await ask('Couldn’t delete', x.message, 'Got it', false, true); }
   });
 }

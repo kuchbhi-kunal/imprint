@@ -2,12 +2,11 @@
 // restaurant's login), and under it "Want this for your restaurant or café?", which opens a request form.
 // Google sign-in shows only on the admin pages, for imprint's own accounts.
 import { spin } from '/js/spin.js';
-import { signIn, signInWithGoogle, api } from '/js/fb.js';
+import { signIn, api } from '/js/fb.js';
 
 const OWNER_DOMAIN = 'owners.tappy.fyi';
 const loginEmail = (v) => { v = String(v || '').trim().toLowerCase(); return v.includes('@') ? v : v + '@' + OWNER_DOMAIN; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const GOOGLE = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 
 const CSS = `
 .ta { max-width: 360px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
@@ -38,32 +37,26 @@ export function mountSignIn(el, { product, eyebrow, admin = false, onStart = () 
       <p class="eyebrow" style="text-align:center">${esc(eyebrow)}</p>
       <h1>Sign in</h1>
       <form novalidate>
-        <input class="input" name="user" type="text" placeholder="Username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" />
+        <input class="input" name="user" type="${admin ? 'email' : 'text'}" placeholder="${admin ? 'Email' : 'Username'}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" />
         <input class="input" name="password" type="password" placeholder="Password" autocomplete="current-password" maxlength="100" />
         <p class="err" role="alert" hidden></p>
         <button class="primary" type="submit">Sign in</button>
       </form>
-      ${admin ? '<div class="or">or</div><button class="primary google" type="button">' + GOOGLE + 'Continue with Google</button>' : ''}
-      <p class="ta-lead">Want this for your restaurant or café? <button type="button">Fill in the form</button></p>
+      ${admin ? '' : '<p class="ta-lead">Want this for your restaurant or café? <button type="button">Fill in the form</button></p>'}
     </div>`;
   const f = el.querySelector('form'), msg = el.querySelector('.err'), go = f.querySelector('.primary');
   const say = (t) => { msg.textContent = t || ''; msg.hidden = !t; };
   f.addEventListener('submit', async (e) => {
     e.preventDefault(); say('');
     const u = f.elements.user.value.trim(), p = f.elements.password.value;
-    if (!u || !p) return say('Enter your username and password.');
+    if (!u || !p) return say(admin ? 'Enter your email and password.' : 'Enter your username and password.');
     onStart();
     await spin(go, async () => {
       try { await signIn(loginEmail(u), p); onDone(); }
       catch (err) { onFail(); say(u.includes('@') ? err.message : err.message.replace(/email and password|email or password/i, 'username and password')); }
     });
   });
-  const g = el.querySelector('.google');
-  if (g) g.addEventListener('click', async () => {
-    say(''); onStart();
-    await spin(g, async () => { try { await signInWithGoogle(); onDone(); } catch (err) { onFail(); say(err.message); } });
-  });
-  el.querySelector('.ta-lead button').addEventListener('click', () => openLead(product));
+  el.querySelector('.ta-lead button')?.addEventListener('click', () => openLead(product));
 }
 
 /* ---------- the request form ---------- */

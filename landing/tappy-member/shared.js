@@ -81,7 +81,7 @@ export const MEMBER_CSS = `
 .mp-form .phone-in{position:relative}.mp-form .phone-in span{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--secondary)}.mp-form .phone-in .input{padding-left:50px}
 .mp-keep{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--secondary)}
 .mp-form .primary{height:50px;border:0;font:inherit;font-weight:600;font-size:16px;cursor:pointer;width:100%}
-.mp-form .err{color:#ff6b61;font-size:14px;margin:0}
+.mp-form .err{color:var(--danger);font-size:14px;margin:0}
 .mp-pts{display:flex;flex-direction:column;gap:12px;text-align:left}
 .mp-nums{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mp-nums.stack{grid-template-columns:1fr}
 .mp-nums>div{background:var(--surface);border-radius:var(--rb,16px);padding:16px}

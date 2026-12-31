@@ -4,7 +4,8 @@
 //   { addr, code }          -> { club: { name, slug, page }, status: 'active'|'new'|'blocked'|'none' }
 //   { addr, code: 'demo' }  -> the page with no card (status 'demo'): the page shows a sample member
 //   { addr, code, phone }   -> also { member: { first, points, balance, pointValue, history: [...] } }
-// Wrong numbers count on the card (shared with spending at the counter): 5 wrong and it pauses for an hour.
+// Wrong numbers count on the card (pageTries, separate from spending at the counter, so a stranger can't block
+// a member from paying): 5 wrong and the card page pauses for an hour. Counted in a transaction, so parallel guesses all count.
 import { db } from './lib/firebase.mjs';
 import { json, fail, readJson, allow, clientIp } from './lib/http.mjs';
 import { normPhone, cleanRules } from './member.mjs';
@@ -29,15 +30,22 @@ export default async (req, context) => {
   if (b.phone === undefined) return json(200, out);
 
   if (!(await allow('mcard|' + clientIp(req, context), 30, 3600))) return fail(429, 'Too many tries. Please wait a while.');
-  const lockedUntil = c.lockedUntil?.toMillis?.() || 0;
-  if (lockedUntil > Date.now()) return fail(429, 'Too many wrong numbers. Try again after ' + new Date(lockedUntil).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + '.');
-  const mRef = cs.ref.collection('members').doc(c.member), m = (await mRef.get()).data();
-  if (!m || normPhone(b.phone) !== m.phone) {
-    const tries = (c.tries || 0) + 1;
-    await cRef.set(tries >= MAX_TRIES ? { tries: 0, lockedUntil: new Date(Date.now() + LOCK_MS) } : { tries }, { merge: true });
-    return fail(403, tries >= MAX_TRIES ? 'Too many wrong numbers. Try again in an hour.' : 'That number doesn’t match this card. Use the number you gave when you got it.');
-  }
-  if (c.tries) await cRef.set({ tries: 0 }, { merge: true });
+  const mRef = cs.ref.collection('members').doc(c.member), phone = normPhone(b.phone);
+  const r = await db().runTransaction(async (t) => {
+    const cur = (await t.get(cRef)).data() || {}, m = (await t.get(mRef)).data();
+    const until = cur.pageLockedUntil?.toMillis?.() || 0;
+    if (until > Date.now()) return { locked: until };
+    if (!m || phone !== m.phone) {
+      const tries = (cur.pageTries || 0) + 1;
+      t.set(cRef, tries >= MAX_TRIES ? { pageTries: 0, pageLockedUntil: new Date(Date.now() + LOCK_MS) } : { pageTries: tries }, { merge: true });
+      return { wrong: tries };
+    }
+    if (cur.pageTries) t.set(cRef, { pageTries: 0 }, { merge: true });
+    return { m };
+  });
+  if (r.locked) return fail(429, 'Too many wrong numbers. Try again after ' + new Date(r.locked).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + '.');
+  if (r.wrong) return fail(403, r.wrong >= MAX_TRIES ? 'Too many wrong numbers. Try again in an hour.' : 'That number doesn’t match this card. Use the number you gave when you got it.');
+  const m = r.m;
   const tx = await mRef.collection('tx').orderBy('at', 'desc').limit(20).get();
   const rules = cleanRules(club.rules);
   out.member = {

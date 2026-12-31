@@ -597,7 +597,7 @@ function drawBlocks() {
       else if (b.type === 'experience') experienceEditor(b, body, sum);
       else (FIELDS[b.type] || []).forEach((f) => { const w = field(b, f, () => { fill(); sum(); }); w.setSum(sum); body.appendChild(w); });
       const foot = document.createElement('div'); foot.className = 'blk-f';
-      foot.innerHTML = '<div class="save-acts"><button class="ghost danger" type="button" data-a="cancel">Cancel</button><button class="ghost go" type="button" data-a="save">Save</button></div>';
+      foot.innerHTML = '<div class="save-acts"><button class="ghost" type="button" data-a="cancel">Cancel</button><button class="ghost go" type="button" data-a="save">Save</button></div>';
       foot.addEventListener('click', act);
       body.appendChild(foot);
     };

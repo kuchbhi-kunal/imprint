@@ -21,6 +21,7 @@ const html = (status, body, cdnSeconds) => new Response(body, {
     'netlify-cdn-cache-control': 'public, durable, max-age=' + cdnSeconds + ', stale-while-revalidate=86400',
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'strict-origin-when-cross-origin',
+    'x-frame-options': 'SAMEORIGIN',
   },
 });
 

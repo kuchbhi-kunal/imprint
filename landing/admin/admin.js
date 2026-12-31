@@ -3,6 +3,7 @@
 // see orders the admin has shared with them. The Firestore and Storage rules enforce the same thing server-side.
 import { SHOP_OPEN, ready, onUser, isMember, signIn, signOut, db, api, auth } from '/js/fb.js';
 import { spin } from '/js/spin.js';
+import { ask, tell } from '/js/ask.js';
 import { GA_ID } from '/js/config.js';
 import { money, promoSummary } from '/js/pricing.js';
 import {
@@ -290,7 +291,7 @@ async function toggleShare(sw) {
   catch (err) {
     console.error(err);
     document.querySelectorAll(`[data-share="${sw.dataset.share}"]`).forEach((x) => x.setAttribute('aria-checked', !on));
-    alert('Couldn’t change sharing: ' + err.message);
+    tell('Couldn’t change sharing', err.message);
   } finally { sw.disabled = false; }
 }
 document.addEventListener('click', (e) => { const sw = e.target.closest('#d-body [data-share]'); if (sw) toggleShare(sw); });
@@ -587,8 +588,8 @@ $('promo-list').addEventListener('click', async (e) => {
   if (!code) return;
   if (b.dataset.pe) return showPromoForm(promos.find((p) => p.code === code));
   if (b.dataset.pd) {
-    if (!confirm(`Delete ${code}? Customers won’t be able to use it any more. Orders that used it keep their discount.`)) return;
-    try { await deleteDoc(doc(db, 'promos', code)); logAct('promo', `Deleted promo code ${code}`); } catch (err) { alert('Couldn’t delete: ' + err.message); }
+    if (!(await ask('Delete ' + code + '?', 'Customers won’t be able to use it any more. Orders that used it keep their discount.', 'Delete', true))) return;
+    try { await deleteDoc(doc(db, 'promos', code)); logAct('promo', `Deleted promo code ${code}`); } catch (err) { tell('Couldn’t delete', err.message); }
     return;
   }
   const on = b.getAttribute('aria-checked') !== 'true';
@@ -597,7 +598,7 @@ $('promo-list').addEventListener('click', async (e) => {
     await updateDoc(doc(db, 'promos', code), { [b.dataset.pv ? 'visible' : 'active']: on, updatedAt: serverTimestamp() });
     logAct('promo', b.dataset.pv ? `${on ? 'Showed' : 'Hid'} ${code} in the cart` : `Turned ${code} ${on ? 'on' : 'off'}`);
   }
-  catch (err) { b.setAttribute('aria-checked', !on); alert('Couldn’t save: ' + err.message); }
+  catch (err) { b.setAttribute('aria-checked', !on); tell('Couldn’t save', err.message); }
   finally { b.disabled = false; }
 });
 function showPromoForm(p) {
@@ -683,16 +684,16 @@ $('member-list').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const row = b.closest('[data-uid]'), m = [...members, ...admins].find((x) => x.uid === row?.dataset.uid); if (!m) return;
   if (b.hasAttribute('data-mr')) {
-    if (!confirm(`Remove ${memberName(m)}? Their login is deleted and they lose access straight away.`)) return;
-    await spin(b, async () => { try { await api('admin-members', { action: 'remove', uid: m.uid }); } catch (err) { alert(err.message); } });
+    if (!(await ask('Remove ' + memberName(m) + '?', 'Their login is deleted and they lose access straight away.', 'Remove', true))) return;
+    await spin(b, async () => { try { await api('admin-members', { action: 'remove', uid: m.uid }); } catch (err) { tell('Something went wrong', err.message); } });
   } else if (b.hasAttribute('data-mp')) {
-    if (!confirm(`Set a new password for ${memberName(m)}? Their old password stops working and they’re signed out.`)) return;
+    if (!(await ask('Set a new password for ' + memberName(m) + '?', 'Their old password stops working and they’re signed out.', 'Set new password'))) return;
     const pw = genPassword();
     await spin(b, async () => {
       try {
         await api('admin-members', { action: 'password', uid: m.uid, password: pw });
         const out = row.querySelector('.pw-out'); out.innerHTML = credBox(m.username || m.email, pw); out.hidden = false;
-      } catch (err) { alert(err.message); }
+      } catch (err) { tell('Something went wrong', err.message); }
     });
   }
 });
@@ -719,7 +720,7 @@ $('member-form').addEventListener('submit', async (e) => {
   if (pw.length < 8) return formMsg('member-form-msg', 'err', 'Use a password of at least 8 characters.');
   await spin(e.target.querySelector('[type=submit]'), async () => {
     try {
-      if (newRole === 'admin' && !confirm('Make ' + (el.name.value.trim() || username) + ' an admin? They can see and change everything here, including customers, settings and promo codes.')) return;
+      if (newRole === 'admin' && !(await ask('Make ' + (el.name.value.trim() || username) + ' an admin?', 'They can see and change everything here, including customers, settings and promo codes.', 'Make admin'))) return;
       await api('admin-members', { action: 'add', username, password: pw, name: el.name.value.trim(), role: newRole });
       $('member-form').hidden = true; $('member-new').hidden = false;
       const out = document.createElement('p'); out.className = 'note added-msg';
@@ -737,10 +738,10 @@ function paintTeam() {
 $('all-orders').addEventListener('click', async () => {
   const sw = $('all-orders'); if (sw.disabled || !isAdminRole()) return;
   const on = !team.allOrders;
-  if (on && !confirm('Let members see every order, with customer details and print files?')) return;
+  if (on && !(await ask('Let members see every order?', 'They’ll see customer details and print files too.', 'Allow'))) return;
   sw.disabled = true; sw.setAttribute('aria-checked', on);
   try { await setDoc(doc(db, 'settings', 'team'), { allOrders: on, updatedAt: serverTimestamp() }); logAct('all_orders', on ? 'Turned on: members see all orders' : 'Turned off: members only see shared orders'); }
-  catch (err) { sw.setAttribute('aria-checked', !on); alert('Couldn’t save: ' + err.message); }
+  catch (err) { sw.setAttribute('aria-checked', !on); tell('Couldn’t save', err.message); }
   finally { sw.disabled = false; }
 });
 
@@ -770,7 +771,7 @@ $('act-who').addEventListener('change', paintActivity);
 $('act-table').addEventListener('click', (e) => {
   const a = e.target.closest('[data-open]'); if (!a) return;
   e.preventDefault();
-  if (orders.some((o) => o.id === a.dataset.open)) openOrder(a.dataset.open); else alert('That order isn’t in the list any more.');
+  if (orders.some((o) => o.id === a.dataset.open)) openOrder(a.dataset.open); else tell('That order isn’t in the list any more');
 });
 
 ready.then((u) => { if (!u) screen('signin'); });

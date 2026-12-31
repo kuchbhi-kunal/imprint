@@ -21,9 +21,6 @@
     .auth .primary { margin-top: 6px; }
     .auth .forgot { align-self: center; background: none; border: 0; padding: 6px; cursor: pointer; font: inherit; color: var(--secondary); }
     .auth .forgot:hover { color: var(--text); }
-    .addr-in { display: flex; align-items: center; background: var(--surface-2); border-radius: 12px; padding-left: 14px; }
-    .addr-in span { color: var(--secondary); font-size: 15px; white-space: nowrap; }
-    .addr-in .input { background: none; padding-left: 1px; }
 
     .dash-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
     .dash-head h1 { margin-top: 6px; }
@@ -32,7 +29,7 @@
     @media (max-width: 560px) { .tabs { display: flex; overflow-x: auto; scrollbar-width: none; } .tabs::-webkit-scrollbar { display: none; } .tabs button { flex: 1 0 auto; } }
 
     /* admin */
-    .as-admin { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; padding: 10px 16px; background: #ff9f0a; color: #000; font-size: 14px; text-align: center; }
+    .as-admin { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; padding: 10px 16px; background: var(--orange); color: #000; font-size: 14px; text-align: center; }
     .as-admin .ghost { background: rgba(0, 0, 0, 0.14); color: #000; text-decoration: none; }
     .a-row { align-items: center; gap: 16px; }
     .a-row .nm { flex: 1; min-width: 0; }
@@ -71,9 +68,9 @@
     .ev-h b { font-weight: 600; }
     .ev p { font-size: 15px; overflow-wrap: anywhere; }
     .who { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--surface-2); color: var(--secondary); }
-    .who.customer { background: rgba(10, 132, 255, 0.18); color: #64aaff; }
-    .who.staff { background: rgba(48, 209, 88, 0.16); color: #4cd97b; }
-    .who.admin { background: rgba(255, 159, 10, 0.2); color: #ffb340; }
+    .who.customer { background: rgba(10, 132, 255, 0.18); color: var(--blue-text); }
+    .who.staff { background: rgba(48, 209, 88, 0.16); color: var(--green-text); }
+    .who.admin { background: rgba(255, 159, 10, 0.2); color: var(--orange-text); }
     section[data-pane] { max-width: 760px; }
 
     /* page */
@@ -117,22 +114,19 @@
     .sheet .seg { display: grid; width: 100%; }
     .sheet .acts { display: flex; gap: 10px; margin-top: 6px; }
     .sheet .acts .primary { flex: 1; }
-    .price-in { display: flex; align-items: center; background: var(--surface-2); border-radius: 12px; padding-left: 14px; }
-    .price-in span { color: var(--secondary); }
-    .price-in .input { background: none; padding-left: 4px; }
     .row.tog { padding: 0 2px; min-height: 40px; }
-    .set-h { font-size: 13px; color: var(--secondary); text-transform: uppercase; letter-spacing: 0.04em; margin: 32px 4px 10px; }
+    .set-h { font-size: 13px; color: var(--secondary); text-transform: uppercase; letter-spacing: 0.6px; margin: 32px 4px 10px; }
     .chg .nm b { font-weight: 500; }
     .chg .nm small { display: block; color: var(--secondary); font-size: 13px; }
     .chg-acts { display: flex; align-items: center; gap: 10px; flex: none; }
     .chg.off .nm { opacity: 0.45; }
     .preview { margin-top: 12px; }
     .preview .note { margin-bottom: 8px; }
-    .icon-btn.sm { width: 32px; height: 32px; }
+    .icon-btn.sm { width: 34px; height: 34px; }
     .icon-btn.sm svg { width: 18px; height: 18px; }
     .icon-btn:disabled { opacity: 0.3; cursor: default; }
     /* orders */
-    .tab-n:not(:empty) { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: #ff453a; color: #fff; font-size: 11px; font-weight: 600; vertical-align: 1px; }
+    .tab-n:not(:empty) { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 600; vertical-align: 1px; }
     .live { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
     .live b { font-weight: 500; }
     .live .note { margin-top: 2px; }
@@ -141,10 +135,10 @@
     .i-photo .th { width: 64px; height: 64px; border-radius: 12px; background: var(--surface-2) center / cover no-repeat; flex: none; }
     .item .nm .dthumb { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex: none; }
     .addr-st .use { background: none; border: 0; padding: 0; color: var(--text); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-    .o-h { font-size: 13px; color: var(--secondary); text-transform: uppercase; letter-spacing: 0.04em; margin: 22px 4px 10px; }
+    .o-h { font-size: 13px; color: var(--secondary); text-transform: uppercase; letter-spacing: 0.6px; margin: 22px 4px 10px; }
     .o-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
     .ocard { background: var(--surface); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-    .ocard.fresh, .ocard.billreq { box-shadow: 0 0 0 1.5px #ff9f0a inset; }
+    .ocard.fresh, .ocard.billreq { box-shadow: 0 0 0 1.5px var(--orange) inset; }
     .ocard .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
     .ocard .top b { font-size: 17px; font-weight: 600; }
     .ocard .top span { font-size: 13px; color: var(--secondary); white-space: nowrap; }
@@ -152,17 +146,12 @@
     .lines li { display: flex; justify-content: space-between; gap: 10px; }
     .lines li span:last-child { font-variant-numeric: tabular-nums; color: var(--secondary); white-space: nowrap; }
     .lines li.gone { color: var(--danger); }
-    .onote { font-size: 14px; color: #ff9f0a; }
+    .onote { font-size: 14px; color: var(--orange); }
     .oacts { display: flex; gap: 8px; }
     .oacts .primary { flex: 1; height: 40px; }
     .oacts .ghost { height: 40px; }
     .sub-o { border-top: 0.5px solid var(--separator); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
     .sub-o .st { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--secondary); }
-    .st-pill { font-size: 12px; padding: 3px 8px; border-radius: 10px; background: var(--surface-2); color: var(--secondary); }
-    .st-pill.accepted { background: rgba(10, 132, 255, 0.18); color: #64aaff; }
-    .st-pill.served { background: rgba(48, 209, 88, 0.16); color: #4cd97b; }
-    .st-pill.cancelled { background: rgba(255, 69, 58, 0.14); color: #ff6b61; text-decoration: none; }
-    .st-pill.bill { background: rgba(255, 159, 10, 0.18); color: #ffb340; }
     .ttl { display: flex; justify-content: space-between; font-weight: 600; border-top: 0.5px solid var(--separator); padding-top: 10px; }
     .ocard .ghost.wide { width: 100%; height: 40px; }
     @media (max-width: 560px) { .tbl { flex-wrap: wrap; } .tbl-acts { width: 100%; } .tbl-acts .ghost { flex: 1; } }
@@ -201,8 +190,6 @@
       <div class="h-sum a-sum" id="admin-sum"></div>
       <input class="input" id="admin-q" type="search" placeholder="Search by name, address or email" aria-label="Search restaurants" style="max-width:420px;margin-bottom:16px" />
       <div id="admin-list"></div>
-      <h2 class="set-h">Requests from the website</h2>
-      <div id="leads"></div>
     </section>
     <section class="auth" id="denied" hidden>
       <h1 style="text-align:center">Not available</h1>

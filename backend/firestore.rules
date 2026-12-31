@@ -128,7 +128,8 @@ service cloud.firestore {
     match /restaurants/{rid} {
       allow get: if true;
       allow list: if isAdmin(); // tappy.fyi/order/admin
-      allow create: if memberUser()
+      // Restaurants are made by imprint admins (functions/tappy-owners.mjs, server side), never from a browser.
+      allow create: if false
         && rid.matches('[a-z0-9][a-z0-9-]{1,28}[a-z0-9]') && !(rid in ['edit', 'admin']) // tappy.fyi/order/edit and /admin are ours
         && request.resource.data.keys().hasOnly(['uid', 'slug', 'name', 'email', 'open', 'menu', 'charges', 'gstin', 'createdAt', 'updatedAt'])
         && request.resource.data.get('email', '') == request.auth.token.get('email', '')
@@ -178,7 +179,7 @@ service cloud.firestore {
             && request.resource.data.n is int && (request.resource.data.session == null || request.resource.data.session is string))
           || (signedIn()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['session'])
-            && request.resource.data.session is string
+            && request.resource.data.session is string && request.resource.data.session.matches('[A-Za-z0-9]{6,40}')
             && existsAfter(/databases/$(database)/documents/restaurants/$(rid)/sessions/$(request.resource.data.session))
             && tableFree(rid, resource.data.session));
         allow delete: if ownsRestaurant(rid);
@@ -201,7 +202,7 @@ service cloud.firestore {
       match /sessions/{sid} {
         allow get: if true;
         allow list: if ownsRestaurant(rid);
-        allow create: if signedIn()
+        allow create: if signedIn() && sid.matches('[A-Za-z0-9]{6,40}') // ids end up in pages: plain letters and digits only
           && request.resource.data.keys().hasOnly(['table', 'tableName', 'status', 'openedAt', 'lastAt', 'billAt'])
           && request.resource.data.table is string && request.resource.data.tableName is string && request.resource.data.tableName.size() <= 40
           && request.resource.data.status == 'open' && request.resource.data.billAt == null
@@ -219,7 +220,7 @@ service cloud.firestore {
         // from the menu (lines, total), so prices can't be faked from a phone.
         match /tableOrders/{oid} {
           allow get, list: if true;
-          allow create: if signedIn()
+          allow create: if signedIn() && oid.matches('[A-Za-z0-9]{6,40}')
             && request.resource.data.keys().hasOnly(['table', 'items', 'note', 'status', 'by', 'createdAt'])
             && request.resource.data.status == 'new' && request.resource.data.by == request.auth.uid
             && request.resource.data.createdAt == request.time

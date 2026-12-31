@@ -6,7 +6,7 @@ import { cropPhoto } from '/js/crop.js';
 import { ref, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js';
 import { db, auth, storage, onUser, isMember, signOut, api } from '/js/fb.js';
 import { mountSignIn, openLead } from '/js/tappy-auth.js';
-import { drawLeads } from '/js/tappy-leads.js';
+import { mountLeads } from '/js/tappy-leads.js';
 import {
   doc, getDoc, collection, getDocs, writeBatch, updateDoc, setDoc, deleteDoc, serverTimestamp, onSnapshot, query, where,
   addDoc, orderBy, limit, Timestamp, getCountFromServer,
@@ -42,7 +42,7 @@ onUser(async (u) => {
   if (!user) { show('auth'); return; }
   try {
     if (ADMIN_PAGE || AS) amAdmin = await getDoc(doc(db, 'admins', user.uid)).then((d) => d.exists(), () => false);
-    if (ADMIN_PAGE) { if (!amAdmin) return show('denied'); show('admin'); drawLeads($('leads')); return drawAdmin(); }
+    if (ADMIN_PAGE) { if (!amAdmin) return show('denied'); show('admin'); if (!$('admin').querySelector('.lead-btn')) mountLeads($('new-r')); return drawAdmin(); }
     let rid = AS && await restaurantId(AS); // ?r= may be an old or new address, or the id
     if (!rid) {
       const own = await getDoc(doc(db, 'restaurantOwners', user.uid));
@@ -123,7 +123,7 @@ let saving = Promise.resolve();
 function save(fields) {
   Object.assign(r, fields);
   saving = saving.then(() => updateDoc(doc(db, 'restaurants', r.id), { ...fields, updatedAt: serverTimestamp() }))
-    .catch((e) => { console.error(e); ask('Couldn’t save', 'Check your connection and try again. Refresh the page to see what was saved.', 'OK', false, true); });
+    .catch((e) => { console.error(e); ask('Couldn’t save', 'Check your connection and try again. Refresh the page to see what was saved.', 'Got it', false, true); });
   return saving;
 }
 
@@ -168,13 +168,13 @@ function drawHistory() {
   const head = `<div class="h-bar"><div class="h-day"><button class="icon-btn sm" type="button" data-a="prev" aria-label="Day before">${ICON.left}</button>
       <b>${label}</b><button class="icon-btn sm" type="button" data-a="next" aria-label="Day after"${histDay >= today ? ' disabled' : ''}>${ICON.right}</button></div>
       <select class="input h-tbl" id="h-tbl" aria-label="Table"></select></div>`;
-  if (!histData) { box.innerHTML = head + '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0"><span class="loader" role="status" aria-label="Loading"></span></p></div>'; fillTableFilter([]); loadHistory().then(drawHistory, (e) => { console.error(e); box.innerHTML = head + '<div class="panel empty"><p class="muted">Couldn’t load the history. Refresh to try again.</p></div>'; }); return; }
+  if (!histData) { box.innerHTML = head + '<div class="panel empty"><p class="muted"><span class="loader" role="status" aria-label="Loading"></span></p></div>'; fillTableFilter([]); loadHistory().then(drawHistory, (e) => { console.error(e); box.innerHTML = head + '<div class="panel empty"><p class="muted">Couldn’t load the history. Refresh to try again.</p></div>'; }); return; }
   const { ev, sum } = histData;
   const shown = ev.filter((e) => !histTable || (histTable === '-' ? !e.table : e.table === histTable));
   box.innerHTML = head
     + `<div class="h-sum"><div><b>${sum.bills}</b><span>bill${sum.bills === 1 ? '' : 's'} paid</span></div><div><b>${rupees(sum.total)}</b><span>billed</span></div><div><b>${sum.orders}</b><span>order${sum.orders === 1 ? '' : 's'}</span></div><div><b>${sum.cancelled}</b><span>cancelled</span></div></div>`
     + (shown.length ? '<div class="group h-list">' + shown.map((e) => `<div class="ev"><span class="ev-t">${hm(e.at)}</span><div class="ev-b"><div class="ev-h">${e.table ? '<b>' + esc(e.table) + '</b>' : '<b class="muted">Restaurant</b>'}<span class="who ${e.who}">${WHO[e.who]}</span></div><p>${esc(e.text)}</p></div></div>`).join('') + '</div>'
-      : '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0">Nothing happened ' + (label === 'Today' ? 'yet today' : 'on this day') + '.</p></div>')
+      : '<div class="panel empty"><p class="muted">Nothing happened ' + (label === 'Today' ? 'yet today' : 'on this day') + '.</p></div>')
     + '<p class="note" style="margin:12px 4px 0">Bills are listed on the day they were opened.</p>';
   fillTableFilter(ev);
 }
@@ -192,7 +192,7 @@ $('p-history').addEventListener('click', (e) => {
 /* ---------- admin: every restaurant ---------- */
 async function drawAdmin() {
   const box = $('admin-list');
-  box.innerHTML = '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0"><span class="loader" role="status" aria-label="Loading"></span></p></div>';
+  box.innerHTML = '<div class="panel empty"><p class="muted"><span class="loader" role="status" aria-label="Loading"></span></p></div>';
   try {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const list = (await getDocs(collection(db, 'restaurants'))).docs.map((d) => ({ ...d.data(), id: d.id, slug: d.data().slug || d.id })).sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
@@ -213,7 +213,7 @@ async function drawAdmin() {
             <small>${esc(ORDER_HOST + x.slug)} · ${usernameOf(x.email) ? 'username <span class="mono">' + esc(usernameOf(x.email)) + '</span>' : esc(x.email || 'owner email not known yet')} · since ${new Date(ms(x.createdAt)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</small>
             <small>${x.nDishes} dish${x.nDishes === 1 ? '' : 'es'} · ${x.nTables} table${x.nTables === 1 ? '' : 's'} · ${x.nOpen} open now · ${x.nToday} bill${x.nToday === 1 ? '' : 's'} today</small></div>
           <div class="a-acts"><a class="primary" href="${dashUrl(x.id)}">Open</a><a class="ghost sm" href="${pageEditorUrl(x.id)}">Edit page</a><a class="ghost sm" href="${restaurantUrl(x.slug)}" target="_blank" rel="noopener">View</a>${usernameOf(x.email) ? `<button class="ghost sm" type="button" data-pw="${esc(x.id)}">New password</button>` : ''}<button class="ghost sm danger" type="button" data-del="${esc(x.id)}">Delete</button></div></div>`).join('') + '</div>'
-        : '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0">' + (list.length ? 'No restaurant matches.' : 'No restaurants yet.') + '</p></div>';
+        : '<div class="panel empty"><p class="muted">' + (list.length ? 'No restaurant matches.' : 'No restaurants yet.') + '</p></div>';
     };
     $('admin-q').oninput = draw; draw();
     box.onclick = (e) => {
@@ -262,10 +262,10 @@ async function delRestaurant(x, btn) {
   if (!ok) return;
   const typed = await askText('Type ' + x.slug + ' to delete it', '', x.slug, 'Delete for good');
   if (typed === null) return;
-  if (typed.trim().toLowerCase() !== x.slug) return ask('Not deleted', 'The address you typed didn’t match ' + x.slug + '.', 'OK', false, true);
+  if (typed.trim().toLowerCase() !== x.slug) return ask('Not deleted', 'The address you typed didn’t match ' + x.slug + '.', 'Got it', false, true);
   await spin(btn, async () => {
     try { await api('tappy-owners', { action: 'delete', slug: x.id, confirm: typed.trim() }); drawAdmin(); }
-    catch (err) { ask('Couldn’t delete it', err.message || 'Please try again.', 'OK', false, true); }
+    catch (err) { ask('Couldn’t delete it', err.message || 'Please try again.', 'Got it', false, true); }
   });
 }
 let pwFor = null;
@@ -443,7 +443,7 @@ function drawTables() {
   const box = $('p-tables');
   const head = `<div class="head-acts"><p class="note">Each table gets its own link. Write it to the table’s NFC card with the imprint app, or print its QR code.</p>
     <button class="primary" type="button" id="add-tbl" style="width:auto;padding:0 22px;flex:none">Add table</button></div>`;
-  if (!tables.length) { box.innerHTML = head + '<div class="panel empty"><p class="muted" style="margin:0">No tables yet.</p></div>'; }
+  if (!tables.length) { box.innerHTML = head + '<div class="panel empty"><p class="muted">No tables yet.</p></div>'; }
   else box.innerHTML = head + '<div class="group">' + tables.map((t, i) => `<div class="row tbl" data-t="${i}">
       <div class="nm"><b>${esc(t.name)}</b><small>${esc(tableUrl(r.slug, t.code).replace(/^https:\/\//, ''))}</small></div>
       <div class="tbl-acts"><button class="ghost sm" type="button" data-a="copy">Copy link</button><button class="ghost sm" type="button" data-a="qr">QR</button>
@@ -459,7 +459,7 @@ async function addTable() {
       tables.push({ code, name: 'Table ' + n, n, session: null }); drawTables(); log('tables', 'Added Table ' + n, 'Table ' + n); return;
     } catch (e) { console.error(e); } // a code clash (very unlikely) fails the create rule: try a new code
   }
-  ask('Couldn’t add a table', 'Please try again.', 'OK', false, true);
+  ask('Couldn’t add a table', 'Please try again.', 'Got it', false, true);
 }
 $('p-tables').addEventListener('click', async (e) => {
   const a = e.target.closest('[data-a]'), row = e.target.closest('[data-t]'); if (!a || !row) return;
@@ -699,20 +699,20 @@ function drawOrders() {
   h += '<p class="o-h">New orders</p>';
   h += fresh.length ? '<div class="o-list">' + fresh.map(({ o, s, sid }) => {
     const ls = linesOf(o), okLines = ls.filter((l) => !l.gone && l.ok !== false);
-    return `<div class="ocard fresh" data-s="${sid}" data-o="${o.id}"><div class="top"><b>${esc(s.tableName)}</b><span>${ago(o.createdAt)}</span></div>${linesHtml(ls)}
+    return `<div class="ocard fresh" data-s="${esc(sid)}" data-o="${esc(o.id)}"><div class="top"><b>${esc(s.tableName)}</b><span>${ago(o.createdAt)}</span></div>${linesHtml(ls)}
       ${o.note ? '<p class="onote">“' + esc(o.note) + '”</p>' : ''}
       <div class="oacts"><button class="ghost danger" type="button" data-a="cancel">Cancel</button><button class="primary" type="button" data-a="accept"${okLines.length ? '' : ' disabled'}>Accept · ${rupees(okLines.reduce((n, l) => n + l.price * l.qty, 0))}</button></div></div>`;
-  }).join('') + '</div>' : '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0">No new orders.</p></div>';
+  }).join('') + '</div>' : '<div class="panel empty"><p class="muted">No new orders.</p></div>';
   const busyTables = open.filter(([sid]) => (orders.get(sid) || []).some((o) => o.status !== 'new')).sort((a, b) => (b[1].billAt ? 1 : 0) - (a[1].billAt ? 1 : 0));
   h += '<p class="o-h">Open tables</p>';
   h += busyTables.length ? '<div class="o-list">' + busyTables.map(([sid, s]) => {
     const list = (orders.get(sid) || []).filter((o) => o.status !== 'new');
-    return `<div class="ocard${s.billAt ? ' billreq' : ''}" data-s="${sid}"><div class="top"><b>${esc(s.tableName)}</b><span>${s.billAt ? '<span class="st-pill bill">Bill requested</span> ' : ''}open ${ago(s.openedAt).replace(' ago', '')}</span></div>`
-      + list.map((o) => `<div class="sub-o" data-o="${o.id}"><div class="st"><span class="st-pill ${o.status}">${LABEL[o.status]}</span><span>${ago(o.createdAt)}${o.status === 'accepted' ? ' · <button class="ghost sm" type="button" data-a="served">Served</button>' : ''}</span></div>${linesHtml(linesOf(o))}${o.note ? '<p class="onote">“' + esc(o.note) + '”</p>' : ''}</div>`).join('')
+    return `<div class="ocard${s.billAt ? ' billreq' : ''}" data-s="${esc(sid)}"><div class="top"><b>${esc(s.tableName)}</b><span>${s.billAt ? '<span class="st-pill bill">Bill requested</span> ' : ''}open ${ago(s.openedAt).replace(' ago', '')}</span></div>`
+      + list.map((o) => `<div class="sub-o" data-o="${esc(o.id)}"><div class="st"><span class="st-pill ${o.status}">${LABEL[o.status]}</span><span>${ago(o.createdAt)}${o.status === 'accepted' ? ' · <button class="ghost sm" type="button" data-a="served">Served</button>' : ''}</span></div>${linesHtml(linesOf(o))}${o.note ? '<p class="onote">“' + esc(o.note) + '”</p>' : ''}</div>`).join('')
       + `<div>${billHtml(computeBill(orders.get(sid) || [], r.charges), { items: false })}</div>`
       + (s.billAt ? '<button class="ghost wide" type="button" data-a="reopen">Let them order again</button>' : '')
       + '<button class="ghost wide" type="button" data-a="clear">Paid, clear table</button></div>';
-  }).join('') + '</div>' : '<div class="panel empty" style="padding:24px"><p class="muted" style="margin:0">No tables are open.</p></div>';
+  }).join('') + '</div>' : '<div class="panel empty"><p class="muted">No tables are open.</p></div>';
   box.innerHTML = h;
   $('open-sw').onclick = () => { const on = !r.open; save({ open: on }); drawOrders(); log('open', on ? 'Started taking orders' : 'Stopped taking orders'); };
 }
@@ -728,7 +728,7 @@ $('p-orders').addEventListener('click', async (e) => {
       await spin(a, () => updateDoc(ref, { status: 'accepted', lines, total, acceptedAt: serverTimestamp() }));
       log('accept', 'Accepted ' + lines.map((l) => l.qty + ' × ' + l.name).join(', ') + ' · ' + rupees(total) + (dropped ? ' (' + dropped + ' sold-out item' + (dropped > 1 ? 's' : '') + ' left out)' : ''), s.tableName);
     } else if (a.dataset.a === 'cancel' && o) {
-      if (!(await ask('Cancel this order?', 'The customer will see it as cancelled.', 'Cancel order', true))) return;
+      if (!(await ask('Cancel this order?', 'The customer will see it as cancelled.', 'Cancel order', true, false, 'Keep order'))) return;
       await updateDoc(ref, { status: 'cancelled', cancelledAt: serverTimestamp() });
       log('cancel', 'Cancelled ' + linesOf(o).map((l) => l.qty + ' × ' + l.name).join(', '), s.tableName);
     } else if (a.dataset.a === 'served' && o) {
@@ -742,5 +742,5 @@ $('p-orders').addEventListener('click', async (e) => {
       if (!(await ask('Clear ' + s.tableName + '?', (pending ? 'It still has a new order nobody has accepted. ' : '') + 'Mark it paid. The next people who tap the card start a fresh bill.', 'Paid, clear table'))) return;
       await closeSession(sid, s);
     }
-  } catch (err) { console.error(err); ask('That didn’t work', 'Check your connection and try again.', 'OK', false, true); }
+  } catch (err) { console.error(err); ask('That didn’t work', 'Check your connection and try again.', 'Got it', false, true); }
 });

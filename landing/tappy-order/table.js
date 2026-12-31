@@ -99,9 +99,9 @@ function draw() {
   else if (live && live.billAt) h += '<p class="notice">You’ve asked for the bill. Need something else? Please ask a member of staff.</p>';
   if (live && mine.length) {
     h += '<section class="mine"><h2>Orders at this table</h2><div class="group">' + mine.map((o) => {
-      const ls = o.lines || (o.items || []).map((i) => ({ name: dish(i.id)?.name || 'Item', qty: i.qty, price: dish(i.id)?.price || 0 }));
+      const ls = o.lines || (o.items || []).map((i) => ({ name: dish(i.id)?.name || 'Item', qty: Math.max(0, Math.min(99, parseInt(i.qty, 10) || 0)), price: dish(i.id)?.price || 0 }));
       return `<div class="mo"><div class="mo-h"><span class="st ${o.status}">${STATUS[o.status] || ''}</span><span class="muted">${new Date(ms(o.createdAt)).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</span></div>`
-        + '<ul>' + ls.map((l) => `<li><span>${l.qty} × ${esc(l.name)}</span></li>`).join('') + '</ul></div>';
+        + '<ul>' + ls.map((l) => `<li><span>${esc(l.qty)} × ${esc(l.name)}</span></li>`).join('') + '</ul></div>';
     }).join('') + '</div>';
     if (mine.some((o) => o.status === 'accepted' || o.status === 'served'))
       h += `<button class="${live.billAt ? 'primary' : 'ghost'} wide" type="button" id="bill-btn">${live.billAt ? 'View your bill' : 'Ask for bill'}</button>`;
@@ -182,7 +182,7 @@ function openReview() {
   const ids = Object.keys(cart).filter((id) => cart[id] > 0 && dish(id));
   if (!ids.length) return closeReview();
   const total = ids.reduce((s, id) => s + cart[id] * dish(id).price, 0);
-  $('rv-list').innerHTML = ids.map((id) => `<div class="rv" data-id="${id}"><div><b>${esc(dish(id).name)}</b><span class="muted">${rupees(dish(id).price * cart[id])}</span></div>
+  $('rv-list').innerHTML = ids.map((id) => `<div class="rv" data-id="${esc(id)}"><div><b>${esc(dish(id).name)}</b><span class="muted">${rupees(dish(id).price * cart[id])}</span></div>
       <div class="qty"><button type="button" data-a="dec" aria-label="One less">−</button><output>${cart[id]}</output><button type="button" data-a="inc" aria-label="One more">+</button></div></div>`).join('')
     + `<div class="rv-total"><span>Total</span><span>${rupees(total)}</span></div>`;
   $('rv-msg').hidden = true;

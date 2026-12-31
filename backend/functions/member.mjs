@@ -13,7 +13,7 @@
 // Money is in paise. Points are whole numbers; rules.pointValue says what one point is worth (paise).
 //
 // Actions (body.action):
-//   owner or admin: rules, cards, activate, earn, topup, spend, adjust, edit, replace, block, unblock
+//   owner or admin: rules, activate, earn, topup, spend, adjust, edit, replace, block, unblock
 //   admin only:     create, password, delete
 import { auth, db, bucket, userFrom, FieldValue } from './lib/firebase.mjs';
 import { json, fail, readJson } from './lib/http.mjs';
@@ -106,6 +106,7 @@ export default async (req) => {
     club.rules = cleanRules(club.rules);
     const fn = ACTIONS[b.action];
     if (!fn) return fail(400, 'Unknown action');
+    if (b.action === 'cards' && !admin) return fail(403, 'Ask imprint for more member pages.'); // extra pages are paid: admins make them
     return await fn(club, b);
   } catch (e) {
     if (e.userMessage) return fail(e.status || 400, e.userMessage);

@@ -20,6 +20,7 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js" />
   <link rel="modulepreload" href="/js/config.js" />
   <link rel="modulepreload" href="/js/spin.js" />
+  <link rel="modulepreload" href="/js/ask.js" />
   <link rel="modulepreload" href="/js/pricing.js" />
   <link rel="modulepreload" href="/admin/print.js" />
   <link rel="modulepreload" href="/js/orders-ui.js" />
@@ -206,7 +207,7 @@
             <label class="fld"><span>Username (their login)</span><input class="input mono-in lower" name="username" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="printshop" /></label>
           </div>
           <div class="fld"><span>Access</span><div class="seg" id="member-role"><button type="button" data-role="member" aria-pressed="true">Member</button><button type="button" data-role="admin" aria-pressed="false">Admin</button></div><p class="note" id="member-role-note">Sees only the orders you share, and can update them.</p></div>
-          <label class="fld"><span>Password (at least 8 characters)</span><span class="pw-row"><input class="input" name="password" type="text" autocomplete="new-password" autocapitalize="off" spellcheck="false" /><button class="ghost sm" type="button" id="member-gen">Generate</button></span></label>
+          <label class="fld"><span>Password (at least 8 characters)</span><span class="pw-row input-row"><input class="input" name="password" type="text" autocomplete="new-password" autocapitalize="off" spellcheck="false" /><button class="ghost" type="button" id="member-gen">Generate</button></span></label>
           <p class="note" id="member-form-msg" hidden></p>
           <div class="form-btns"><button class="ghost sm" type="button" id="member-cancel">Cancel</button><button class="primary sm-primary" type="submit">Create login</button></div>
         </form>

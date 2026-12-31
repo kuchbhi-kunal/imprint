@@ -14,7 +14,7 @@ export default async (req, context) => {
   const email = String(((await readJson(req)) || {}).email || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return fail(400, 'Enter a valid email address.');
   // Member usernames are internal addresses with no inbox: the admin sets their password in Settings instead.
-  if (email.endsWith('@members.3ambuilds.com')) return json(200, OK);
+  if (email.endsWith('@members.3ambuilds.com') || email.endsWith('@owners.tappy.fyi')) return json(200, OK); // made-up logins: no inbox
 
   if (!(await allow('reset:' + clientIp(req, context), 5, 600))) return fail(429, 'Too many tries. Please wait a few minutes.');
   // The work runs after we answer, so the reply looks the same (and takes as long) whether or not the account exists.

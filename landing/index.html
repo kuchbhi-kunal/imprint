@@ -40,11 +40,12 @@
       --bg: #000;
       --surface: #1c1c1e;
       --surface-2: #2c2c2e;
+      --surface-3: #3a3a3c;
       --text: #fff;
       --secondary: rgba(235, 235, 245, 0.6);
       --tertiary: rgba(235, 235, 245, 0.3);
       --separator: rgba(84, 84, 88, 0.6);
-      --success: #30d158;
+      --success: #30d158; --warn: #ffd60a; --danger: #ff6961; --blue: #0a84ff; --orange: #ff9f0a;
       color-scheme: dark;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -218,7 +219,7 @@
 
     .hero .lead { text-wrap: balance; }
     .hero-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 600; letter-spacing: -0.03em; }
-    .primary.hero-cta { width: auto; display: inline-flex; padding: 0 30px; height: 52px; margin-top: 40px; }
+    .primary.hero-cta { width: auto; display: inline-flex; padding: 0 30px; height: 54px; margin-top: 40px; }
     .hero-brand svg { width: 20px; aspect-ratio: 362 / 462; height: auto; overflow: visible; }
     /* three paths */
     .paths { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 40px; }
@@ -252,10 +253,10 @@
     .flipped .flipper { transform: rotateY(180deg); }
     .stage-actions { display: flex; justify-content: center; gap: 8px; margin-top: 24px; }
     .ghost {
-      display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 22px;
-      background: var(--surface); border: 0; cursor: pointer; font-size: 16px; font-weight: 500; color: var(--text);
+      display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: 22px;
+      background: var(--surface-2); border: 0; cursor: pointer; font-size: 15px; font-weight: 500; color: var(--text);
     }
-    .ghost:hover { background: var(--surface-2); }
+    .ghost:hover { background: var(--surface-3); }
     .ghost ion-icon { font-size: 19px; }
     .hint { text-align: center; color: var(--text); font-size: 13px; margin-top: 12px; }
 
@@ -318,7 +319,7 @@
     .row + .row { border-top: 0.5px solid var(--separator); }
     .stepper { display: flex; align-items: center; gap: 4px; background: var(--surface-2); border-radius: 9px; padding: 2px; }
     .stepper button { width: 34px; height: 30px; border: 0; border-radius: 7px; background: transparent; cursor: pointer; font-size: 18px; color: var(--text); }
-    .stepper button:hover { background: #48484a; }
+    .stepper button:hover { background: var(--surface-3); }
     .stepper output { min-width: 32px; text-align: center; font-variant-numeric: tabular-nums; }
     .muted { color: var(--secondary); }
 
@@ -367,7 +368,7 @@
     .font-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .font-grid button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px 10px; border: 0; border-radius: 12px;
       background: var(--surface-2); color: var(--text); cursor: pointer; outline: 2px solid transparent; outline-offset: 2px; transition: outline-color 0.15s, background 0.15s; }
-    .font-grid button:hover { background: #3a3a3c; }
+    .font-grid button:hover { background: var(--surface-3); }
     .font-grid button[aria-pressed="true"] { outline-color: #fff; }
     .font-grid b { font-size: 26px; font-weight: 600; line-height: 1.1; }
     .font-grid span { font-size: 12px; color: var(--secondary); }
@@ -376,11 +377,11 @@
     .drop label.has { position: relative; }
     .drop label .clear { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 13px; border: 0; padding: 0; cursor: pointer;
       display: grid; place-items: center; background: var(--surface-2); color: var(--text); transition: background 0.15s; }
-    .drop label .clear:hover { background: #48484a; }
+    .drop label .clear:hover { background: var(--surface-3); }
     .drop label.has:hover { border-color: rgba(48, 209, 88, 0.8); color: var(--success); }
 
     .primary {
-      display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 56px; border-radius: 28px;
+      display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 54px; border-radius: 27px;
       background: #fff; color: #000; border: 0; font-size: 17px; font-weight: 600; cursor: pointer; text-decoration: none;
       transition: transform 0.15s ease, opacity 0.15s ease;
     }
@@ -432,13 +433,13 @@
 
     /* ---------- how it works ---------- */
 
-    footer { padding: 48px 0 calc(40px + env(safe-area-inset-bottom)); text-align: center; font-size: 13px; color: var(--tertiary); }
+    footer { padding: 48px 0 calc(40px + env(safe-area-inset-bottom)); text-align: center; font-size: 13px; color: var(--secondary); }
     .note-link { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
     .note-link:hover { opacity: 0.75; }
     footer a { color: var(--secondary); text-decoration: none; }
     footer a:hover { color: var(--text); }
     footer .legal-links { margin-top: 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 0; }
-    footer .legal-links a { color: var(--tertiary); margin: 0 8px; font-size: 12px; }
+    footer .legal-links a { color: var(--secondary); margin: 0 8px; font-size: 12px; }
     footer .legal-links a:hover { color: var(--text); }
 
     /* ---------- sheet ---------- */
@@ -481,8 +482,8 @@
     .sheet .summary .row .muted { text-align: right; overflow-wrap: anywhere; }
     .sheet .summary .row + .row { border-top-color: rgba(84, 84, 88, 0.5); }
     .sheet .primary { margin-top: 18px; }
-    .ghost.sheet-more { width: 100%; justify-content: center; height: 50px; border-radius: 25px; margin-top: 10px; background: var(--surface-2); }
-    .ghost.sheet-more:hover { background: #3a3a3c; }
+    .ghost.sheet-more { width: 100%; justify-content: center; height: 54px; border-radius: 27px; margin-top: 10px; background: var(--surface-2); font-size: 16px; }
+    .ghost.sheet-more:hover { background: var(--surface-3); }
     #order-msg { text-align: center; padding: 0 0 12px; }
 
     @keyframes up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
