@@ -25,7 +25,7 @@ export const memberTheme = (club) => (club.page && club.page.theme) || {};
 
 const rupees = (p) => '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const pts = (n) => (n || 0).toLocaleString('en-IN') + ' point' + (n === 1 ? '' : 's');
-const TX = { earn: 'Points for a bill', topup: 'Top-up', spend: 'Paid with card', welcome: 'Welcome points', adjust: 'Correction', move: 'Moved to this card' };
+const TX = { earn: 'Points for a bill', topup: 'Top-up', spend: 'Paid with card', welcome: 'Welcome gift', adjust: 'Correction', move: 'Moved to this card' };
 
 // One spot's HTML. s: { club: { name }, code, member (null until the phone number matches), saved (remembered number) }
 export function spotHtml(b, s) {

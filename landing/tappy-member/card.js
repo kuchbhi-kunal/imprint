@@ -53,8 +53,9 @@ async function start() {
   if (!info.club || (info.status === 'none' && !demo)) { $('loading').hidden = true; $('gone').hidden = false; return; }
   state.club = info.club; blocks = memberBlocks(info.club); theme = memberTheme(info.club);
   document.title = info.club.name + ' · Membership card';
-  if (info.club.slug && info.club.slug !== addr && !q.get('c')) history.replaceState(null, '', '/member/' + info.club.slug + '/' + code);
+  if (info.club.slug && info.club.slug !== addr && !q.get('c')) history.replaceState(null, '', '/member/' + info.club.slug + '/' + (code ? code : ''));
   if (demo) state.member = SAMPLE;
+  else if (info.status === 'nocard') state.note = 'Tap your ' + info.club.name + ' membership card on your phone to see your ' + ({ points: 'points', balance: 'balance' }[info.club.mode] || 'points and balance') + '.';
   else if (info.status === 'blocked') state.note = 'This card is blocked. Ask the staff at ' + info.club.name + ' for help.';
   else if (info.status !== 'active') state.note = 'This card isn’t set up yet. Ask the staff at ' + info.club.name + ' to give it to you.';
   else try { state.saved = localStorage.getItem(KEY) || ''; } catch (_) {}

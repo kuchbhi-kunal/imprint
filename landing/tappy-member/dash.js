@@ -78,7 +78,7 @@ onUser(async (u) => {
 async function loadClub(cid) {
   const s = await getDoc(doc(db, 'clubs', cid));
   club = s.exists() ? { ...s.data(), id: s.id } : null;
-  if (club) club.rules = { mode: 'both', earnPct: 5, pointValue: 100, welcomePoints: 0, offers: [], topupBonusPct: 0, ...(club.rules || {}) };
+  if (club) club.rules = { mode: 'both', earnPct: 5, pointValue: 100, welcomePoints: 0, welcomeBalance: 0, offers: [], topupBonusPct: 0, ...(club.rules || {}) };
 }
 // What the card holds (Settings): points, a prepaid balance, or both. Buttons, fields and totals follow it.
 const usesP = () => club.rules.mode !== 'balance', usesB = () => club.rules.mode !== 'points';
@@ -166,7 +166,7 @@ function drawRegister(code) {
       <div class="f"><label for="r-dob">Date of birth</label><input class="input" id="r-dob" name="dob" type="date" max="${new Date().toISOString().slice(0, 10)}" /></div>
       <div class="phone-in"><span>+91</span><input class="input" name="phone" type="tel" placeholder="Phone number" inputmode="numeric" autocomplete="off" maxlength="14" /></div>
       <input class="input" name="email" type="email" placeholder="Email (optional)" autocomplete="off" maxlength="120" />
-      <p class="note">The phone number is how they use their card, and see it on their own phone by tapping the card.${usesP() && club.rules.welcomePoints ? ' They get ' + pts(club.rules.welcomePoints) + ' for joining.' : ''}</p>
+      <p class="note">The phone number is how they use their card, and see it on their own phone by tapping the card.${welcomeLine()}</p>
       <p class="err" role="alert" hidden></p>
       <button class="primary" type="submit">Give card</button>
     </form></div>`;
@@ -202,7 +202,7 @@ async function openMember(mid, flash) {
     drawMember(flash);
   } catch (err) { console.error(err); box.innerHTML = msgPanel('Couldn’t load the member. Try again.'); }
 }
-const TX = { earn: 'Points for a bill', topup: 'Top-up', spend: 'Paid with card', welcome: 'Welcome points', adjust: 'Correction', move: 'New card' };
+const TX = { earn: 'Points for a bill', topup: 'Top-up', spend: 'Paid with card', welcome: 'Welcome gift', adjust: 'Correction', move: 'New card' };
 function txLine(t) {
   const parts = [];
   if (t.points) parts.push((t.points > 0 ? '<span class="plus">+' : '<span>−') + pts(Math.abs(t.points)) + '</span>');
@@ -226,7 +226,9 @@ function drawMember(flash) {
       <button class="ghost sm" type="button" data-act="edit">Edit details</button>
       <button class="ghost sm" type="button" data-act="replace">New card</button>
       <button class="ghost sm" type="button" data-act="adjust">Correction</button>
+      <a class="ghost sm" href="${esc(cardUrl(club.slug || club.id, m.card))}" target="_blank" rel="noopener">View member page</a>
       <button class="ghost sm${blocked ? '' : ' danger'}" type="button" data-act="${blocked ? 'unblock' : 'block'}">${blocked ? 'Unblock card' : 'Block card'}</button>
+      <button class="ghost sm danger" type="button" data-act="remove">Delete member</button>
     </div>
     <div><p class="o-h" style="margin:4px 4px 8px">History</p>${m.tx.length ? '<div class="group">' + m.tx.map(txLine).join('') + '</div>' : '<p class="muted">Nothing yet.</p>'}</div>
   </div>`;
@@ -236,6 +238,7 @@ $('found').addEventListener('click', (e) => {
   const a = b.dataset.act;
   if (a === 'block' || a === 'unblock') return blockCard(a, b);
   if (a === 'replace') return replaceCard();
+  if (a === 'remove') return removeMember(b);
   openAct(a);
 });
 async function blockCard(a, b) {
@@ -243,6 +246,18 @@ async function blockCard(a, b) {
   await spin(b, async () => {
     try { await call(a, { member: M.id }); openMember(M.id, a === 'block' ? 'Card blocked.' : 'Card unblocked.'); }
     catch (x) { await ask('Couldn’t do that', x.message, 'Got it', false, true); }
+  });
+}
+async function removeMember(b) {
+  const left = [usesP() && M.points && pts(M.points), usesB() && M.balance && rupees(M.balance) + ' balance'].filter(Boolean);
+  const text = (left.length ? 'They still have ' + left.join(' and ') + ', which will be lost. ' : '') + 'Their history is deleted and card ' + (M.card || '').toUpperCase() + ' is freed to give to someone new.';
+  if (!(await ask('Delete ' + M.first + ' ' + M.last + '?', text, 'Delete member', true))) return;
+  await spin(b, async () => {
+    try {
+      const r = await call('remove', { member: M.id });
+      M = null; $('find-in').value = '';
+      $('found').innerHTML = '<div class="panel empty"><p class="muted">Member deleted.' + (r.freed ? ' Card ' + esc(r.freed.toUpperCase()) + ' is free to give again.' : '') + '</p></div>';
+    } catch (x) { await ask('Couldn’t delete', x.message, 'Got it', false, true); }
   });
 }
 async function replaceCard() {
@@ -393,6 +408,12 @@ function drawPagePane() {
   if (f.dataset.src !== src) { f.dataset.src = src; f.src = src; }
 }
 
+// "They get 100 pts and ₹200 for joining." (whatever the card holds), or nothing.
+function welcomeLine() {
+  const r = club.rules, g = [usesP() && r.welcomePoints && pts(r.welcomePoints), usesB() && r.welcomeBalance && rupees(r.welcomeBalance)].filter(Boolean);
+  return g.length ? ' They get ' + g.join(' and ') + ' for joining.' : '';
+}
+
 /* ---------- settings ---------- */
 function drawSettings() {
   const r = club.rules, box = $('p-settings');
@@ -409,11 +430,16 @@ function drawSettings() {
     <div class="seg" id="s-mode" role="group" aria-label="What the card holds" style="display:grid;width:100%;max-width:520px">
       ${[['both', 'Points and balance'], ['points', 'Points only'], ['balance', 'Balance only']].map(([v, l]) => `<button type="button" data-mode="${v}" aria-pressed="${r.mode === v}">${l}</button>`).join('')}</div>
     <p class="note" id="s-mode-note" style="margin:8px 4px 0"></p>
+    <h2 class="set-h">Welcome gift</h2>
+    <div class="set-grid">
+      <div class="f" data-sec="points"><label for="s-wel">Points for joining</label><input class="input" id="s-wel" inputmode="numeric" value="${r.welcomePoints}" /></div>
+      <div class="f" data-sec="balance"><label for="s-welb">Balance for joining (₹)</label><input class="input" id="s-welb" inputmode="decimal" value="${r.welcomeBalance ? plain(r.welcomeBalance) : 0}" /></div>
+    </div>
+    <p class="note" style="margin:8px 4px 0">Given once, when a new member gets their card. 0 for none.</p>
     <div data-sec="points"><h2 class="set-h">Points</h2>
     <div class="set-grid">
       <div class="f"><label for="s-earn">Points back on a bill (%)</label><input class="input" id="s-earn" inputmode="decimal" value="${r.earnPct}" /><p class="note">0 turns off points for bills.</p></div>
       <div class="f"><label for="s-pv">One point is worth (₹)</label><input class="input" id="s-pv" inputmode="decimal" value="${plain(r.pointValue)}" /></div>
-      <div class="f"><label for="s-wel">Points for joining</label><input class="input" id="s-wel" inputmode="numeric" value="${r.welcomePoints}" /></div>
     </div>
     <p class="note" id="s-eg" style="margin-top:10px"></p></div>
     <div data-sec="balance"><h2 class="set-h">Top-ups</h2>
@@ -436,7 +462,7 @@ function drawSettings() {
   const setMode = (v) => {
     mode = v;
     $('s-mode').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.mode === v)));
-    box.querySelector('[data-sec=points]').hidden = v === 'balance'; box.querySelector('[data-sec=balance]').hidden = v === 'points';
+    box.querySelectorAll('[data-sec=points]').forEach((x) => { x.hidden = v === 'balance'; }); box.querySelectorAll('[data-sec=balance]').forEach((x) => { x.hidden = v === 'points'; });
     $('s-mode-note').textContent = NOTE[v];
   };
   setMode(mode);
@@ -476,7 +502,7 @@ function drawSettings() {
       if (get > pay * 3) return say('An offer can give at most 3 times what’s paid.');
       offers.push({ pay, get });
     }
-    const rules = { mode, earnPct: parseFloat($('s-earn').value) || 0, pointValue: toPaise($('s-pv').value), welcomePoints: parseInt($('s-wel').value, 10) || 0, offers, topupBonusPct: parseFloat($('s-bonus').value) || 0 };
+    const rules = { mode, earnPct: parseFloat($('s-earn').value) || 0, pointValue: toPaise($('s-pv').value), welcomePoints: parseInt($('s-wel').value, 10) || 0, welcomeBalance: toPaise($('s-welb').value) || 0, offers, topupBonusPct: parseFloat($('s-bonus').value) || 0 };
     if (!(rules.pointValue > 0)) return say('Enter what one point is worth.');
     const name = amAdmin ? $('s-name').value.trim() : undefined; if (amAdmin && !name) return say('Enter the restaurant’s name.');
     const slug = amAdmin ? $('s-slug').value.trim() : '';

@@ -13,7 +13,7 @@
 // Money is in paise. Points are whole numbers; rules.pointValue says what one point is worth (paise).
 //
 // Actions (body.action):
-//   owner or admin: rules, activate, earn, topup, spend, adjust, edit, replace, block, unblock
+//   owner or admin: rules, activate, remove, earn, topup, spend, adjust, edit, replace, block, unblock
 //   admin only:     create, password, delete
 import { auth, db, bucket, userFrom, FieldValue } from './lib/firebase.mjs';
 import { json, fail, readJson } from './lib/http.mjs';
@@ -28,7 +28,7 @@ const MAX_TRIES = 5, LOCK_MS = 3600e3; // wrong phone numbers on one card, then 
 
 // mode: what the card holds. 'points' (rewards only), 'balance' (prepaid money only) or 'both'.
 export const MODES = ['both', 'points', 'balance'];
-export const DEFAULT_RULES = { mode: 'both', earnPct: 5, pointValue: 100, welcomePoints: 0, offers: [], topupBonusPct: 0 };
+export const DEFAULT_RULES = { mode: 'both', earnPct: 5, pointValue: 100, welcomePoints: 0, welcomeBalance: 0, offers: [], topupBonusPct: 0 };
 export const usesPoints = (rules) => rules.mode !== 'balance';
 export const usesBalance = (rules) => rules.mode !== 'points';
 const clip = (v, n) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, n);
@@ -73,6 +73,7 @@ export const cleanRules = (r = {}) => {
     earnPct: pct(r.earnPct ?? DEFAULT_RULES.earnPct, 100),
     pointValue: Math.min(100000, Math.max(1, int(r.pointValue) || DEFAULT_RULES.pointValue)),
     welcomePoints: Math.min(100000, Math.max(0, int(r.welcomePoints) || 0)),
+    welcomeBalance: Math.min(1000000, Math.max(0, int(r.welcomeBalance) || 0)), // paise, up to ₹10,000
     offers,
     topupBonusPct: pct(r.topupBonusPct, 200),
   };
@@ -187,14 +188,15 @@ const ACTIONS = {
     const cRef = club.ref.collection('cards').doc(code), mRef = club.ref.collection('members').doc();
     const dupe = await club.ref.collection('members').where('phone', '==', phone).limit(1).get();
     if (!dupe.empty) throw oops('That phone number already has a card here (' + String(dupe.docs[0].data().card).toUpperCase() + '). Use Replace card on that member instead.');
-    const welcome = usesPoints(club.rules) ? club.rules.welcomePoints : 0;
+    // A welcome gift on joining: points and/or balance, whichever the card holds.
+    const welcome = usesPoints(club.rules) ? club.rules.welcomePoints : 0, welcomeBal = usesBalance(club.rules) ? club.rules.welcomeBalance : 0;
     await db().runTransaction(async (tx) => {
       const c = await tx.get(cRef);
       if (!c.exists) throw oops('There’s no card ' + code.toUpperCase() + ' in this program.', 404);
       if (c.data().status !== 'new') throw oops('Card ' + code.toUpperCase() + ' is already in use.');
       tx.update(cRef, { status: 'active', member: mRef.id, activatedAt: now() });
-      tx.set(mRef, { first, last, dob, phone, email, card: code, points: welcome, balance: 0, visits: 0, joinedAt: now(), lastAt: now() });
-      if (welcome) tx.set(mRef.collection('tx').doc(), { kind: 'welcome', points: welcome, amount: 0, at: now(), after: { points: welcome, balance: 0 } });
+      tx.set(mRef, { first, last, dob, phone, email, card: code, points: welcome, balance: welcomeBal, visits: 0, joinedAt: now(), lastAt: now() });
+      if (welcome || welcomeBal) tx.set(mRef.collection('tx').doc(), { kind: 'welcome', points: welcome, amount: welcomeBal, at: now(), after: { points: welcome, balance: welcomeBal } });
     });
     return json(200, { member: mRef.id });
   },
@@ -285,6 +287,29 @@ const ACTIONS = {
   },
   async block(club, b) { return setBlocked(club, b, true); },
   async unblock(club, b) { return setBlocked(club, b, false); },
+
+  // Deletes a member and their history, and frees their card so it can be given to someone new.
+  // Old cards they were moved off (lost cards) stay blocked, just no longer tied to anyone.
+  async remove(club, b) {
+    const mRef = await memberRef(club, b.member);
+    const snap = await mRef.get();
+    if (!snap.exists) throw oops('Member not found.', 404);
+    const txs = await mRef.collection('tx').get();
+    for (let i = 0; i < txs.docs.length; i += 400) {
+      const batch = db().batch(); txs.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref)); await batch.commit();
+    }
+    const old = await club.ref.collection('cards').where('member', '==', mRef.id).get();
+    await db().runTransaction(async (t) => {
+      const cur = await t.get(mRef);
+      if (!cur.exists) return;
+      for (const c of old.docs) {
+        if (c.id === cur.data().card) t.update(c.ref, { status: 'new', member: null, activatedAt: null, tries: 0, lockedUntil: null, pageTries: 0, pageLockedUntil: null });
+        else t.update(c.ref, { member: null });
+      }
+      t.delete(mRef);
+    });
+    return json(200, { freed: snap.data().card || null });
+  },
 };
 async function setBlocked(club, b, on) {
   const mRef = await memberRef(club, b.member), m = (await mRef.get()).data();

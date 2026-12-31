@@ -3,6 +3,7 @@
 // only someone who types the phone number the card is registered to sees its points, balance and recent history.
 //   { addr, code }          -> { club: { name, slug, page }, status: 'active'|'new'|'blocked'|'none' }
 //   { addr, code: 'demo' }  -> the page with no card (status 'demo'): the page shows a sample member
+//   { addr, code: '' }      -> the page with no card (status 'nocard'): asks them to tap their card
 //   { addr, code, phone }   -> also { member: { first, points, balance, pointValue, history: [...] } }
 // Wrong numbers count on the card (pageTries, separate from spending at the counter, so a stranger can't block
 // a member from paying): 5 wrong and the card page pauses for an hour. Counted in a transaction, so parallel guesses all count.
@@ -16,13 +17,14 @@ export default async (req, context) => {
   if (req.method !== 'POST') return fail(405, 'POST only');
   const b = (await readJson(req)) || {};
   const addr = String(b.addr || '').toLowerCase(), code = String(b.code || '').toLowerCase();
-  if (!/^[a-z0-9-]{3,30}$/.test(addr) || !(code === 'demo' || /^[a-z0-9]{6}$/.test(code))) return json(200, { status: 'none' });
+  if (!/^[a-z0-9-]{3,30}$/.test(addr) || !(code === '' || code === 'demo' || /^[a-z0-9]{6}$/.test(code))) return json(200, { status: 'none' });
   const alias = await db().collection('clubSlugs').doc(addr).get();
   const cid = alias.exists ? alias.data().cid : addr;
   const cs = await db().collection('clubs').doc(cid).get();
   if (!cs.exists) return json(200, { status: 'none' });
   const club = cs.data(), out = { club: { name: club.name, slug: club.slug, page: club.page || null, mode: cleanRules(club.rules).mode } };
   if (code === 'demo') return json(200, { ...out, status: 'demo' });
+  if (!code) return json(200, { ...out, status: 'nocard' }); // tappy.fyi/member/<restaurant>: the page, no card
   const cRef = cs.ref.collection('cards').doc(code), c = (await cRef.get()).data();
   if (!c) return json(200, { ...out, status: 'none' });
   if (c.status !== 'active') return json(200, { ...out, status: c.status });
