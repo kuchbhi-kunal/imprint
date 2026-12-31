@@ -142,6 +142,8 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/restaurantOwners/$(request.auth.uid)).data.slug == rid;
       allow update: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin())
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'slug', 'email', 'open', 'menu', 'charges', 'gstin', 'page', 'updatedAt'])
+        // The name and the address are set by imprint admins only (owners ask imprint to change them).
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['name', 'slug']) || isAdmin())
         // slug: the address, which follows the name. It must be the restaurant's id (its first address) or an address
         // it holds in restaurantSlugs (claimed in the same batch, or earlier).
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['slug']) || request.resource.data.slug == rid
@@ -242,7 +244,7 @@ service cloud.firestore {
     // cards, QR codes and links keep working and nobody else can take the address. Claimed in a batch with the rename.
     match /restaurantSlugs/{s} {
       allow get: if true;
-      allow create: if signedIn() && s.matches('[a-z0-9][a-z0-9-]{1,28}[a-z0-9]') && !(s in ['edit', 'admin'])
+      allow create: if isAdmin() && s.matches('[a-z0-9][a-z0-9-]{1,28}[a-z0-9]') && !(s in ['edit', 'admin'])
         && request.resource.data.keys().hasOnly(['rid', 'at']) && request.resource.data.at == request.time
         && request.resource.data.rid is string && ownsRestaurant(request.resource.data.rid)
         && !exists(/databases/$(database)/documents/restaurants/$(s))

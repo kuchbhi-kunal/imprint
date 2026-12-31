@@ -107,7 +107,7 @@ export default async (req) => {
     const fn = ACTIONS[b.action];
     if (!fn) return fail(400, 'Unknown action');
     if (b.action === 'cards' && !admin) return fail(403, 'Ask imprint for more member pages.'); // extra pages are paid: admins make them
-    return await fn(club, b);
+    return await fn(club, b, admin);
   } catch (e) {
     if (e.userMessage) return fail(e.status || 400, e.userMessage);
     console.error('[member]', b.action, e);
@@ -145,11 +145,27 @@ async function change(club, mid, fn) {
 const money = (v, what) => { const n = int(v); if (!(n > 0) || n > 100000000) throw oops('Enter the ' + what + '.'); return n; };
 
 const ACTIONS = {
-  async rules(club, b) {
-    const name = clip(b.name, 80);
-    if (b.name !== undefined && !name) throw oops('Enter the restaurant’s name.');
+  async rules(club, b, admin) {
+    const name = admin ? clip(b.name, 80) : ''; // the name is changed by imprint admins only
+    if (admin && b.name !== undefined && !name) throw oops('Enter the restaurant’s name.');
     await club.ref.update({ rules: cleanRules(b.rules || club.rules), ...(name ? { name } : {}), updatedAt: now() });
     return json(200, { ok: true });
+  },
+
+  // A new address (tappy.fyi/member/<address>). Admins only. Every old address keeps working (clubSlugs), so cards
+  // written with an old link still open the program.
+  async address(club, b, admin) {
+    if (!admin) throw oops('Ask imprint to change the address.', 403);
+    const slug = clip(b.slug, 30).toLowerCase();
+    if (!SLUG_RE.test(slug) || TAKEN.has(slug)) throw oops('The address needs 3 to 30 letters, numbers or dashes, and can’t start or end with a dash.');
+    if (slug === (club.slug || club.id)) return json(200, { slug });
+    const alias = db().collection('clubSlugs').doc(slug), other = db().collection('clubs').doc(slug);
+    await db().runTransaction(async (tx) => {
+      const [a, o] = [await tx.get(alias), await tx.get(other)];
+      if ((a.exists && a.data().cid !== club.id) || (o.exists && slug !== club.id)) throw oops('tappy.fyi/member/' + slug + ' is taken. Try another address.');
+      tx.set(alias, { cid: club.id }); tx.update(club.ref, { slug, updatedAt: now() });
+    });
+    return json(200, { slug });
   },
 
   // A batch of new card IDs, to be written onto NFC cards.

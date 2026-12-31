@@ -383,6 +383,8 @@ async function openOrder(id, refresh) {
 
   showFlash();
   $('copy-addr').onclick = async (e) => { await navigator.clipboard.writeText(addrText); e.target.textContent = 'Copied'; };
+  // A "Saved" note goes away as soon as the form is changed again.
+  $('st-form').oninput = () => { if (flash && flash.cls !== 'err') { flash = null; $('st-msg').hidden = true; } };
   $('st-form').onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target.elements;

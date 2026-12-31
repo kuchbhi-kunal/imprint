@@ -74,12 +74,13 @@ $('signout').addEventListener('click', () => spin($('signout'), async () => { aw
 /* ---------- live address check ----------
    Under an address field, as the person types: is it free? An address made from the name gets the next free number
    (blue-door-2) by itself; one typed by hand shows "taken" with the next free one to use instead. */
-function addrCheck(nameIn, slugIn, out, rid) {
-  let touched = false, t = 0, seq = 0;
+function addrCheck(nameIn, slugIn, out, rid, current) {
+  let touched = !nameIn, t = 0, seq = 0;
   const say = (html, ok) => { out.innerHTML = html; out.className = 'note addr-st' + (ok === true ? ' ok' : ok === false ? ' err' : ''); out.hidden = !html; };
   const run = () => {
     clearTimeout(t); const my = ++seq, typed = slugIn.value.trim(), base = touched ? typed : slugify(nameIn.value);
     if (!base) return say('');
+    if (current && typed === current) return say('');
     if (touched && (!SLUG_RE.test(typed) || RESERVED.includes(typed)))
       return say(RESERVED.includes(typed) ? 'That address is taken.' : '3 to 30 letters, numbers or dashes. It can’t start or end with a dash.', false);
     say('Checking…');
@@ -93,7 +94,7 @@ function addrCheck(nameIn, slugIn, out, rid) {
       const use = out.querySelector('.use'); if (use) use.onclick = () => { slugIn.value = free; run(); };
     }, 350);
   };
-  nameIn.addEventListener('input', () => { if (!touched) run(); });
+  if (nameIn) nameIn.addEventListener('input', () => { if (!touched) run(); });
   slugIn.addEventListener('input', () => { touched = true; slugIn.value = slugIn.value.toLowerCase().replace(/[^a-z0-9-]/g, ''); run(); });
   return { reset: () => { touched = false; seq++; clearTimeout(t); say(''); }, busy: () => out.textContent === 'Checking…' };
 }
@@ -480,19 +481,20 @@ $('p-tables').addEventListener('click', async (e) => {
 });
 
 /* ---------- settings ---------- */
-// The address a new name gets: its own address, or the next free number. r.slug if unchanged; null if the name can't
-// make an address; undefined if the check failed.
-const newAddress = (nm) => slugify(nm) === r.slug ? Promise.resolve(r.slug) : freeAddress(slugify(nm), r.id).catch(() => undefined);
+// "Saved" shows after a save and goes away as soon as anything on the form changes again.
+const flashSaved = () => { const o = $('set-ok'); if (o) o.hidden = false; };
 function drawSettings() {
   const ch = r.charges || [];
   // A sample bill, so the restaurant sees exactly what customers will see.
   const sample = computeBill([{ status: 'accepted', lines: [{ id: 'a', name: 'Food on a sample bill', price: 100000, qty: 1 }] }], ch);
   $('p-settings').innerHTML = `<form id="set-form" class="stack fields" novalidate style="max-width:460px">
-      <div class="f"><label for="s-name">Restaurant name</label><input class="input" id="s-name" maxlength="80" value="${esc(r.name)}" /></div>
+      ${amAdmin ? `<div class="f"><label for="s-name">Restaurant name</label><input class="input" id="s-name" maxlength="80" value="${esc(r.name)}" /></div>
+      <div class="f"><label for="s-slug">Address</label><div class="addr-in"><span>${esc(ORDER_HOST)}</span><input class="input" id="s-slug" maxlength="30" value="${esc(r.slug)}" autocapitalize="none" spellcheck="false" /></div>
+        <p class="note addr-st" id="s-st" aria-live="polite" hidden></p><p class="f-hint">Old links, table cards and QR codes keep working.</p></div>`
+      : `<div class="f"><label>Restaurant name and address</label><p>${esc(r.name)}</p><p class="muted">${esc(ORDER_HOST + r.slug)}</p></div>`}
       <div class="f"><label for="s-gst">GSTIN <span class="opt">(optional, shown on the bill)</span></label><input class="input" id="s-gst" maxlength="15" value="${esc(r.gstin || '')}" placeholder="e.g. 27ABCDE1234F1Z5" autocapitalize="characters" spellcheck="false" /></div>
-      <div class="f"><label>Address</label><p class="muted"><span id="s-addr">${esc(ORDER_HOST + r.slug)}</span> · follows the name. Old links, table cards and QR codes keep working.</p><p class="note addr-st" id="s-st" aria-live="polite" hidden></p></div>
       <p class="err" id="set-msg" role="alert" hidden></p>
-      <button class="primary" type="submit" style="width:auto;padding:0 28px;align-self:flex-start">Save</button></form>
+      <div class="set-acts"><button class="primary" type="submit" style="width:auto;padding:0 28px">Save</button><span class="ok note" id="set-ok" hidden>Saved</span></div></form>
     <p class="set-h">Charges on the bill</p>
     <p class="note" style="margin:0 4px 12px;max-width:560px">Taxes and charges added to every bill, in this order. For GST at 5%, add CGST 2.5% and SGST 2.5%. In India a service charge can’t be compulsory, so mark it optional.</p>
     ${ch.length ? '<div class="group">' + ch.map((c, i) => `<div class="row chg${c.on ? '' : ' off'}" data-g="${i}">
@@ -503,47 +505,34 @@ function drawSettings() {
           <button class="switch" type="button" role="switch" data-a="on" aria-checked="${!!c.on}" aria-label="Add to bills"></button></div></div>`).join('') + '</div>' : ''}
     <button class="ghost" type="button" id="add-chg" style="margin-top:12px">Add a charge</button>
     ${ch.some((c) => c.on) ? '<div class="panel preview" style="max-width:460px"><p class="note">On a ₹1,000 bill:</p>' + billHtml(sample, { items: false }) + '</div>' : ''}`;
-  // Live: the address the new name will get.
-  let st = 0, sq = 0;
-  $('s-name').oninput = () => {
-    clearTimeout(st); const my = ++sq, nm = $('s-name').value.trim().slice(0, 80), out = $('s-st');
-    if (!nm || nm === r.name || slugify(nm) === r.slug) { out.hidden = true; return; }
-    out.className = 'note addr-st'; out.textContent = 'Checking the address…'; out.hidden = false;
-    st = setTimeout(async () => {
-      const a = await newAddress(nm); if (my !== sq) return;
-      if (a === undefined) out.textContent = 'Couldn’t check the address. Check your connection.';
-      else if (!a) out.textContent = 'This name can’t be made into an address, so it will stay ' + ORDER_HOST + r.slug + '.';
-      else { out.className = 'note addr-st ok'; out.textContent = 'New address when you save: ' + ORDER_HOST + a + (a !== slugify(nm) ? ' (' + slugify(nm) + ' is taken)' : ''); }
-    }, 350);
-  };
+  const chk = amAdmin ? addrCheck(null, $('s-slug'), $('s-st'), r.id, r.slug) : null;
+  $('set-form').addEventListener('input', () => { $('set-ok').hidden = true; });
   $('set-form').onsubmit = async (e) => {
-    e.preventDefault();
-    const name = $('s-name').value.trim(), gstin = $('s-gst').value.trim().toUpperCase();
+    e.preventDefault(); $('set-msg').hidden = true;
     const m = (t) => { $('set-msg').textContent = t; $('set-msg').hidden = false; };
+    const gstin = $('s-gst').value.trim().toUpperCase();
+    const name = amAdmin ? $('s-name').value.trim().slice(0, 80) : r.name, slug = amAdmin ? $('s-slug').value.trim() : r.slug;
     if (!name) return m('Enter a name.');
     if (gstin && !/^[0-9]{2}[A-Z0-9]{13}$/.test(gstin)) return m('A GSTIN has 15 letters and numbers, like 27ABCDE1234F1Z5.');
-    const nm = name.slice(0, 80), what = [nm !== r.name && 'name to ' + nm, gstin !== (r.gstin || '') && (gstin ? 'GSTIN to ' + gstin : 'removed the GSTIN')].filter(Boolean);
-    let note = '';
+    if (slug !== r.slug && (!SLUG_RE.test(slug) || RESERVED.includes(slug))) return m('The address needs 3 to 30 letters, numbers or dashes.');
+    if (chk?.busy()) return m('Still checking the address. Try again in a moment.');
+    const what = [name !== r.name && 'name to ' + name, gstin !== (r.gstin || '') && (gstin ? 'GSTIN to ' + gstin : 'removed the GSTIN')].filter(Boolean);
     await spin(e.target.querySelector('[type=submit]'), async () => {
-      // A new name brings a new address, if it's free. The old one keeps working (it forwards to the new one).
-      // Taken by another restaurant: the next free number (blue-door-2).
-      let addr = null;
-      const want = nm !== r.name ? await newAddress(nm) : r.slug; // only a new name moves the address
-      if (want === undefined) note = 'Couldn’t check the address, so it stays ' + ORDER_HOST + r.slug + '.';
-      else if (want === null) note = 'The name can’t be made into an address, so it stays ' + ORDER_HOST + r.slug + '.';
-      else if (want && want !== r.slug) addr = { slug: want, claim: (await addressOwner(want)) !== r.id };
-      if (!addr) return save({ name: nm, gstin });
+      if (slug === r.slug) return save({ name, gstin });
+      // A new address: claim it (the old one keeps forwarding to the restaurant).
+      const owner = await addressOwner(slug);
+      if (owner && owner !== r.id) throw Object.assign(new Error('taken'), { taken: true });
       await saving;
       const b = writeBatch(db);
-      if (addr.claim) b.set(doc(db, 'restaurantSlugs', addr.slug), { rid: r.id, at: serverTimestamp() });
-      b.update(doc(db, 'restaurants', r.id), { name: nm, gstin, slug: addr.slug, updatedAt: serverTimestamp() });
+      if (!owner) b.set(doc(db, 'restaurantSlugs', slug), { rid: r.id, at: serverTimestamp() });
+      b.update(doc(db, 'restaurants', r.id), { name, gstin, slug, updatedAt: serverTimestamp() });
       await b.commit();
-      Object.assign(r, { name: nm, gstin, slug: addr.slug });
-      what.push('address to ' + ORDER_HOST + addr.slug);
-    }).catch((err) => { console.error(err); note = 'Couldn’t save. Please try again.'; });
-    if (what.length) log('settings', 'Changed ' + what.join(' and '));
-    drawDash();
-    if (note) { $('set-msg').textContent = note; $('set-msg').hidden = false; }
+      Object.assign(r, { name, gstin, slug });
+      what.push('address to ' + ORDER_HOST + slug);
+    }).then(() => {
+      if (what.length) log('settings', 'Changed ' + what.join(' and '));
+      $('as-name').textContent = r.name; drawDash(); flashSaved();
+    }, (err) => { console.error(err); m(err.taken ? ORDER_HOST + slug + ' is taken. Try another address.' : 'Couldn’t save. Please try again.'); });
   };
   $('add-chg').onclick = () => openCharge(-1);
 }

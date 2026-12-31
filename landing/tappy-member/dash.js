@@ -400,7 +400,11 @@ function drawSettings() {
     <div class="money-in"><span>₹</span><input class="input" data-o="get" inputmode="decimal" placeholder="Value" value="${o.get ? plain(o.get) : ''}" /></div>
     <button class="icon-btn sm" type="button" data-del-o aria-label="Remove offer"><svg viewBox="0 0 512 512" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="40" d="M368 368L144 144M368 144L144 368"/></svg></button></div>`;
   box.innerHTML = `<form id="set-form" novalidate>
-    <div class="f"><label for="s-name">Restaurant name</label><input class="input" id="s-name" maxlength="80" value="${esc(club.name)}" /></div>
+    ${amAdmin ? `<div class="set-grid">
+      <div class="f"><label for="s-name">Restaurant name</label><input class="input" id="s-name" maxlength="80" value="${esc(club.name)}" /></div>
+      <div class="f"><label for="s-slug">Address</label><div class="addr-in"><span>${esc(HOST)}</span><input class="input" id="s-slug" maxlength="30" value="${esc(club.slug || club.id)}" autocapitalize="none" spellcheck="false" /></div>
+        <p class="note addr-st" id="s-st" aria-live="polite" hidden></p><p class="f-hint">Cards with an old address keep working.</p></div></div>`
+    : `<div class="f"><label>Restaurant name and address</label><p>${esc(club.name)}</p><p class="muted">${esc(HOST + (club.slug || club.id))}</p></div>`}
     <h2 class="set-h">The card holds</h2>
     <div class="seg" id="s-mode" role="group" aria-label="What the card holds" style="display:grid;width:100%;max-width:520px">
       ${[['both', 'Points and balance'], ['points', 'Points only'], ['balance', 'Balance only']].map(([v, l]) => `<button type="button" data-mode="${v}" aria-pressed="${r.mode === v}">${l}</button>`).join('')}</div>
@@ -436,9 +440,31 @@ function drawSettings() {
     $('s-mode-note').textContent = NOTE[v];
   };
   setMode(mode);
-  $('s-mode').onclick = (e) => { const x = e.target.closest('[data-mode]'); if (x) setMode(x.dataset.mode); };
-  $('add-o').onclick = () => { $('offers').insertAdjacentHTML('beforeend', offerRow()); $('offers').lastElementChild.querySelector('input').focus(); };
-  $('offers').onclick = (e) => { const b = e.target.closest('[data-del-o]'); if (b) b.parentElement.remove(); };
+  // "Saved" shows after a save and goes away as soon as anything on the form changes again.
+  const unsaved = () => { $('set-ok').hidden = true; };
+  $('set-form').addEventListener('input', unsaved);
+  $('s-mode').onclick = (e) => { const x = e.target.closest('[data-mode]'); if (x) { setMode(x.dataset.mode); unsaved(); } };
+  // Admins: is the typed address free? (every old address of this program counts as its own)
+  let st = 0, sq = 0;
+  const slugIn = $('s-slug'), stOut = $('s-st');
+  const addrSay = (t, ok) => { stOut.textContent = t; stOut.className = 'note addr-st' + (ok === true ? ' ok' : ok === false ? ' err' : ''); stOut.hidden = !t; };
+  if (slugIn) slugIn.oninput = () => {
+    slugIn.value = slugIn.value.toLowerCase().replace(/[^a-z0-9-]/g, '');
+    clearTimeout(st); const my = ++sq, v = slugIn.value;
+    if (v === (club.slug || club.id)) return addrSay('');
+    if (!SLUG_RE.test(v) || ['admin', 'edit'].includes(v)) return addrSay('3 to 30 letters, numbers or dashes. It can’t start or end with a dash.', false);
+    addrSay('Checking…');
+    st = setTimeout(async () => {
+      try {
+        const [a, o] = await Promise.all([getDoc(doc(db, 'clubSlugs', v)), getDoc(doc(db, 'clubs', v))]);
+        if (my !== sq) return;
+        const taken = (a.exists() && a.data().cid !== club.id) || (o.exists() && v !== club.id);
+        addrSay(HOST + v + (taken ? ' is taken.' : ' is free.'), !taken);
+      } catch { if (my === sq) addrSay('Couldn’t check the address. Check your connection.', false); }
+    }, 350);
+  };
+  $('add-o').onclick = () => { $('offers').insertAdjacentHTML('beforeend', offerRow()); $('offers').lastElementChild.querySelector('input').focus(); unsaved(); };
+  $('offers').onclick = (e) => { const b = e.target.closest('[data-del-o]'); if (b) { b.parentElement.remove(); unsaved(); } };
   $('set-form').addEventListener('submit', async (e) => {
     e.preventDefault(); $('set-msg').hidden = true; $('set-ok').hidden = true;
     const say = (t) => { $('set-msg').textContent = t; $('set-msg').hidden = false; };
@@ -452,10 +478,14 @@ function drawSettings() {
     }
     const rules = { mode, earnPct: parseFloat($('s-earn').value) || 0, pointValue: toPaise($('s-pv').value), welcomePoints: parseInt($('s-wel').value, 10) || 0, offers, topupBonusPct: parseFloat($('s-bonus').value) || 0 };
     if (!(rules.pointValue > 0)) return say('Enter what one point is worth.');
-    const name = $('s-name').value.trim(); if (!name) return say('Enter the restaurant’s name.');
+    const name = amAdmin ? $('s-name').value.trim() : undefined; if (amAdmin && !name) return say('Enter the restaurant’s name.');
+    const slug = amAdmin ? $('s-slug').value.trim() : '';
+    if (slugIn && stOut.textContent === 'Checking…') return say('Still checking the address. Try again in a moment.');
     await spin($('set-go'), async () => {
-      try { await call('rules', { name, rules }); await loadClub(club.id); drawHead(); drawSettings(); $('set-ok').hidden = false; }
-      catch (x) { say(x.message); }
+      try {
+        if (amAdmin && slug !== (club.slug || club.id)) await call('address', { club: club.id, slug });
+        await call('rules', { club: club.id, name, rules }); await loadClub(club.id); $('as-name').textContent = club.name; drawHead(); drawSettings(); $('set-ok').hidden = false;
+      } catch (x) { say(x.message); }
     });
   });
 }
