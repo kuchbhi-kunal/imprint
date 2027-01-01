@@ -7,6 +7,7 @@ import {
   BLOCK_TYPES, SOCIALS, BG_PRESETS, MAX_BLOCKS, newBlock, newId, cleanTheme, pageBody, pageCss, slugProblem,
   safeUrl, videoEmbed, musicEmbed, icon, esc, LINK_ICONS, PAGE_FONTS, STOCK_HOST, STOCK_PATH,
 } from '/js/page-render.js';
+import { initSliders } from '/js/slider.js';
 import { doc, getDoc, updateDoc, serverTimestamp, collection, query, where, getDocs, addDoc } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js';
 
@@ -81,7 +82,8 @@ function preview(now) {
       opts.spot = (b) => MS.spotHtml(b, { club, code: 'ab3k9m', member: MS.SAMPLE });
       body = pageBody(page, opts);
     } else body = pageBody(page, opts);
-    if (d && d.getElementById('pv-style')) { d.getElementById('pv-style').textContent = css; d.body.innerHTML = body; return; }
+    if (d && d.getElementById('pv-style')) { d.getElementById('pv-style').textContent = css; d.body.innerHTML = body; initSliders(d); return; }
+    f.onload = () => initSliders(f.contentDocument);
     f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank">'
       + (R || C ? '<link rel="stylesheet" href="/css/site.css"><link rel="stylesheet" href="/tappy-order/order.css">' : '')
       + '<style id="pv-style">' + css + '</style>'
@@ -172,6 +174,7 @@ function cropFor(b, key, title) {
   else if (b.type === 'link') o.ratio = b.style === 'card' ? 16 / 9 : 1;
   else if (b.type === 'image' && ({ rect: 4 / 3, square: 1 })[b.shape]) o.ratio = ({ rect: 4 / 3, square: 1 })[b.shape];
   else if (b.type === 'gallery' && b.layout !== 'masonry') o.ratio = 1;
+  else if (b.type === 'slider') { const banner = b.shape === 'banner'; o.ratio = banner ? ({ m: 16 / 9, l: 4 / 3 }[b.size] || 3) : 1; o.round = b.shape === 'circle'; }
   else o.choices = FREE;
   return o;
 }
@@ -229,7 +232,7 @@ function summary(b) {
     case 'image': return b.src ? (b.alt || 'Image') : 'Choose an image';
     case 'imglink': return b.label || b.url || (b.src ? 'Add a link' : 'Add an image and a link');
     case 'product': return [b.name, b.price].filter(Boolean).join(' · ') || 'Add a product';
-    case 'gallery': return (b.images || []).length + ' photo' + ((b.images || []).length === 1 ? '' : 's');
+    case 'gallery': case 'slider': return (b.images || []).length + ' photo' + ((b.images || []).length === 1 ? '' : 's');
     case 'video': return videoEmbed(b.url) ? b.url : b.url ? 'Not a YouTube or Vimeo link' : 'Add a link';
     case 'music': return musicEmbed(b.url) ? b.url : b.url ? 'Not a Spotify link' : 'Add a link';
     case 'map': return b.address || 'Add an address';
@@ -590,10 +593,10 @@ function drawBlocks() {
     const fill = () => {
       body.innerHTML = '';
       if (b.type === 'socials') socialsEditor(b, body, sum);
-      else if (b.type === 'gallery') {
+      else if (b.type === 'gallery' || b.type === 'slider') {
         galleryEditor(b, body, sum);
         // layout settings under the photos
-        GALLERY_FIELDS.forEach((f) => { const w = field(b, f, () => { fill(); sum(); }); w.setSum(sum); body.appendChild(w); });
+        (b.type === 'slider' ? SLIDER_FIELDS : GALLERY_FIELDS).forEach((f) => { const w = field(b, f, () => { fill(); sum(); }); w.setSum(sum); body.appendChild(w); });
       }
       else if (b.type === 'menu') menuEditor(b, body, sum);
       else if (b.type === 'experience') experienceEditor(b, body, sum);
@@ -638,7 +641,9 @@ function drawBlocks() {
 // most-used first
 const GALLERY_FIELDS = [['layout', 'seg', 'Layout', [['grid', 'Grid'], ['masonry', 'Masonry']]],
   ['cols', 'seg', 'Columns', [['auto', 'Auto'], ['1', '1'], ['2', '2'], ['3', '3']]]];
-const ADD_ORDER = ['link', 'imglink', 'product', 'menu', 'experience', 'socials', 'contact', 'vcard', 'text', 'heading', 'image', 'gallery', 'video', 'music', 'map', 'profile', 'divider', 'spacer'];
+const SLIDER_FIELDS = [['size', 'seg', 'Size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]],
+  ['shape', 'seg', 'Shape', [['square', 'Square'], ['banner', 'Banner'], ['circle', 'Circle']]]];
+const ADD_ORDER = ['link', 'imglink', 'product', 'menu', 'experience', 'socials', 'contact', 'vcard', 'text', 'heading', 'image', 'gallery', 'slider', 'video', 'music', 'map', 'profile', 'divider', 'spacer'];
 const closeMenu = () => { $('menu-bg').classList.remove('open'); removeEventListener('keydown', menuKey); };
 const menuKey = (e) => { if (e.key === 'Escape') closeMenu(); };
 $('add').addEventListener('click', () => {

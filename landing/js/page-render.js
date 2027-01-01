@@ -207,6 +207,7 @@ export const BLOCK_TYPES = {
   image: { name: 'Image', hint: 'A photo, optionally linked', make: () => ({ src: '', alt: '', link: '' }) },
   imglink: { name: 'Image link', hint: 'A picture that opens a link', make: () => ({ src: '', url: '', label: '' }) },
   gallery: { name: 'Gallery', hint: 'Several photos in a grid', make: () => ({ images: [], layout: 'grid', cols: 'auto' }) },
+  slider: { name: 'Image slider', hint: 'Photos to swipe through, one at a time', make: () => ({ images: [], size: 'm', shape: 'square' }) },
   video: { name: 'Video', hint: 'YouTube or Vimeo', make: () => ({ url: '' }) },
   music: { name: 'Spotify', hint: 'A song, album, playlist or podcast', make: () => ({ url: '' }) },
   map: { name: 'Location', hint: 'An address with directions', make: () => ({ label: '', address: '', embed: true }) },
@@ -221,6 +222,21 @@ function btn(b, href, label, sub, ic, extra = '') {
   const ext = /^https?:/i.test(href);
   return '<a class="btn" href="' + esc(href) + '" data-b="' + esc(b.id) + '"' + (ext ? ' target="_blank" rel="noopener nofollow"' : '') + extra + '>'
     + (ic ? icon(ic) : '') + '<span class="bt"><span>' + esc(label) + '</span>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></a>';
+}
+
+// Image slider: photos in a row that snap one at a time. Square and round photos sit in the middle with the ones
+// before and after peeking in at the sides; a banner fills the width. Size: how wide a square or round photo is
+// (small, medium, large), or a banner's height (3:1, 16:9, 4:3). With two or more photos, arrows and dots go under it;
+// /js/slider.js makes them work (the photos swipe without it).
+const SL_ARROW = (d) => '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="' + (d === 'prev' ? 'M328 112L184 256l144 144' : 'M184 112l144 144-144 144') + '"/></svg>';
+function sliderHtml(b, items) {
+  const shape = ['square', 'circle', 'banner'].includes(b.shape) ? b.shape : 'square', size = ['s', 'm', 'l'].includes(b.size) ? b.size : 'm';
+  const n = items.length;
+  return '<div class="b slider sl-' + shape + ' sl-' + size + '" data-slider><div class="sl-track" tabindex="0" role="group" aria-label="Photos' + (n > 1 ? ', ' + n + ' of them' : '') + '">'
+    + items.map((x) => '<div class="sl-item">' + x + '</div>').join('') + '</div>'
+    + (n > 1 ? '<div class="sl-nav"><button class="sl-arrow" type="button" data-sl="prev" aria-label="Previous photo" disabled>' + SL_ARROW('prev') + '</button><div class="sl-dots">'
+      + items.map((_, i) => '<button type="button" data-sl-go="' + i + '" aria-label="Photo ' + (i + 1) + ' of ' + n + '"' + (i ? '' : ' aria-current="true"') + '></button>').join('')
+      + '</div><button class="sl-arrow" type="button" data-sl="next" aria-label="Next photo">' + SL_ARROW('next') + '</button></div>' : '') + '</div>';
 }
 
 // opts.imageOk(url) says whether an image address is one of ours (uploaded through the editor).
@@ -343,6 +359,11 @@ function block(b, page, opts) {
       const grid = '<div class="gallery ' + cls + '">' + imgs.map((x) => '<img' + span(x) + ' src="' + esc(x.src) + '" alt="' + esc(str(x.alt, 200)) + '" loading="lazy">').join('') + '</div>';
       return mas ? '<div class="b galw">' + grid + '</div>' : grid.replace('<div class="gallery', '<div class="b gallery');
     }
+    case 'slider': {
+      const imgs = (Array.isArray(b.images) ? b.images : []).filter((x) => ok(x && x.src)).slice(0, 12);
+      if (!imgs.length) return '';
+      return sliderHtml(b, imgs.map((x, i) => '<img src="' + esc(x.src) + '" alt="' + esc(str(x.alt, 200)) + '"' + (i > 2 ? ' loading="lazy"' : '') + ' draggable="false">'));
+    }
     case 'video': {
       let src = videoEmbed(b.url);
       // Autoplay: browsers only allow it muted, so it starts silent and the visitor taps for sound.
@@ -445,6 +466,21 @@ h2{font-size:19px;font-weight:600;letter-spacing:-.01em;line-height:1.2;margin-t
 .feat{${btnCss}}.feat .cb{display:grid;place-items:center;height:132px;background:color-mix(in srgb,currentColor 6%,transparent)}.feat .cb .ic{width:36px;height:36px}.feat .ct{display:flex;align-items:center;gap:12px;justify-content:flex-start;text-align:left;padding:16px 18px;font-weight:500}.feat .ct .bt{flex:1;align-items:flex-start}.feat .ct .ic.go{width:18px;height:18px;flex:none;opacity:.6;transform:rotate(45deg)}.feat .bt small{font-weight:400;font-size:13px;opacity:.7;margin-top:2px}
 .exp{display:flex;flex-direction:column;text-align:left}.exp h2{text-align:${t.align};margin:14px 0 4px}.xi{padding:12px 0;border-bottom:1px solid ${line}}.xi:last-child{border-bottom:0}.xr{display:flex;justify-content:space-between;align-items:baseline;gap:14px}.xt{font-weight:500}.xy{font-size:15px;color:${mute};white-space:nowrap;font-variant-numeric:tabular-nums}.xo{font-size:15px;color:${mute};margin-top:2px}.xn{font-size:15px;color:${mute};margin-top:6px}
 .mnu{display:flex;flex-direction:column;text-align:left}.mnu h2{text-align:${t.align};margin:14px 0 4px}.mi{padding:12px 0;border-bottom:1px solid ${line}}.mi:last-child{border-bottom:0}.mn{display:flex;justify-content:space-between;align-items:baseline;gap:14px;font-weight:600}.mp{white-space:nowrap;font-variant-numeric:tabular-nums}.mi p{font-size:15px;color:${mute};margin-top:2px}
+.slider{display:flex;flex-direction:column;gap:12px;container-type:inline-size;margin:2px 0}
+.sl-track{position:relative;display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;outline:none}.sl-track::-webkit-scrollbar{display:none}
+.sl-track:focus-visible{outline:2px solid ${fg};outline-offset:3px;border-radius:8px}
+.sl-item{flex:none;scroll-snap-align:center;overflow:hidden;background:${soft}}.sl-item img{display:block;width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-select:none}
+.sl-s{--w:46}.sl-m{--w:62}.sl-l{--w:78}
+.sl-square .sl-item,.sl-circle .sl-item{width:calc(var(--w) * 1cqw);aspect-ratio:1}
+.sl-square .sl-track,.sl-circle .sl-track{padding:0 calc((100cqw - var(--w) * 1cqw) / 2)}
+.sl-square .sl-item{border-radius:${t.radius === 'pill' ? '22px' : r}}.sl-circle .sl-item{border-radius:50%}
+.sl-banner .sl-item{width:100cqw;aspect-ratio:3/1;border-radius:${t.radius === 'sharp' ? '0' : t.radius === 'square' ? '8px' : '20px'}}.sl-banner.sl-m .sl-item{aspect-ratio:16/9}.sl-banner.sl-l .sl-item{aspect-ratio:4/3}
+.sl-nav{display:flex;align-items:center;justify-content:center;gap:14px}
+.sl-arrow{width:36px;height:36px;border-radius:50%;border:0;display:grid;place-items:center;background:${soft};color:${fg};cursor:pointer;padding:0;transition:opacity .15s}.sl-arrow svg{width:16px;height:16px}.sl-arrow:disabled{opacity:.3;cursor:default}
+.sl-dots{display:flex;align-items:center;gap:7px}.sl-dots button{width:7px;height:7px;border-radius:4px;border:0;padding:0;background:${line};cursor:pointer;transition:width .2s,background .2s}
+.sl-dots button[aria-current]{width:18px;background:${fg}}
+.sl-arrow:focus-visible,.sl-dots button:focus-visible{outline:2px solid ${fg};outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.sl-dots button{transition:none}}
 .gallery{display:grid;gap:8px}.gallery.g2{grid-template-columns:1fr 1fr}.gallery.g3{grid-template-columns:1fr 1fr 1fr}.gallery img{aspect-ratio:1}
 .galw{container-type:inline-size}.gallery.mas{grid-auto-flow:dense}.gallery.mas img{aspect-ratio:auto;height:100%}.gallery.mas.c1 img{height:auto}
 .gallery.mas.c2{grid-template-columns:1fr 1fr;grid-auto-rows:calc((100cqw - 8px) / 2)}.gallery.mas.c3{grid-template-columns:1fr 1fr 1fr;grid-auto-rows:calc((100cqw - 16px) / 3)}.gallery.mas .tall{grid-row:span 2}.gallery.mas .wide{grid-column:span 2}
@@ -490,6 +526,7 @@ function placeholder(b) {
     case 'image': return box('Image');
     case 'imglink': return '<div class="b card ph-card"><div class="ph-box"><span>Image</span></div>' + (b.label ? '<span>' + esc(str(b.label, 80)) + '</span>' : '') + '</div>';
     case 'gallery': return '<div class="b gallery g3">' + '<div class="ph-box sq"></div>'.repeat(3) + '</div>';
+    case 'slider': return sliderHtml(b, ['', '', ''].map(() => '<div class="ph-box" style="width:100%;height:100%;aspect-ratio:auto;border-radius:0"></div>')).replace('<div class="b slider', '<div class="b ph slider');
     case 'video': return box('Video');
     case 'music': return box('Spotify', 'short');
     case 'map': return (b.embed !== false ? box('Map', 'short') : '') + '<div class="b ph"><span class="btn">' + icon('map') + '<span class="bt"><span>' + esc(str(b.label, 60) || 'Get directions') + '</span></span></span></div>';
@@ -530,7 +567,8 @@ export function renderPage(page, opts = {}) {
     + (m.image && (opts.imageOk || (() => false))(m.image) ? '<meta property="og:image" content="' + esc(m.image) + '">' : '')
     + '<meta name="twitter:card" content="summary">'
     + '<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="preload" href="/fonts/SuisseIntl-Regular.woff2" as="font" type="font/woff2" crossorigin>'
-    + '<style>' + pageCss(page.theme) + '</style></head><body>' + pageBody(page, opts) + beacon + '</body></html>';
+    + '<style>' + pageCss(page.theme) + '</style></head><body>' + pageBody(page, opts) + beacon
+    + ((page.blocks || []).some((b) => b && b.type === 'slider') ? '<script type="module" src="/js/slider.js"></script>' : '') + '</body></html>';
 }
 
 // A contact card (.vcf) from a Contact card block.

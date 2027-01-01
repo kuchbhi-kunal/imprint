@@ -4,6 +4,7 @@
 // tappy.fyi/member/<restaurant>/demo shows the page with a sample member. Data comes from functions/member-card.mjs.
 import { spin } from '/js/spin.js';
 import { pageCss, pageBody, pageVars } from '/js/page-render.js';
+import { initSliders } from '/js/slider.js';
 import { orderThemeCss, imageOkFor } from '/tappy-order/shared.js';
 import { memberBlocks, memberTheme, spotHtml, MEMBER_CSS, SAMPLE } from '/tappy-member/shared.js';
 
@@ -29,6 +30,7 @@ function draw() {
   $('theme').textContent = pageCss(theme) + orderThemeCss(theme) + MEMBER_CSS;
   document.querySelector('meta[name="theme-color"]').content = v.t.bg;
   $('page').innerHTML = pageBody({ slug: state.club.slug, blocks, theme }, { imageOk: imageOkFor(), spot: (b) => spotHtml(b, state) });
+  initSliders(document);
   $('loading').hidden = true; $('page').hidden = false;
   const f = $('mp-form');
   if (!f) return;

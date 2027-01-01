@@ -11,6 +11,7 @@ import { doc, collection, onSnapshot, runTransaction, serverTimestamp, updateDoc
 import { $, esc, rupees, newId, computeBill, billHtml, menuHtml, pageBlocks, pageTheme, imageOkFor, orderThemeCss, restaurantId } from '/tappy-order/shared.js';
 import { LOCAL } from '/js/config.js';
 import { pageCss, pageBody, pageVars } from '/js/page-render.js';
+import { initSliders } from '/js/slider.js';
 
 const q = new URLSearchParams(location.search);
 const parts = /^\/order\//.test(location.pathname) ? location.pathname.slice(7).split('/').filter(Boolean) : []; // tappy.fyi/order/<r>/<t> (locally: ?r=&t=)
@@ -82,6 +83,7 @@ function drawPage() {
   document.querySelector('meta[name="theme-color"]').content = v.t.bg;
   document.documentElement.toggleAttribute('data-dark', !v.light);
   $('page').innerHTML = pageBody({ slug: r.slug || rid, blocks, theme }, { imageOk: imageOkFor(r.uid), menu: '<div id="om-slot"></div>' });
+  initSliders(document);
   $('page').querySelector('main').insertAdjacentHTML('afterbegin', '<div id="top"></div>');
 }
 function draw() {
