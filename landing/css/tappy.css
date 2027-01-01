@@ -28,7 +28,7 @@
 .cred { background: var(--surface-2); border-radius: 12px; padding: 14px 16px; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 15px; }
 .cred span { color: var(--secondary); }
 .cred b { font-family: ui-monospace, Menlo, monospace; font-weight: 500; overflow-wrap: anywhere; }
-@media (max-width: 640px) { .a-row { flex-wrap: wrap; } .a-acts { width: 100%; } .a-acts > * { flex: 1; } }
+@media (max-width: 640px) { .a-row { flex-wrap: wrap; } .a-acts { width: 100%; flex-wrap: wrap; } .a-acts > * { flex: 1 0 auto; } }
 .h-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
 .h-day { display: flex; align-items: center; gap: 6px; }
 .h-day b { min-width: 110px; text-align: center; font-weight: 600; }

@@ -213,11 +213,12 @@ async function drawAdmin() {
           <div class="nm"><b>${esc(x.name)} <span class="st-pill${x.open ? ' served' : ''}">${x.open ? 'Taking orders' : 'Closed'}</span></b>
             <small>${esc(ORDER_HOST + x.slug)} · ${usernameOf(x.email) ? 'username <span class="mono">' + esc(usernameOf(x.email)) + '</span>' : esc(x.email || 'owner email not known yet')} · since ${new Date(ms(x.createdAt)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</small>
             <small>${x.nDishes} dish${x.nDishes === 1 ? '' : 'es'} · ${x.nTables} table${x.nTables === 1 ? '' : 's'} · ${x.nOpen} open now · ${x.nToday} bill${x.nToday === 1 ? '' : 's'} today</small></div>
-          <div class="a-acts"><a class="primary" href="${dashUrl(x.id)}">Open</a><a class="ghost sm" href="${pageEditorUrl(x.id)}">Edit page</a><a class="ghost sm" href="${restaurantUrl(x.slug)}" target="_blank" rel="noopener">View</a>${usernameOf(x.email) ? `<button class="ghost sm" type="button" data-pw="${esc(x.id)}">New password</button>` : ''}<button class="ghost sm danger" type="button" data-del="${esc(x.id)}">Delete</button></div></div>`).join('') + '</div>'
+          <div class="a-acts"><a class="primary" href="${dashUrl(x.id)}">Open</a><a class="ghost sm" href="${pageEditorUrl(x.id)}">Edit page</a><a class="ghost sm" href="${restaurantUrl(x.slug)}" target="_blank" rel="noopener">View</a>${usernameOf(x.email) ? `<button class="ghost sm" type="button" data-login="${esc(x.id)}">Login</button><button class="ghost sm" type="button" data-pw="${esc(x.id)}">New password</button>` : ''}<button class="ghost sm danger" type="button" data-del="${esc(x.id)}">Delete</button></div></div>`).join('') + '</div>'
         : '<div class="panel empty"><p class="muted">' + (list.length ? 'No restaurant matches.' : 'No restaurants yet.') + '</p></div>';
     };
     $('admin-q').oninput = draw; draw();
     box.onclick = (e) => {
+      const l = e.target.closest('[data-login]'); if (l) return showLogin(list.find((x) => x.id === l.dataset.login), l);
       const b = e.target.closest('[data-pw]'); if (b) return openPw(list.find((x) => x.id === b.dataset.pw));
       const d = e.target.closest('[data-del]'); if (d) delRestaurant(list.find((x) => x.id === d.dataset.del), d);
     };
@@ -287,11 +288,21 @@ $('pw-form').addEventListener('submit', async (e) => {
     catch (err) { m(err.message); }
   });
 });
+// The owner's sign-in. The admin can look it up again any time (Login); logins made before passwords were
+// saved show none until the admin sets a new one.
+async function showLogin(x, btn) {
+  await spin(btn, async () => {
+    try { const r = await api('tappy-owners', { action: 'login', slug: x.id }); showCred(x.name, r.username, r.password, true); }
+    catch (err) { await ask('Couldn’t load the login', err.message, 'Got it', false, true); }
+  });
+}
 let credText = '';
-function showCred(name, username, password) {
+function showCred(name, username, password, lookup) {
   const site = location.hostname.endsWith('localhost') ? location.origin + '/tappy-order/' : 'https://tappy.fyi/order';
-  credText = `${name} on tappy\nSign in at ${site}\nUsername: ${username}\nPassword: ${password}`;
-  $('cred-box').innerHTML = `<span>Sign in at</span><b>${esc(site.replace(/^https?:\/\//, ''))}</b><span>Username</span><b>${esc(username)}</b><span>Password</span><b>${esc(password)}</b>`;
+  credText = `${name} on tappy\nSign in at ${site}\nUsername: ${username}` + (password ? `\nPassword: ${password}` : '');
+  $('cred-title').textContent = lookup ? name : 'Send these to the owner';
+  $('cred-box').innerHTML = `<span>Sign in at</span><b>${esc(site.replace(/^https?:\/\//, ''))}</b><span>Username</span><b>${esc(username)}</b><span>Password</span><b>${password ? esc(password) : '<span class="muted">Not saved</span>'}</b>`;
+  $('cred-note').textContent = password ? 'You can see these again any time: Login, on this page.' : 'This login was made before passwords were saved. Set a new password to see it here.';
   $('cred-copy').textContent = 'Copy'; $('cred-bg').classList.add('open');
 }
 $('cred-copy').onclick = async () => { try { await navigator.clipboard.writeText(credText); $('cred-copy').textContent = 'Copied'; } catch (_) {} };

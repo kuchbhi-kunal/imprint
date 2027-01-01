@@ -15,6 +15,7 @@
   <style>
     main.wrap { padding-bottom: 120px; }
     .center { max-width: 460px; margin: 40px auto 0; text-align: center; }
+    .center .eyebrow + h1 { margin-top: 8px; }
     .center .muted { margin: 10px 0 24px; }
     .claim-row { display: flex; align-items: center; background: var(--surface-2); border-radius: 12px; padding-left: 14px; border: 1px solid transparent; }
     .claim-row:focus-within { border-color: rgba(255, 255, 255, 0.35); }
@@ -233,7 +234,7 @@
 
     <section class="center" id="claim" hidden>
       <p class="eyebrow">imprint pages</p>
-      <h1 style="margin-top:8px">Pick your address.</h1>
+      <h1>Pick your address.</h1>
       <p class="muted">This is the link on your card.</p>
       <form id="claim-form" novalidate>
         <label class="claim-row"><span>tappy.fyi/</span><input id="claim-in" name="name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="yourname" aria-label="Your page name" /></label>

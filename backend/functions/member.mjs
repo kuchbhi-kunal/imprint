@@ -14,9 +14,10 @@
 //
 // Actions (body.action):
 //   owner or admin: rules, activate, remove, earn, topup, spend, adjust, edit, replace, block, unblock
-//   admin only:     create, password, delete
+//   admin only:     create, password, login (look up the owner's username and password), delete
 import { auth, db, bucket, userFrom, FieldValue } from './lib/firebase.mjs';
 import { json, fail, readJson } from './lib/http.mjs';
+import { saveLogin, readLogin, forgetLogin } from './lib/creds.mjs';
 
 const OWNER_DOMAIN = 'owners.tappy.fyi';
 const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,29}$/;
@@ -103,7 +104,7 @@ export default async (req) => {
   const admin = (await db().collection('admins').doc(user.uid).get()).exists;
   const pending = []; // History lines still being written: waited for before the reply, so none are lost
   try {
-    if (['create', 'password', 'delete'].includes(b.action)) {
+    if (['create', 'password', 'login', 'delete'].includes(b.action)) {
       if (!admin) return fail(403, 'Admins only');
       return await adminAction(b);
     }
@@ -363,6 +364,7 @@ async function adminAction(b) {
     } else {
       if (password.length < 8 || password.length > 100) throw oops('Use a password of 8 to 100 characters.');
       u = await auth().createUser({ email, password, displayName: name, emailVerified: true }); made = true;
+      await saveLogin(u.uid, username, password);
     }
     try {
       await db().runTransaction(async (tx) => {
@@ -371,7 +373,7 @@ async function adminAction(b) {
         tx.set(alias, { cid: slug });
         tx.set(db().collection('clubOwners').doc(u.uid), { cid: slug });
       });
-    } catch (e) { if (made) await auth().deleteUser(u.uid).catch(() => {}); throw e; }
+    } catch (e) { if (made) { await auth().deleteUser(u.uid).catch(() => {}); await forgetLogin(u.uid); } throw e; }
     await makeCards(ref, FREE_CARDS);
     return json(200, { club: slug, username, existing: !made });
   }
@@ -386,8 +388,14 @@ async function adminAction(b) {
     if (!owner) throw oops('The owner’s login no longer exists.', 404);
     if (!owner.email?.endsWith('@' + OWNER_DOMAIN)) throw oops('This owner signs in with their own email.');
     await auth().updateUser(owner.uid, { password });
+    await saveLogin(owner.uid, owner.email.split('@')[0], password);
     await auth().revokeRefreshTokens(owner.uid).catch(() => {});
     return json(200, { ok: true });
+  }
+  if (b.action === 'login') {
+    const owner = await auth().getUser(club.uid).catch(() => null);
+    if (!owner?.email?.endsWith('@' + OWNER_DOMAIN)) throw oops('This owner signs in with their own email.');
+    return json(200, await readLogin(owner.uid, owner.email.split('@')[0]));
   }
   if (b.action === 'delete') {
     if (clip(b.confirm, 30).toLowerCase() !== (club.slug || cid)) throw oops('Type the address, ' + (club.slug || cid) + ', to delete it.');
@@ -404,7 +412,7 @@ async function adminAction(b) {
     const runsOrder = (await db().collection('restaurantOwners').doc(club.uid).get()).exists;
     if (owner?.email?.endsWith('@' + OWNER_DOMAIN) && !runsOrder) {
       await bucket().deleteFiles({ prefix: 'pages/' + club.uid + '/' }).catch(() => {});
-      await auth().deleteUser(club.uid).catch(() => {}); login = 'deleted';
+      await auth().deleteUser(club.uid).catch(() => {}); await forgetLogin(club.uid); login = 'deleted';
     }
     return json(200, { ok: true, login });
   }

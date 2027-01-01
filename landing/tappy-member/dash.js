@@ -578,9 +578,10 @@ async function drawAdmin() {
     box.innerHTML = programs.length ? '<div class="group">' + programs.map((p) => `<div class="row a-row">
         <div class="nm"><b>${esc(p.name)}</b><small>${esc(HOST + p.slug)} · ${usernameOf(p.email) ? 'username <span class="mono">' + esc(usernameOf(p.email)) + '</span>' : esc(p.email || '')} · since ${date(p.createdAt)}</small>
           <small>${p.nMembers} member${p.nMembers === 1 ? '' : 's'} · ${pts(p.points)} · ${rupees(p.balance)} balance</small></div>
-        <div class="a-acts"><a class="primary" href="${dashUrl(p.id)}">Open</a>${usernameOf(p.email) ? `<button class="ghost sm" type="button" data-pw="${p.id}">Password</button>` : ''}<button class="ghost sm danger" type="button" data-del="${p.id}">Delete</button></div></div>`).join('') + '</div>'
+        <div class="a-acts"><a class="primary" href="${dashUrl(p.id)}">Open</a>${usernameOf(p.email) ? `<button class="ghost sm" type="button" data-login="${esc(p.id)}">Login</button><button class="ghost sm" type="button" data-pw="${esc(p.id)}">New password</button>` : ''}<button class="ghost sm danger" type="button" data-del="${p.id}">Delete</button></div></div>`).join('') + '</div>'
       : msgPanel('No programs yet.');
     box.onclick = (e) => {
+      const l = e.target.closest('[data-login]'); if (l) return showLogin(programs.find((p) => p.id === l.dataset.login), l);
       const b = e.target.closest('[data-pw]'); if (b) return openPw(programs.find((p) => p.id === b.dataset.pw));
       const d = e.target.closest('[data-del]'); if (d) delProgram(programs.find((p) => p.id === d.dataset.del), d);
     };
@@ -632,14 +633,28 @@ $('new-form').addEventListener('submit', async (e) => {
   await spin($('new-go'), async () => {
     try {
       const r = await api('member', { action: 'create', name, slug, username, password });
-      closeNew(); showCred(name, username, r.existing ? '' : password); drawAdmin();
+      closeNew(); drawAdmin();
+      if (r.existing) { const l = await api('member', { action: 'login', club: r.club }).catch(() => ({ username, password: null })); showCred(name, username, l.password, false, true); }
+      else showCred(name, username, password);
     } catch (x) { newMsg(x.message); }
   });
 });
-function showCred(name, username, password) {
+// The owner's sign-in. The admin can look it up again any time (Login); logins made before passwords were
+// saved show none until the admin sets a new one.
+async function showLogin(p, btn) {
+  await spin(btn, async () => {
+    try { const r = await api('member', { action: 'login', club: p.id }); showCred(p.name, r.username, r.password, true); }
+    catch (x) { await ask('Couldn’t load the login', x.message, 'Got it', false, true); }
+  });
+}
+// existing: the program uses a login that already runs a tappy order restaurant (same username and password).
+function showCred(name, username, password, lookup, existing) {
+  $('cred-title').textContent = lookup ? name : 'Send these to the owner';
   $('cred-box').innerHTML = `<span>Program</span><b>${esc(name)}</b><span>Sign in at</span><b>tappy.fyi/member</b><span>Username</span><b>${esc(username)}</b>`
-    + (password ? `<span>Password</span><b>${esc(password)}</b>` : '<span>Password</span><b>same as their tappy order one</b>');
-  $('cred-note').hidden = !password;
+    + `<span>Password</span><b>${password ? esc(password) : existing ? 'same as their tappy order one' : '<span class="muted">Not saved</span>'}</b>`;
+  $('cred-note').hidden = false;
+  $('cred-note').textContent = password ? 'You can see these again any time: Login, on this page.' + (existing ? ' It’s the same login as their tappy order restaurant.' : '')
+    : existing ? 'It’s the same login as their tappy order restaurant.' : 'This login was made before passwords were saved. Set a new password to see it here.';
   $('cred-copy').onclick = () => navigator.clipboard.writeText(`${name}\nSign in at https://tappy.fyi/member\nUsername: ${username}` + (password ? `\nPassword: ${password}` : '')).then(() => { $('cred-copy').textContent = 'Copied'; });
   $('cred-copy').textContent = 'Copy';
   $('cred-bg').classList.add('open');

@@ -41,6 +41,7 @@
     .danger-zone { margin-top: 56px; padding-top: 24px; border-top: 0.5px solid var(--separator); display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
     .danger-zone h3 { font-size: 16px; }
     .danger-zone .note { margin-top: 4px; max-width: 46ch; }
+    .acct-head h1, .acct-head h1 + .muted { margin-top: 6px; }
   </style>
   <!-- modulepreload:start -->
   <link rel="modulepreload" href="/js/cart.js" />
@@ -111,8 +112,8 @@
       <div class="acct-head">
         <div>
           <p class="eyebrow">Your account</p>
-          <h1 id="acct-name" style="margin-top:6px"></h1>
-          <p class="muted" id="acct-id" style="margin-top:6px"></p>
+          <h1 id="acct-name"></h1>
+          <p class="muted" id="acct-id"></p>
         </div>
         <div class="acct-actions">
           <button class="ghost sm" type="button" id="pw-toggle" aria-expanded="false" hidden>Change password</button>
