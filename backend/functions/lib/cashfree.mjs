@@ -70,3 +70,13 @@ export function webhookSignatureOk(rawBody, timestamp, signature) {
   const x = Buffer.from(expected), y = Buffer.from(String(signature));
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
+// The signed timestamp must be recent, so a captured webhook can't be replayed much later. Generous on purpose:
+// Cashfree retries for hours, and paying twice is already impossible (markPaid only marks a pending order).
+// Cashfree sends milliseconds; seconds are accepted too. Up to 5 minutes ahead allows for clock drift.
+export const WEBHOOK_MAX_AGE_MS = 3 * 864e5;
+export function webhookFresh(timestamp, nowMs = Date.now()) {
+  let t = Number(timestamp);
+  if (!Number.isFinite(t) || t <= 0) return false;
+  if (t < 1e12) t *= 1000;
+  return t <= nowMs + 300e3 && nowMs - t <= WEBHOOK_MAX_AGE_MS;
+}

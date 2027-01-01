@@ -5,7 +5,6 @@
 // music and maps are rebuilt from an ID we pull out of the link, never embedded as given.
 
 // Pages live on their own short address; the shop stays on imprint.3ambuilds.com.
-// (Until Dec 2026 pages were on ip.3ambuilds.com; that address now redirects here, see _redirects.)
 export const PAGE_HOST = 'tappy.fyi';
 // Pictures templates come with, served by the shop site (landing/media/pages/).
 export const STOCK_HOST = 'https://imprint.3ambuilds.com', STOCK_PATH = '/media/pages/';

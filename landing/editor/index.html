@@ -70,9 +70,6 @@
     .ib:disabled { opacity: 0.25; cursor: default; background: none; }
     .ib svg { width: 18px; height: 18px; }
     /* popup close button, same as the site's other popups */
-    .sheet-h .ib { background: var(--surface-2); color: var(--text); }
-    .sheet-h .ib:hover { background: rgba(120, 120, 128, 0.36); }
-    .sheet-h .ib:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
     .blk-b { padding: 4px 16px 18px; display: flex; flex-direction: column; gap: 10px; }
     .blk-b[hidden] { display: none; }
     .blk-b { gap: 14px; }
@@ -275,7 +272,7 @@
 
   <div class="sheet-bg" id="tpl-bg" role="dialog" aria-modal="true" aria-labelledby="tpl-title">
     <div class="sheet tpl">
-      <div class="sheet-h"><h3 id="tpl-title">Start with a template</h3><button class="ib" type="button" id="tpl-x" aria-label="Close"><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M289.94 256l95-95A24 24 0 00351 127l-95 95-95-95a24 24 0 00-34 34l95 95-95 95a24 24 0 1034 34l95-95 95 95a24 24 0 0034-34z"/></svg></button></div>
+      <div class="sheet-h"><h3 id="tpl-title">Start with a template</h3><button class="sheet-x" type="button" id="tpl-x" aria-label="Close"><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M289.94 256l95-95A24 24 0 00351 127l-95 95-95-95a24 24 0 00-34 34l95 95-95 95a24 24 0 1034 34l95-95 95 95a24 24 0 0034-34z"/></svg></button></div>
       <p class="note" id="tpl-sub">Pick a look to start from. You can change everything after.</p>
       <div class="tpl-list" id="tpl-list"></div>
     </div>
@@ -283,7 +280,7 @@
 
   <div class="sheet-bg" id="menu-bg" role="dialog" aria-modal="true" aria-labelledby="menu-title">
     <div class="sheet">
-      <div class="sheet-h"><h3 id="menu-title">Add a block</h3><button class="ib" type="button" id="menu-x" aria-label="Close"><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M289.94 256l95-95A24 24 0 00351 127l-95 95-95-95a24 24 0 00-34 34l95 95-95 95a24 24 0 1034 34l95-95 95 95a24 24 0 0034-34z"/></svg></button></div>
+      <div class="sheet-h"><h3 id="menu-title">Add a block</h3><button class="sheet-x" type="button" id="menu-x" aria-label="Close"><svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M289.94 256l95-95A24 24 0 00351 127l-95 95-95-95a24 24 0 00-34 34l95 95-95 95a24 24 0 1034 34l95-95 95 95a24 24 0 0034-34z"/></svg></button></div>
       <div class="menu" id="menu"></div>
     </div>
   </div>

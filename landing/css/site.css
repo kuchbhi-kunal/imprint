@@ -153,6 +153,13 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .switch:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
 
+/* message screens: not found, no access. One heading size for all of them. */
+.boot { text-align: center; padding: 80px 20px; }
+.boot h1 { font-size: 26px; }
+.msg-screen { text-align: center; }
+:is(.boot, .msg-screen) h1 + p { margin-top: 10px; }
+.auth .eyebrow + h1 { margin-top: 6px; }
+
 /* round close (×) button for sheets */
 .sheet-x { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--surface-2); color: var(--text); display: grid; place-items: center; cursor: pointer; flex: none; }
 .sheet-x:hover { background: var(--surface-3); }

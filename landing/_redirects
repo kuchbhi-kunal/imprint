@@ -1,24 +1,5 @@
 # imprint pages live on tappy.fyi/<name>. www goes to the bare domain.
 https://www.tappy.fyi/*  https://tappy.fyi/:splat  301!
-# The old pages address, already written on NFC cards. Once https://tappy.fyi works, replace this block with
-#   https://ip.3ambuilds.com/*  https://tappy.fyi/:splat  301!
-# (and set IP_FORWARD in backend/functions/page.mjs), so every old link moves to tappy.fyi. Keep that forever.
-# Until then ip.3ambuilds.com works as before: its home and shop sections go to the shop.
-https://ip.3ambuilds.com/  https://imprint.3ambuilds.com/  301!
-https://ip.3ambuilds.com/about/*  https://imprint.3ambuilds.com/about/:splat  301!
-https://ip.3ambuilds.com/account/*  https://imprint.3ambuilds.com/account/:splat  301!
-https://ip.3ambuilds.com/admin/*  https://imprint.3ambuilds.com/admin/:splat  301!
-https://ip.3ambuilds.com/app/*  https://imprint.3ambuilds.com/app/:splat  301!
-https://ip.3ambuilds.com/cart/*  https://imprint.3ambuilds.com/cart/:splat  301!
-https://ip.3ambuilds.com/contact/*  https://imprint.3ambuilds.com/contact/:splat  301!
-https://ip.3ambuilds.com/editor/*  https://imprint.3ambuilds.com/editor/:splat  301!
-https://ip.3ambuilds.com/order/*  https://imprint.3ambuilds.com/order/:splat  301!
-https://ip.3ambuilds.com/privacy/*  https://imprint.3ambuilds.com/privacy/:splat  301!
-https://ip.3ambuilds.com/refunds/*  https://imprint.3ambuilds.com/refunds/:splat  301!
-https://ip.3ambuilds.com/reset/*  https://imprint.3ambuilds.com/reset/:splat  301!
-https://ip.3ambuilds.com/shipping/*  https://imprint.3ambuilds.com/shipping/:splat  301!
-https://ip.3ambuilds.com/terms/*  https://imprint.3ambuilds.com/terms/:splat  301!
-https://ip.3ambuilds.com/soumyaeow   /soumyaeow/index.html  200!
 
 # tappy.fyi on its own goes to the Pages section of the shop (302, so it can change later), and shop sections go to the shop.
 https://tappy.fyi/  https://imprint.3ambuilds.com/#pages  302!

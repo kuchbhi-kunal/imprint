@@ -85,12 +85,12 @@ function draw(product) {
         <button type="button" data-p="order" aria-pressed="${product !== 'member'}">Table ordering</button>
         <button type="button" data-p="member" aria-pressed="${product === 'member'}">Membership cards</button>
       </div>
-      <input class="input" name="name" placeholder="Your name" autocomplete="name" maxlength="80" />
-      <input class="input" name="business" placeholder="Restaurant or café name" autocomplete="organization" maxlength="100" />
-      <input class="input" name="phone" type="tel" placeholder="Phone number" inputmode="tel" autocomplete="tel" maxlength="20" />
-      <input class="input" name="city" placeholder="City" autocomplete="address-level2" maxlength="60" />
-      <input class="input" name="email" type="email" placeholder="Email (optional)" autocomplete="email" maxlength="120" />
-      <textarea class="input" name="message" placeholder="Anything else? (optional)" maxlength="1000"></textarea>
+      <div class="f"><label for="l-name">Your name</label><input class="input" id="l-name" name="name" autocomplete="name" maxlength="80" /></div>
+      <div class="f"><label for="l-biz">Restaurant or café name</label><input class="input" id="l-biz" name="business" autocomplete="organization" maxlength="100" /></div>
+      <div class="f"><label for="l-phone">Phone number</label><input class="input" id="l-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" /></div>
+      <div class="f"><label for="l-city">City</label><input class="input" id="l-city" name="city" autocomplete="address-level2" maxlength="60" /></div>
+      <div class="f"><label for="l-email">Email <span class="opt">(optional)</span></label><input class="input" id="l-email" name="email" type="email" autocomplete="email" maxlength="120" /></div>
+      <div class="f"><label for="l-msg">Anything else? <span class="opt">(optional)</span></label><textarea class="input" id="l-msg" name="message" maxlength="1000"></textarea></div>
       <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
       <p class="err" role="alert" hidden></p>
       <div class="acts"><button class="ghost" type="button" data-close>Cancel</button><button class="primary" type="submit">Send</button></div>

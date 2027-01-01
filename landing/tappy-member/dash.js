@@ -164,6 +164,8 @@ async function find() {
         if (!c.exists()) { box.innerHTML = msgPanel('There’s no card <b class="mono">' + esc(code.toUpperCase()) + '</b> in your program. Check the ID on the back of the card.'); return; }
         const card = { ...c.data(), id: c.id };
         if (card.status === 'new') return drawRegister(card.id);
+        // A lost card whose member moved to a new card, then was deleted: blocked for good, tied to no one.
+        if (!card.member) { box.innerHTML = msgPanel('Card <b class="mono">' + esc(card.id.toUpperCase()) + '</b> was blocked when its member moved to a new card. It can’t be used or given again.'); return; }
         return openMember(card.member);
       }
       const m = await getDocs(query(collection(db, 'clubs', club.id, 'members'), where('phone', '==', phone), limit(1)));
@@ -201,10 +203,10 @@ function drawRegister(code) {
   $('found').innerHTML = `<div class="mcard">
     <div class="who-l"><div><h2>New card</h2><small>Card <b class="mono">${esc(code.toUpperCase())}</b> isn’t given to anyone yet. Fill this in and hand it over.</small></div><span class="st-pill new">New</span></div>
     <form class="reg" id="reg" novalidate>
-      <div class="two"><input class="input" name="first" placeholder="First name" autocomplete="off" maxlength="40" /><input class="input" name="last" placeholder="Last name" autocomplete="off" maxlength="40" /></div>
+      <div class="two"><div class="f"><label for="r-first">First name</label><input class="input" id="r-first" name="first" autocomplete="off" maxlength="40" /></div><div class="f"><label for="r-last">Last name</label><input class="input" id="r-last" name="last" autocomplete="off" maxlength="40" /></div></div>
       <div class="f"><label for="r-dob">Date of birth</label><input class="input" id="r-dob" name="dob" type="date" max="${new Date().toISOString().slice(0, 10)}" /></div>
-      <div class="phone-in"><span>+91</span><input class="input" name="phone" type="tel" placeholder="Phone number" inputmode="numeric" autocomplete="off" maxlength="14" /></div>
-      <input class="input" name="email" type="email" placeholder="Email (optional)" autocomplete="off" maxlength="120" />
+      <div class="f"><label for="r-phone">Phone number</label><div class="phone-in"><span>+91</span><input class="input" id="r-phone" name="phone" type="tel" inputmode="numeric" autocomplete="off" maxlength="14" /></div></div>
+      <div class="f"><label for="r-email">Email <span class="opt">(optional)</span></label><input class="input" id="r-email" name="email" type="email" autocomplete="off" maxlength="120" /></div>
       <p class="note">The phone number is how they use their card, and see it on their own phone by tapping the card.${welcomeLine()}</p>
       <p class="err" role="alert" hidden></p>
       <button class="primary" type="submit">Give card</button>
@@ -312,28 +314,29 @@ async function replaceCard() {
 /* ---------- counter: add bill, top up, pay, correction, edit ---------- */
 function openAct(kind) {
   const r = club.rules, m = M, box = $('act');
-  const money = (name, ph) => `<div class="money-in"><span>₹</span><input class="input" name="${name}" inputmode="decimal" placeholder="${ph}" autocomplete="off" /></div>`;
+  const money = (name, ph, id = '') => `<div class="money-in"><span>₹</span><input class="input"${id ? ' id="' + id + '"' : ''} name="${name}" inputmode="decimal" placeholder="${ph}" autocomplete="off" /></div>`;
   const body = {
     earn: `<h3 id="act-title">Add a bill</h3><p class="muted">${esc(m.first)} earns ${r.earnPct}% back as points.</p>
-      <form novalidate>${money('bill', 'Bill amount')}<div class="calc" id="act-calc">Enter the bill to see the points.</div>`,
+      <form novalidate><div class="f"><label for="a-bill">Bill amount</label>${money('bill', '0', 'a-bill')}</div><div class="calc" id="act-calc">Enter the bill to see the points.</div>`,
     topup: `<h3 id="act-title">Top up</h3><p class="muted">Money ${esc(m.first)} pays you now, added to their card.</p>
       <form novalidate>${r.offers.length ? '<div class="chips2">' + r.offers.map((o) => `<button type="button" data-pay="${o.pay}">Pay ${rupees(o.pay)} → get ${rupees(o.get)}</button>`).join('') + '</div>' : ''}
-      ${money('paid', 'Amount paid')}<div class="calc" id="act-calc">Enter the amount paid.</div>`,
+      <div class="f"><label for="a-paid">Amount paid</label>${money('paid', '0', 'a-paid')}</div><div class="calc" id="act-calc">Enter the amount paid.</div>`,
     spend: `<h3 id="act-title">Pay with card</h3><p class="muted">${esc(m.first)} has ${[usesP() ? pts(m.points || 0) + ' (worth ' + rupees((m.points || 0) * r.pointValue) + ')' : '', usesB() ? rupees(m.balance || 0) + ' balance' : ''].filter(Boolean).join(' and ')}.</p>
-      <form novalidate>${usesP() ? '<div class="f"><label>Points to use</label><input class="input" name="points" inputmode="numeric" placeholder="0" autocomplete="off" /></div>' : ''}
-      ${usesB() ? '<div class="f"><label>Balance to use</label>' + money('amount', '0') + '</div>' : ''}
+      <form novalidate>${usesP() ? '<div class="f"><label for="a-pts">Points to use</label><input class="input" id="a-pts" name="points" inputmode="numeric" placeholder="0" autocomplete="off" /></div>' : ''}
+      ${usesB() ? '<div class="f"><label for="a-amt">Balance to use</label>' + money('amount', '0', 'a-amt') + '</div>' : ''}
       <div class="calc" id="act-calc">Takes ${rupees(0)} off the bill.</div>
-      <div class="f"><label>Their phone number</label><div class="phone-in"><span>+91</span><input class="input" name="phone" type="tel" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Ask them to say it" /></div>
+      <div class="f"><label for="a-phone">Their phone number</label><div class="phone-in"><span>+91</span><input class="input" id="a-phone" name="phone" type="tel" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Ask them to say it" /></div>
       <p class="note">Must match the number on the card.</p></div>`,
     adjust: `<h3 id="act-title">Correction</h3><p class="muted">Fix a mistake. Use a minus sign to take away.</p>
-      <form novalidate>${usesP() ? '<div class="f"><label>Points</label><input class="input" name="points" inputmode="numeric" placeholder="e.g. 50 or -50" autocomplete="off" /></div>' : ''}
-      ${usesB() ? '<div class="f"><label>Balance (₹)</label><input class="input" name="amount" inputmode="decimal" placeholder="e.g. 200 or -200" autocomplete="off" /></div>' : ''}
-      <input class="input" name="note" placeholder="Reason" maxlength="120" autocomplete="off" />`,
+      <form novalidate>${usesP() ? '<div class="f"><label for="a-pts">Points</label><input class="input" id="a-pts" name="points" inputmode="numeric" placeholder="e.g. 50 or -50" autocomplete="off" /></div>' : ''}
+      ${usesB() ? '<div class="f"><label for="a-amt">Balance (₹)</label><input class="input" id="a-amt" name="amount" inputmode="decimal" placeholder="e.g. 200 or -200" autocomplete="off" /></div>' : ''}
+      <div class="f"><label for="a-note">Reason</label><input class="input" id="a-note" name="note" placeholder="e.g. Bill entered twice" maxlength="120" autocomplete="off" /></div>`,
     edit: `<h3 id="act-title">Edit details</h3>
-      <form novalidate><input class="input" name="first" placeholder="First name" maxlength="40" value="${esc(m.first)}" /><input class="input" name="last" placeholder="Last name" maxlength="40" value="${esc(m.last)}" />
-      <div class="f"><label>Date of birth</label><input class="input" name="dob" type="date" value="${esc(m.dob)}" /></div>
-      <div class="phone-in"><span>+91</span><input class="input" name="phone" type="tel" inputmode="numeric" maxlength="14" value="${esc((m.phone || '').replace(/^\+91/, ''))}" /></div>
-      <input class="input" name="email" type="email" placeholder="Email (optional)" maxlength="120" value="${esc(m.email || '')}" />`,
+      <form novalidate><div class="f"><label for="e-first">First name</label><input class="input" id="e-first" name="first" maxlength="40" value="${esc(m.first)}" /></div>
+      <div class="f"><label for="e-last">Last name</label><input class="input" id="e-last" name="last" maxlength="40" value="${esc(m.last)}" /></div>
+      <div class="f"><label for="e-dob">Date of birth</label><input class="input" id="e-dob" name="dob" type="date" value="${esc(m.dob)}" /></div>
+      <div class="f"><label for="e-phone">Phone number</label><div class="phone-in"><span>+91</span><input class="input" id="e-phone" name="phone" type="tel" inputmode="numeric" maxlength="14" value="${esc((m.phone || '').replace(/^\+91/, ''))}" /></div></div>
+      <div class="f"><label for="e-email">Email <span class="opt">(optional)</span></label><input class="input" id="e-email" name="email" type="email" maxlength="120" value="${esc(m.email || '')}" /></div>`,
   }[kind];
   const ok = { earn: 'Add points', topup: 'Add to card', spend: 'Use', adjust: 'Save', edit: 'Save' }[kind];
   box.innerHTML = body + `<p class="err" role="alert" hidden></p><div class="acts"><button class="ghost" type="button" data-no>Cancel</button><button class="primary" type="submit">${ok}</button></div></form>`;
@@ -459,8 +462,8 @@ function welcomeLine() {
 /* ---------- settings ---------- */
 function drawSettings() {
   const r = club.rules, box = $('p-settings');
-  const offerRow = (o = {}) => `<div class="offer"><div class="money-in"><span>₹</span><input class="input" data-o="pay" inputmode="decimal" placeholder="Pay" value="${o.pay ? plain(o.pay) : ''}" /></div><span>gets</span>
-    <div class="money-in"><span>₹</span><input class="input" data-o="get" inputmode="decimal" placeholder="Value" value="${o.get ? plain(o.get) : ''}" /></div>
+  const offerRow = (o = {}) => `<div class="offer"><div class="money-in"><span>₹</span><input class="input" data-o="pay" inputmode="decimal" placeholder="Pay" aria-label="Customer pays" value="${o.pay ? plain(o.pay) : ''}" /></div><span>gets</span>
+    <div class="money-in"><span>₹</span><input class="input" data-o="get" inputmode="decimal" placeholder="Value" aria-label="Card gets" value="${o.get ? plain(o.get) : ''}" /></div>
     <button class="icon-btn sm" type="button" data-del-o aria-label="Remove offer"><svg viewBox="0 0 512 512" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="40" d="M368 368L144 144M368 144L144 368"/></svg></button></div>`;
   box.innerHTML = `<form id="set-form" novalidate>
     ${amAdmin ? `<div class="set-grid">

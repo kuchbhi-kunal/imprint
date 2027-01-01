@@ -8,9 +8,6 @@ const CSS = `
 .crop-bg .sheet.crop { max-width: 720px; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
 .crop-h { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 16px 24px; border-bottom: 1px solid var(--separator); }
 .crop-h h3 { margin: 0; font-size: 19px; font-weight: 600; }
-.crop-x { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--surface-2); color: var(--text); display: grid; place-items: center; cursor: pointer; }
-.crop-x:hover { background: var(--surface-3); }
-.crop-x svg { width: 18px; height: 18px; }
 .crop-body { padding: 20px 24px 8px; display: flex; flex-direction: column; gap: 16px; }
 .crop-stage { position: relative; height: min(52dvh, 420px); border-radius: 16px; overflow: hidden; background: #0c0c0e; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .crop-stage.grab { cursor: grabbing; }
@@ -43,7 +40,7 @@ const CSS = `
 }
 `;
 
-const X = '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="40" d="M368 368L144 144M368 144L144 368"/></svg>';
+const X = '<svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M289.94 256l95-95A24 24 0 00351 127l-95 95-95-95a24 24 0 00-34 34l95 95-95 95a24 24 0 1034 34l95-95 95 95a24 24 0 0034-34z"/></svg>';
 const UNDO = '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="36" d="M112 160l-64 64 64 64"/><path d="M64 224h294c58.76 0 106 49.33 106 108v20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="36"/></svg>';
 
 let el;
@@ -52,7 +49,7 @@ function build() {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   el = document.createElement('div'); el.className = 'sheet-bg crop-bg'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'crop-title');
   el.innerHTML = `<div class="sheet crop">
-    <div class="crop-h"><h3 id="crop-title">Crop photo</h3><button class="crop-x" type="button" data-c="cancel" aria-label="Close">${X}</button></div>
+    <div class="crop-h"><h3 id="crop-title">Crop photo</h3><button class="sheet-x" type="button" data-c="cancel" aria-label="Close">${X}</button></div>
     <div class="crop-body">
       <div class="crop-stage"><img alt=""><div class="crop-frame"></div></div>
       <div class="seg crop-shapes" hidden></div>

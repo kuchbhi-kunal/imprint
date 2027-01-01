@@ -13,7 +13,6 @@
   <link rel="stylesheet" href="/tappy-order/order.css" />
   <style>
     /* The page's layout and design come from page-render.js (#theme); these are the table-only parts. */
-    .boot { text-align: center; padding: 80px 20px; }
     body.ordering main { padding-bottom: 110px; }
     #top { display: flex; flex-direction: column; gap: 12px; text-align: left; }
     #top:empty { display: none; }
@@ -58,12 +57,12 @@
 </head>
 <body>
   <p class="muted boot" id="loading"><span class="loader" role="status" aria-label="Loading"></span></p>
-  <div class="boot" id="gone" hidden><h1 style="font-size:26px">This link doesn’t work</h1><p class="muted" style="margin-top:10px">Please ask a member of staff.</p></div>
+  <div class="boot" id="gone" hidden><h1>This link doesn’t work</h1><p class="muted">Please ask a member of staff.</p></div>
   <div id="page" hidden></div>
   <div class="bar" id="bar" hidden><button type="button" id="bar-go"></button></div>
   <div class="sheet-bg" id="review" role="dialog" aria-modal="true" aria-labelledby="rv-title">
     <div class="sheet">
-      <div class="sheet-h"><h3 id="rv-title">Your order</h3><button class="icon-btn" type="button" id="rv-close" aria-label="Close"><svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M289.94 256l95-95A24 24 0 00351 127l-95 95-95-95a24 24 0 00-34 34l95 95-95 95a24 24 0 1034 34l95-95 95 95a24 24 0 0034-34z"/></svg></button></div>
+      <div class="sheet-h"><h3 id="rv-title">Your order</h3><button class="sheet-x" type="button" id="rv-close" aria-label="Close"><svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M289.94 256l95-95A24 24 0 00351 127l-95 95-95-95a24 24 0 00-34 34l95 95-95 95a24 24 0 1034 34l95-95 95 95a24 24 0 0034-34z"/></svg></button></div>
       <div id="rv-list"></div>
       <form id="rv-form" novalidate>
         <textarea class="input" id="rv-note" rows="2" maxlength="200" placeholder="Anything the kitchen should know? (optional)"></textarea>
@@ -75,7 +74,7 @@
   </div>
   <div class="sheet-bg" id="bill" role="dialog" aria-modal="true" aria-label="Your bill">
     <div class="sheet">
-      <div class="sheet-h"><span></span><button class="icon-btn" type="button" id="bill-close" aria-label="Close"><svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M289.94 256l95-95A24 24 0 00351 127l-95 95-95-95a24 24 0 00-34 34l95 95-95 95a24 24 0 1034 34l95-95 95 95a24 24 0 0034-34z"/></svg></button></div>
+      <div class="sheet-h"><span></span><button class="sheet-x" type="button" id="bill-close" aria-label="Close"><svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M289.94 256l95-95A24 24 0 00351 127l-95 95-95-95a24 24 0 00-34 34l95 95-95 95a24 24 0 1034 34l95-95 95 95a24 24 0 0034-34z"/></svg></button></div>
       <div id="bill-body"></div>
       <button class="primary" type="button" id="bill-go" style="margin-top:20px">Ask for the bill</button>
       <p class="note" id="bill-ask-note" style="text-align:center;margin-top:10px"></p>

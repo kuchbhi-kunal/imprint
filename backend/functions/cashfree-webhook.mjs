@@ -4,12 +4,14 @@
 import { json, fail, later, ORDER_ID_RE } from './lib/http.mjs';
 import { db } from './lib/firebase.mjs';
 import { markPaid, afterPaid, sendConfirmation } from './lib/order.mjs';
-import { webhookSignatureOk } from './lib/cashfree.mjs';
+import { webhookSignatureOk, webhookFresh } from './lib/cashfree.mjs';
 
 export default async (req, context) => {
   if (req.method !== 'POST') return fail(405, 'POST only');
   const raw = await req.text(); // verify the exact bytes Cashfree signed
-  if (!webhookSignatureOk(raw, req.headers.get('x-webhook-timestamp'), req.headers.get('x-webhook-signature'))) return fail(401, 'Bad signature');
+  const ts = req.headers.get('x-webhook-timestamp');
+  if (!webhookSignatureOk(raw, ts, req.headers.get('x-webhook-signature'))) return fail(401, 'Bad signature');
+  if (!webhookFresh(ts)) { console.error('webhook too old or from the future', ts); return fail(401, 'Stale webhook'); }
   const evt = JSON.parse(raw);
   const pay = evt.data?.payment || {}, ord = evt.data?.order || {};
   if (!String(evt.type || '').startsWith('PAYMENT_SUCCESS') || pay.payment_status !== 'SUCCESS') return json(200, { ignored: evt.type });

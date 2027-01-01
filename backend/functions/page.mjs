@@ -8,9 +8,6 @@ import { renderPage, RESERVED, SLUG_RE, PAGE_HOST, esc } from '../../landing/js/
 const DEV_RELOAD = "<script>let l;setInterval(async()=>{const v=await fetch('/dev-stamp.txt',{cache:'no-store'}).then(r=>r.ok?r.text():null).catch(()=>null);if(v&&l&&v!==l)location.reload();if(v)l=v},1000)</script>";
 
 // Folders of the website itself: send /about to /about/ instead of treating it as a page name.
-// The pages address before tappy.fyi. IP_FORWARD: forward it to tappy.fyi (switch on only once https://tappy.fyi works).
-const OLD_HOST = 'ip.3ambuilds.com', IP_FORWARD = false;
-
 const SITE_DIRS = new Set(['about', 'account', 'admin', 'app', 'cart', 'contact', 'editor', 'order', 'privacy', 'refunds', 'reset', 'shipping', 'terms']);
 
 const html = (status, body, cdnSeconds) => new Response(body, {
@@ -49,14 +46,11 @@ export default async (req) => {
   if (!raw && !u.pathname.startsWith('/.netlify/')) { try { raw = decodeURIComponent(u.pathname.slice(1)); } catch (_) { raw = ''; } }
   const name = raw.replace(/\/+$/, '');
   const host = (req.headers.get('x-forwarded-host') || req.headers.get('host') || '').toLowerCase();
-  // The old pages address. Until tappy.fyi works (DNS + HTTPS), ip.3ambuilds.com keeps serving pages itself;
-  // then IP_FORWARD turns on (with the ip catch-all in _redirects) and it forwards to tappy.fyi forever.
-  if (host === OLD_HOST && IP_FORWARD) return Response.redirect('https://' + PAGE_HOST + u.pathname, 301);
   // Only the pages domain offers unclaimed names; the shop's domain shows its normal 404.
-  // Local dev: open tappy.localhost:8888/<name> (or ip.localhost) to act as tappy.fyi.
-  const localIp = /^(tappy|ip)\.localhost/.test(host);
-  const onPageHost = host === PAGE_HOST || host === OLD_HOST || localIp;
-  const shop = localIp ? 'http://' + host.replace(/^(tappy|ip)\./, '') : 'https://imprint.3ambuilds.com';
+  // Local dev: open tappy.localhost:8888/<name> to act as tappy.fyi.
+  const localTappy = /^tappy\.localhost/.test(host);
+  const onPageHost = host === PAGE_HOST || localTappy;
+  const shop = localTappy ? 'http://' + host.replace(/^tappy\./, '') : 'https://imprint.3ambuilds.com';
   const lower = name.toLowerCase();
   if (SITE_DIRS.has(lower)) return Response.redirect(shop + '/' + lower + '/', 301);
   if (!onPageHost && (!SLUG_RE.test(lower) || RESERVED.has(lower))) return siteNotFound(req);
@@ -66,7 +60,7 @@ export default async (req) => {
   const p = snap.exists ? snap.data() : null;
   if (!p || p.published !== true) return onPageHost ? notFound(name, shop) : siteNotFound(req);
   // A live page opened on the shop's domain moves to its short address (local dev has no second host, so it renders here).
-  if (host === 'imprint.3ambuilds.com') return Response.redirect('https://' + (IP_FORWARD ? PAGE_HOST : OLD_HOST) + '/' + name, 301);
+  if (host === 'imprint.3ambuilds.com') return Response.redirect('https://' + PAGE_HOST + '/' + name, 301);
   const out = renderPage({ slug: name, theme: p.theme, blocks: p.blocks }, { live: true, imageOk: imageOkFor(p.uid) });
   return html(200, usingEmulators ? out.replace('</body>', DEV_RELOAD + '</body>') : out, 30);
 };

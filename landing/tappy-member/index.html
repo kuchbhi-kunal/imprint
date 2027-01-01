@@ -13,6 +13,7 @@
   <link rel="preload" href="/fonts/SuisseIntl-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/css/site.css" />
   <link rel="stylesheet" href="/tappy-order/order.css" />
+  <link rel="stylesheet" href="/css/tappy.css" />
   <link rel="stylesheet" href="/tappy-member/member.css" />
   <!-- modulepreload:start -->
   <link rel="modulepreload" href="/js/spin.js" />
@@ -48,16 +49,16 @@
       <div class="h-sum a-sum" id="admin-sum"></div>
       <div id="admin-list"></div>
     </section>
-    <section class="auth" id="denied" hidden>
-      <h1 style="text-align:center">Not available</h1>
-      <p class="muted" style="text-align:center;margin-top:10px">This account can’t open that page. <a href="/member" style="color:inherit">Go to your dashboard</a></p>
+    <section class="auth msg-screen" id="denied" hidden>
+      <h1>Not available</h1>
+      <p class="muted">This account can’t open that page. <a href="/member" style="color:inherit">Go to your dashboard</a></p>
     </section>
 
     <section id="auth" hidden></section>
 
     <section class="auth" id="claim" hidden>
       <p class="eyebrow" style="text-align:center">Membership</p>
-      <h1 style="margin-top:6px">No membership program here yet</h1>
+      <h1>No membership program here yet</h1>
       <p class="muted">This login isn’t linked to a membership program. Sign in with the username imprint gave you, or ask us to set one up.</p>
       <button class="primary" type="button" id="claim-lead">Fill in the form</button>
     </section>
